@@ -21,6 +21,9 @@ let result = null;
 let failed = false;
 // 'idle', 'saving', 'saved' or 'failed'.
 let saveState = 'idle';
+// The day as the save left it: log_meal's dailySummary.
+let savedDay = null;
+let saveAttempt = 0;
 let nextId = 1;
 const pending = new Map();
 
@@ -82,8 +85,18 @@ function el(tag, className, text) {
 // second meal.
 function save() {
   const preview = result.structuredContent;
+  const attempt = ++saveAttempt;
+  function fail() {
+    // A late failure must not undo a save, or a newer attempt still running.
+    if (saveState === 'saved' || attempt !== saveAttempt) return;
+    saveState = 'failed';
+    render();
+  }
   saveState = 'saving';
   render();
+  // A host that never answers would leave the card on Saving… for good. Its
+  // answer still counts if it comes later, and a retry reuses the key.
+  setTimeout(fail, 15000);
   request('tools/call', {
     name: 'log_meal',
     arguments: {
@@ -93,9 +106,11 @@ function save() {
     },
   }).then(
     function (reply) {
-      saveState = reply && !reply.isError ? 'saved' : 'failed';
+      if (!reply || reply.isError) return fail();
+      if (saveState === 'saved') return;
+      saveState = 'saved';
+      savedDay = reply.structuredContent && reply.structuredContent.dailySummary;
       render();
-      if (saveState !== 'saved') return;
       // So the assistant knows, and does not ask about this preview again.
       request('ui/update-model-context', {
         content: [
@@ -106,10 +121,7 @@ function save() {
         ],
       }).catch(function () {});
     },
-    function () {
-      saveState = 'failed';
-      render();
-    },
+    fail,
   );
 }
 
@@ -244,19 +256,36 @@ function render() {
   // Previews from before the server gave each one a key get no button.
   const key = result._meta && result._meta.operationKey;
   if (!key || !preview.context) return;
-  const button = el('button', 'save');
-  button.type = 'button';
   // Fixed markup, no data: the HTML parser gives the svg its namespace, so the
   // card spells out no URL. Claude's web and desktop apps stopped showing the
   // card when it began to name the SVG namespace URL.
-  button.innerHTML =
+  const check =
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>';
+  // Saved replaces the button, so the tap visibly landed, with the day's new
+  // total from the save itself.
+  if (saveState === 'saved') {
+    const done = el('p', 'saved');
+    done.innerHTML = check;
+    done.appendChild(
+      document.createTextNode(
+        savedDay && savedDay.goalKcal > 0
+          ? t.logged + ' · ' + fill(t.dayTotal, {
+              consumed: kcal(savedDay.consumedCalories),
+              goal: kcal(savedDay.goalKcal),
+            })
+          : t.logged,
+      ),
+    );
+    root.appendChild(done);
+    return;
+  }
+  const button = el('button', 'save');
+  button.type = 'button';
+  button.innerHTML = check;
   button.appendChild(
-    document.createTextNode(
-      saveState === 'saved' ? t.saved : saveState === 'saving' ? t.saving : t.save,
-    ),
+    document.createTextNode(saveState === 'saving' ? t.saving : t.save),
   );
-  button.disabled = saveState === 'saving' || saveState === 'saved';
+  button.disabled = saveState === 'saving';
   button.addEventListener('click', save);
   root.appendChild(button);
   if (saveState === 'failed') {
@@ -398,7 +427,13 @@ h1.fallback { color: var(--muted); }
   border: 0; border-radius: 999px; font: inherit; font-weight: 600;
   background: var(--button); color: var(--on-button); cursor: pointer;
 }
-.save svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.saved {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; margin-top: 14px; padding: 10px 16px;
+  border-radius: 999px; font-weight: 600; text-align: center;
+  background: color-mix(in oklch, var(--left) 14%, transparent); color: var(--left);
+}
+.save svg, .saved svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .save:active { opacity: 0.7; }
 .save:disabled { opacity: 0.5; cursor: default; }
 .save:focus-visible { outline: 2px solid var(--muted); outline-offset: 2px; }
@@ -437,4 +472,5 @@ export const RETIRED_MEAL_CARD_URIS = [
   'ui://calorie-counter/meal-card-awoee6.html',
   'ui://calorie-counter/meal-card-9b04f7.html',
   'ui://calorie-counter/meal-card-420unp.html',
+  'ui://calorie-counter/meal-card-1bdpxs7.html',
 ]

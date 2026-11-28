@@ -15,7 +15,7 @@ const en = {
   failed: 'Something went wrong',
   save: 'Save',
   saving: 'Saving…',
-  saved: 'Saved',
+  logged: 'Logged',
   saveFailed: "Couldn't save. Try again.",
 }
 
@@ -35,7 +35,7 @@ export const mealCardMessages = {
     failed: 'Hiba történt',
     save: 'Mentés',
     saving: 'Mentés…',
-    saved: 'Mentve',
+    logged: 'Rögzítve',
     saveFailed: 'Nem sikerült menteni. Próbáld újra.',
   } satisfies typeof en,
 }
