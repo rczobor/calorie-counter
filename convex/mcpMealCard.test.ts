@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   MEAL_CARD_URI,
   RETIRED_MEAL_CARD_URIS,
@@ -68,7 +68,7 @@ describe('meal card', () => {
   it('has a new URI for each change, and the earlier ones stay served', () => {
     // Changing the card changes its URI: move the URI pinned here into
     // RETIRED_MEAL_CARD_URIS, then pin the new one.
-    expect(MEAL_CARD_URI).toBe('ui://calorie-counter/meal-card-1bdpxs7.html')
+    expect(MEAL_CARD_URI).toBe('ui://calorie-counter/meal-card-1gt2z5i.html')
     expect(RETIRED_MEAL_CARD_URIS).not.toContain(MEAL_CARD_URI)
   })
 
@@ -197,10 +197,21 @@ describe('meal card', () => {
     // Claude asks before each chat message an app sends; a tool call it doesn't.
     expect(sent.some((sent) => sent.method === 'ui/message')).toBe(false)
 
-    fromHost({ id: call!.id, result: { content: [], structuredContent: {} } })
+    fromHost({
+      id: call!.id,
+      result: {
+        content: [],
+        structuredContent: {
+          dailySummary: { consumedCalories: 1540.4, goalKcal: 2100 },
+        },
+      },
+    })
     await Promise.resolve()
-    expect(save().textContent).toBe('Saved')
-    expect(save().disabled).toBe(true)
+    // The button gives way to the day the save left, so the tap shows.
+    expect(card().querySelector('button')).toBeNull()
+    expect(card().querySelector('.saved')!.textContent).toBe(
+      'Logged · 1540 of 2100 kcal',
+    )
     expect(sent.some((sent) => sent.method === 'ui/update-model-context')).toBe(
       true,
     )
@@ -234,6 +245,31 @@ describe('meal card', () => {
     await Promise.resolve()
     expect(card().querySelector('.save-error')).not.toBeNull()
     expect(calls()[1].params).toEqual(calls()[0].params)
+  })
+
+  it('gives up on a host that never answers, and still takes its late answer', async () => {
+    vi.useFakeTimers()
+    try {
+      const { sent, fromHost, card } = openCard()
+      fromHost({
+        method: 'ui/notifications/tool-result',
+        params: {
+          structuredContent: { ...preview, context: { householdId: 'h' } },
+          _meta: { operationKey: 'preview-1' },
+        },
+      })
+      card().querySelector('button')!.click()
+      vi.advanceTimersByTime(15000)
+      expect(card().querySelector('button')!.disabled).toBe(false)
+      expect(card().querySelector('.save-error')).not.toBeNull()
+
+      const call = sent.find((sent) => sent.method === 'tools/call')
+      fromHost({ id: call!.id, result: { content: [] } })
+      await Promise.resolve()
+      expect(card().querySelector('.saved')!.textContent).toBe('Logged')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('offers no Save for a preview from before previews carried a key', () => {
