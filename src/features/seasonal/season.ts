@@ -4,9 +4,9 @@ export const SEASONAL_THEME_KEY = 'calorie-counter:seasonal-theme'
 /**
  * Which seasonal layers apply on a calendar day (month 1-12). From November
  * 20 the winter layer (falling and settled snow, the snowman, Today's night
- * sky, the winter dark palette) runs through February, and the Christmas
- * layer (tree and presents, string lights, the candy-cane bar and cranberry,
- * pine and plum) through Epiphany, January 6.
+ * sky, light mode's frost) runs through February, and the Christmas layer
+ * (tree and presents, string lights, the candy-cane bar) through Epiphany,
+ * January 6. The colours are the same all year.
  *
  * Self-contained, using nothing outside itself: the root document inlines its
  * source into a script that runs before the first paint.

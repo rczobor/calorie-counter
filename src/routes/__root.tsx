@@ -68,9 +68,10 @@ import interFont from '@fontsource-variable/inter/files/inter-latin-opsz-normal.
 
 const APP_DESCRIPTION =
   'Track meals, calories, people, goals, recipes, and cooking sessions.'
-// The grouped page backgrounds (--background), so the status bar blends in.
+// The top of each theme's page, so the status bar blends in: light's grouped
+// background (--background) and the top of dark's night-sky gradient.
 const LIGHT_THEME_COLOR = '#f2f2f7'
-const DARK_THEME_COLOR = '#000000'
+const DARK_THEME_COLOR = '#1b2942'
 const IS_MAINTENANCE_MODE =
   import.meta.env.VITE_MAINTENANCE_MODE?.toLowerCase() === 'true'
 const Toaster = lazy(async () => ({
