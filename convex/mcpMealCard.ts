@@ -354,12 +354,16 @@ window.addEventListener('message', function (event) {
     return;
   }
   switch (message.method) {
+    // The first result is the preview's: the card calls tools only after it.
+    // Hosts may report those calls here too, with nothing to tell them apart.
     case 'ui/notifications/tool-result':
+      if (result) break;
       result = message.params || null;
       render();
       checkSaved();
       break;
     case 'ui/notifications/tool-cancelled':
+      if (result) break;
       failed = true;
       render();
       break;

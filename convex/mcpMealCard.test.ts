@@ -76,7 +76,7 @@ describe('meal card', () => {
   it('has a new URI for each change, and the earlier ones stay served', () => {
     // Changing the card changes its URI: move the URI pinned here into
     // RETIRED_MEAL_CARD_URIS, then pin the new one.
-    expect(MEAL_CARD_URI).toBe('ui://calorie-counter/meal-card-jukw2.html')
+    expect(MEAL_CARD_URI).toBe('ui://calorie-counter/meal-card-oa8e6.html')
     expect(RETIRED_MEAL_CARD_URIS).not.toContain(MEAL_CARD_URI)
   })
 
@@ -170,11 +170,12 @@ describe('meal card', () => {
       '120 kcal over after this',
     )
 
-    fromHost({
+    const refused = openCard()
+    refused.fromHost({
       method: 'ui/notifications/tool-result',
       params: { isError: true, content: [{ type: 'text', text: 'No person' }] },
     })
-    expect(card().textContent).toBe('Something went wrong')
+    expect(refused.card().textContent).toBe('Something went wrong')
   })
 
   it("logs the preview itself with the preview's key when Save is tapped, and tells the assistant", async () => {
@@ -324,6 +325,21 @@ describe('meal card', () => {
       expect(card().querySelector('button')).toBeNull()
       expect(card().querySelector('.saved')!.textContent).toBe(text)
     })
+
+    it.each([
+      ['tool-result', { structuredContent: { status: 'unsaved' } }],
+      ['tool-result', { isError: true, content: [] }],
+      ['tool-cancelled', { reason: 'Timed out' }],
+    ])(
+      'keeps the preview when the host also reports its own call: %s %j',
+      async (name, params) => {
+        const { fromHost, card, answer } = reopen()
+        fromHost({ method: `ui/notifications/${name}`, params })
+        expect(card().querySelector('h1')!.textContent).toBe('Lunch')
+        await answer({ status: 'saved' })
+        expect(card().querySelector('.saved')!.textContent).toBe('Logged')
+      },
+    )
 
     it('keeps Save when the meal is unsaved or the check fails', async () => {
       const unsaved = reopen()
