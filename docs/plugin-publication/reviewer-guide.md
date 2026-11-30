@@ -95,12 +95,13 @@ of the template using its current revision; existing meals must remain unchanged
 Reject edits with stale revisions and verify exact-key retries separately in
 `convex/mcpReuseWorkflows.test.ts`.
 
-For `suggest_reusable_foods`, first log two identical synthetic label-supplied
-fixed foods with an explicit serving count and product identity, without saving
-a product. Ask for suggestions; no write should occur. Save a suggested product
-only after an explicit request. Check per-serving normalization, brand/variant
-ambiguity, and millilitre-based serving counts before declaring reuse verified.
-Record these runs separately with their revision and evidence before release.
+Log two identical synthetic label-supplied fixed foods through the assistant,
+with macros, an explicit serving count and product identity. The second
+`log_meal` saves the food automatically and lists it in `savedFoods`, so
+`suggest_reusable_foods` then returns no suggestions and writes nothing. Check
+per-serving normalization, brand/variant ambiguity, and millilitre-based serving
+counts before declaring reuse verified. Record these runs separately with their
+revision and evidence before release.
 
 ## Walkthrough recording script
 
