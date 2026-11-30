@@ -14,7 +14,7 @@ export const messages = defineMessages({
     connect:
       'Sign in, then open Settings, AI assistants, and follow the setup steps. Approve a connection only if you started it.',
     saveHeading: 'Not sure a meal was saved?',
-    save: 'Check the day in the app first. If the meal is missing, ask the assistant to retry the same save; a retry never logs it twice.',
+    save: 'Check the day in the app first. If the meal is missing, ask the assistant to retry the same save. Starting a new one could log the meal twice.',
     disconnectHeading: 'Disconnect an assistant',
     disconnect:
       'Open Settings, AI assistants, and choose Disconnect. Recorded meals and cooking stay.',
@@ -34,7 +34,7 @@ export const messages = defineMessages({
     connect:
       'Jelentkezz be, nyisd meg a Beállítások, majd az AI-asszisztensek oldalt, és kövesd a lépéseket. Csak olyan kapcsolatot engedélyezz, amelyet te indítottál.',
     saveHeading: 'Nem tudod, hogy sikerült-e a mentés?',
-    save: 'Először nézd meg a napot az alkalmazásban. Ha az étkezés hiányzik, kérd meg az asszisztenst, hogy próbálja újra ugyanazt a mentést; így nem rögzíti kétszer.',
+    save: 'Először nézd meg a napot az alkalmazásban. Ha az étkezés hiányzik, kérd meg az asszisztenst, hogy próbálja újra ugyanazt a mentést. Egy új mentéssel kétszer is rögzítheti az étkezést.',
     disconnectHeading: 'Asszisztens leválasztása',
     disconnect:
       'Nyisd meg a Beállítások, majd az AI-asszisztensek oldalt, és válaszd a Leválasztás gombot. A rögzített étkezések és főzések megmaradnak.',
