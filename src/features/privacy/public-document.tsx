@@ -1,5 +1,7 @@
 import { useHydrated } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
+import { PageShell } from '@/components/page/page-shell'
+import { SettingsBreadcrumbs } from '@/components/page/settings-breadcrumbs'
 import { useLocale } from '@/i18n/locale'
 import { formatDate } from '@/lib/dates'
 
@@ -17,6 +19,30 @@ export function ContactEmail() {
     >
       {OPERATOR.email}
     </a>
+  )
+}
+
+/** A public page of text, held to the consent screen's reading measure. */
+export function PublicDocument({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string
+  subtitle?: string
+  children: ReactNode
+}) {
+  return (
+    <PageShell
+      title={title}
+      subtitle={subtitle}
+      breadcrumbs={<SettingsBreadcrumbs current={title} />}
+      contentClassName="max-w-3xl"
+    >
+      <div className="mt-6 max-w-xl space-y-8 type-body text-foreground [&_p]:text-pretty">
+        {children}
+      </div>
+    </PageShell>
   )
 }
 
