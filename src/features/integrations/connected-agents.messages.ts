@@ -75,13 +75,14 @@ export const messages = defineMessages({
     chatgptNote:
       'Az elérhetőség a ChatGPT-fiókodtól és a munkaterület beállításaitól függ. Csak olvasási hozzáféréshez kizárólag a nutrition:read engedélyt kérd. Az étkezések rögzítéséhez a meals:write, a főzések rögzítéséhez a cooking:write engedély is kell.',
     addToClaude: 'Hozzáadás a Claude-hoz',
+    // Claude has no Hungarian interface, so its own labels stay in English.
     claudeSteps: [
-      'Válaszd a Hozzáadás a Claude-hoz gombot, ellenőrizd, hogy az URL megegyezik-e a fentivel, majd folytasd.',
-      'Válaszd a Csatlakozás lehetőséget, jelentkezz be a Calorie Counter alkalmazásba, és nézd át a kapcsolódási kérést.',
-      'Egy beszélgetésben kapcsold be az összekötőt a + menü Összekötők részében, majd írd le, mit ettél vagy főztél.',
+      'Válaszd a „Hozzáadás a Claude-hoz” gombot, ellenőrizd, hogy az URL megegyezik-e a fentivel, majd folytasd.',
+      'Válaszd a „Connect” lehetőséget, jelentkezz be a Calorie Counter alkalmazásba, és nézd át a kapcsolódási kérést.',
+      'Egy beszélgetésben kapcsold be az összekötőt a + menü „Connectors” részében, majd írd le, mit ettél vagy főztél.',
     ],
     claudeNote:
-      'Team és Enterprise csomagban előbb a szervezet tulajdonosa adja hozzá az összekötőt a Szervezeti beállítások, majd az Összekötők alatt. Ezután minden tag a Testreszabás, majd az Összekötők alatt csatlakoztatja.',
+      'Team és Enterprise csomagban előbb a szervezet tulajdonosa adja hozzá az összekötőt az „Organization settings”, majd a „Connectors” alatt. Ezután minden tag a „Customize”, majd a „Connectors” alatt csatlakoztatja.',
     dataSharing:
       'Az eszközök által visszaadott ételnevek, adagok és tápértékadatok eljutnak a csatlakoztatott asszisztenshez. Egy étkezés mentése vagy javítása előtt nézd át a becsléseket és az adagokat. Ételt cserélni vagy eltávolítani a Calorie Counter alkalmazásban tudsz.',
     disconnectTitle: (name?: string) =>
