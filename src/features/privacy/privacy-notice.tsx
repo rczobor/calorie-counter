@@ -1,26 +1,14 @@
-import type { ReactNode } from 'react'
 import { PRIVACY_NOTICE_VERSION } from '../../../convex/lib/privacy'
 import { PageShell } from '@/components/page/page-shell'
 import { SettingsBreadcrumbs } from '@/components/page/settings-breadcrumbs'
-import { useLocale } from '@/i18n/locale'
 import { useMessages } from '@/i18n/messages'
-import { formatDate } from '@/lib/dates'
 import { messages } from './privacy-notice.messages'
-
-/** The data controller the notice names. */
-export const PRIVACY_CONTACT = {
-  name: 'Robi Czobor',
-  email: 'czobor94@gmail.com',
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="space-y-2">
-      <h2 className="type-headline">{title}</h2>
-      {children}
-    </section>
-  )
-}
+import {
+  ContactEmail,
+  OPERATOR,
+  Section,
+  useDocumentDate,
+} from './public-document'
 
 function List({ items }: { items: string[] }) {
   return (
@@ -35,28 +23,19 @@ function List({ items }: { items: string[] }) {
 /** Readable before sign-in: the root route renders it outside the auth gate. */
 export function PrivacyNotice() {
   const t = useMessages(messages)
-  const locale = useLocale()
-  const email = (
-    <a
-      className="font-medium text-primary underline underline-offset-2"
-      href={`mailto:${PRIVACY_CONTACT.email}`}
-    >
-      {PRIVACY_CONTACT.email}
-    </a>
-  )
+  const updated = useDocumentDate(PRIVACY_NOTICE_VERSION)
+  const email = <ContactEmail />
   return (
     <PageShell
       title={t.title}
-      subtitle={t.updated(
-        formatDate(PRIVACY_NOTICE_VERSION, locale, { year: 'always' }),
-      )}
+      subtitle={t.updated(updated)}
       breadcrumbs={<SettingsBreadcrumbs current={t.title} />}
       contentClassName="max-w-3xl"
     >
       <div className="mt-6 space-y-8 type-body text-foreground [&_p]:text-pretty">
         <p>{t.intro}</p>
         <Section title={t.controllerHeading}>
-          <p>{t.controller(PRIVACY_CONTACT.name, email)}</p>
+          <p>{t.controller(OPERATOR.name, email)}</p>
         </Section>
         <Section title={t.storesHeading}>
           <List items={t.stores} />

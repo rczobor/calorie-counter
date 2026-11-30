@@ -156,8 +156,20 @@ describe('MCP connection UI', () => {
       'https://example.convex.site/mcp',
     )
     expect(screen.getByText(/In ChatGPT Plugins/)).toBeTruthy()
+    expect(
+      screen
+        .getByRole('link', { name: 'Open ChatGPT Plugins' })
+        .getAttribute('href'),
+    ).toBe('https://chatgpt.com/plugins')
     fireEvent.click(screen.getByRole('tab', { name: 'Claude' }))
-    expect(await screen.findByText(/choose Add custom connector/)).toBeTruthy()
+    // The server URL stays percent-encoded inside Claude's install link.
+    expect(
+      (await screen.findByRole('link', { name: 'Add to Claude' })).getAttribute(
+        'href',
+      ),
+    ).toBe(
+      'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Calorie%20Counter&connectorUrl=https%3A%2F%2Fexample.convex.site%2Fmcp',
+    )
     expect(screen.queryByText(/In ChatGPT Plugins/)).toBeNull()
   })
 

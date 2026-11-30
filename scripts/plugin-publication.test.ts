@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
@@ -162,6 +162,38 @@ describe('local plugin publication contract', () => {
       expect(url.hash).toBe('')
     }
     // Deliberately no assertion of reachability or publication readiness here.
+  })
+
+  it('keeps the Claude plugin and marketplace in step with the ChatGPT package', () => {
+    const claude = object(
+      json('plugins/calorie-counter/.claude-plugin/plugin.json'),
+    )
+    for (const field of [
+      'name',
+      'version',
+      'description',
+      'author',
+      'license',
+      'keywords',
+    ])
+      expect(claude[field], field).toEqual(manifest[field])
+    // The same server name in both, pointing at a hosted HTTPS MCP endpoint.
+    const claudeServers = object(
+      object(json('plugins/calorie-counter/.mcp.json')).mcpServers,
+    )
+    expect(Object.keys(claudeServers)).toEqual(Object.keys(servers))
+    expect(claudeServers.nutrition).toEqual({
+      type: 'http',
+      url: expect.stringMatching(/^https:\/\/[^/]+\/mcp$/),
+    })
+    const marketplace = object(json('.claude-plugin/marketplace.json'))
+    expect(array(marketplace.plugins).map(object)).toMatchObject([
+      { name: claude.name, source: './plugins/calorie-counter' },
+    ])
+    for (const icon of [listing.composerIcon, listing.logo, claude.icon]) {
+      const path = `plugins/calorie-counter/${text(icon).slice(2)}`
+      expect(existsSync(new URL(path, root)), path).toBe(true)
+    }
   })
 
   it('keeps review fixture totals consistent with portions and cooked density', () => {

@@ -12,7 +12,7 @@ import { isClerkConfigured } from '@/integrations/clerk/config'
 import { toErrorMessage } from '@/lib/nutrition'
 import { cn } from '@/lib/utils'
 import { isE2eMockMode } from '@/testing/e2e/config'
-import { PRIVACY_CONTACT } from './privacy-notice'
+import { OPERATOR } from './public-document'
 import { messages } from './delete-account.messages'
 
 /** Deletes the Clerk sign-in after the app data is gone; rejects if it stays. */
@@ -73,7 +73,7 @@ export function DeleteAccount({
       await removeSignIn()
       toast.success(t.deleted)
     } catch {
-      toast.error(t.signInKept(PRIVACY_CONTACT.email), { duration: Infinity })
+      toast.error(t.signInKept(OPERATOR.email), { duration: Infinity })
     }
   }
 

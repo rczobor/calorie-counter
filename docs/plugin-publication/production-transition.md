@@ -1,128 +1,88 @@
-# Production transition runbook
+# Production move
 
-Planning artifact only. No live environment changes or identity migration have
-been performed for this kit. Naming, operator identity, domains, production
-accounts, and migration execution remain pending. Each external change requires
-the user's authorization and an exact named target.
+Steps for the final name, domain and production Clerk. **None have been done.**
+Each one that touches a live service needs Robi's go-ahead and an exact target.
+Keep account IDs, tokens and backups out of this repository.
 
-## 1. Fix the identities and endpoints
+## 1. Choose the addresses
 
-- Choose the final display name, package identifier, and publisher identity.
-  The directory publisher must complete individual or business verification.
-- Choose the frontend hostname, Clerk production domain, and durable MCP URL.
-  Record the exact Vercel project, Convex project/deployment, Clerk instance,
-  issuer, and consent URL in a private operator checklist. Do not copy secrets
-  into this runbook or the package.
-- Clerk's production setup requires a controlled domain and DNS records. Create
-  the production instance, configure the `convex` JWT template/audience, and
-  provide production social-provider credentials if social login is enabled.
-  Do not assume development users, integrations, or provider credentials copy.
-- Keep the current backend dataset in place unless a separately approved data
-  migration requires moving it. A branding change does not require a new dataset.
-- Configure the final frontend Clerk publishable key, Convex URL, backend Clerk
-  issuer, and `MCP_CONSENT_URL` as one coordinated release. `/connect` remains the
-  frontend consent URL; OAuth discovery is served at the MCP origin.
+1. Choose the name and buy the domain.
+2. Choose the MCP server's permanent address. OpenAI does not let its domain
+   change after publishing. There are two options:
+   - **Route it through Vercel on the app's domain** (try first). Forward `/mcp`,
+     `/mcp/*` and the server's `/.well-known/*` paths to Convex, and set the MCP
+     component's `siteUrl` option to the app's domain. This is untested. Check
+     sign-in, tool calls and streaming before relying on it.
+   - **Use a Convex custom domain.** It needs Convex Pro. Set it as Convex's
+     `CONVEX_SITE_URL`, then check that the home screen widget still works.
+3. Check that the server's sign-in details, the resource URL in its 401 reply
+   and `/.well-known/openai-apps-challenge` all use that address.
 
-## 2. Preserve existing account access
+## 2. Move sign-in to production Clerk
 
-Convex uses the issuer-qualified `identity.tokenIdentifier`, not an email, for
-account identity. `CLERK_JWT_ISSUER_DOMAIN` currently accepts one Clerk issuer.
-Changing the keys/issuer alone makes new production identities unrelated to old
-household memberships.
+Clerk's production setup needs a domain you own. Create the production instance,
+its `convex` JWT template (audience `convex`) and its social sign-in credentials.
+Development users and settings do not carry over. Keep the Convex data where it
+is.
 
-Before choosing a cutover implementation, record an explicit verified mapping
-of each old identity to its new production identity and intended households and
-roles. Obtain the new identifier from authenticated identity evidence. Never
-link accounts automatically by email or accept a client-provided identifier as
-proof of ownership. Keep this mapping private; it contains account identifiers.
+Convex identifies an account by `users.tokenIdentifier`, which includes Clerk's
+issuer. Everything the account owns points to its `users` row, so moving an
+account changes that one field. `CLERK_JWT_ISSUER_DOMAIN` accepts one issuer, so
+old and new sign-ins cannot both work without a code change.
 
-Prefer a narrow, idempotent internal migration for the small existing account
-set, deployed only after a successful rehearsal. No such migration function is
-included in this kit. Its required behavior is:
+Before the move, write and test a one-off `internalMutation` that:
 
-| Record                                    | Cutover action                                                                                                                                                                                                |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `householdMembers.tokenIdentifier`        | Add verified new memberships with the same roles; reject collisions or unintended privilege changes. Remove old memberships only when rollback and access validation permit it. Preserve a last admin.        |
-| `households.personalOwnerTokenIdentifier` | Rebind the original personal-household pointer to the verified new identity, preventing an empty duplicate default household. Handle an already-created production household explicitly, never merge blindly. |
-| `mcpPreferences.tokenIdentifier`          | Copy only after checking new membership/person scope. Resolve conflicting existing defaults explicitly. Do not overwrite silently.                                                                            |
-| `householdInvitations.createdBy`          | Revoke outstanding invitations from old identities and create fresh ones as needed. Invite acceptance checks the inviter's current admin membership.                                                          |
-| Historical `ownerTokenIdentifier` fields  | Preserve original attribution. Household membership is the authorization boundary; do not blanket-rewrite meals, recipes, or versions.                                                                        |
-| MCP component grants/tokens               | Revoke old connections and reconnect using production auth. Do not transplant bearer tokens or component internals.                                                                                           |
-| `mcpOperations`                           | Preserve receipts and attribution. A new connection has a different retry namespace; reconcile uncertain writes before cutover. Never retry an old uncertain save with a fresh key after reconnecting.        |
-| Browser selections/drafts                 | Account namespaces change. Export/recover pending drafts using existing controls before switching; verify server meals separately.                                                                            |
+- takes a private old-to-new ID list, confirmed by each person signing in to
+  production Clerk. Never match accounts by email or trust an ID sent by a client;
+- updates the existing `users` row and changes nothing if run again;
+- stops if the new ID already has a row. Signing in to the app first creates a
+  new account and household, so resolve that by hand and never merge them
+  automatically;
+- logs each change so it can be undone.
 
-Rehearse with synthetic old/new identities in an isolated `convex-test` harness
-when the migration is implemented. Test repeated execution, duplicate/new
-household collisions, explicit role conflicts, preferences in a foreign
-household, last-admin preservation, removed memberships, and rollback. Record
-that meal IDs, items, recipe versions, cooked composition, dates, and daily
-totals remain unchanged. A runbook is not evidence those checks passed.
+In tests, check that memberships, roles, preferences, privacy consent, linked
+people, widgets, meals, goals and totals stay the same. Follow the
+expand-migrate-contract steps in [AGENTS.md](../../AGENTS.md), and remove the
+mutation after the move.
 
-For any new validator or migration endpoint, use expand → deploy compatibility
-→ run the already-deployed migration → verify → contract. If both issuers are
-needed during transition, explicitly implement and rehearse a temporary
-two-issuer configuration; the current single-issuer code does not provide it.
+Assistant connections store the Clerk ID, not the `users` row, so they cannot
+move. Disconnect them and have everyone reconnect once. Retry keys belong to a
+connection, so first resolve any save that may not have finished, and never
+retry it with a new key. Drafts are saved per account in the browser; people
+should save or export theirs first.
 
-## 3. Rehearsal and cutover
+## 3. Switch over
 
-1. Rehearse the exact planned revision against synthetic accounts first. Use
-   the existing isolated-environment runbook only for its named test targets.
-2. Confirm backup and rollback access. A final production backup is an external
-   operation requiring authorization. Keep it encrypted/private and preserve
-   the original export unchanged. Do not use real exports in public fixtures.
-3. Arrange a bounded write pause for all app and MCP writers if consistency
-   requires it; do not assume disabling frontend buttons pauses MCP clients.
-   Reconcile pending writes and record counts/totals before switching.
-4. Deploy the prepared compatibility/migration revision to the explicitly
-   approved backend, configure the coordinated auth endpoints, and apply the
-   verified mapping. Newly added functions are callable only after deployment.
-5. Sign in as each migrated account. Check household list, role/admin actions,
-   default household/person, old meals, dated goals, and totals. Sign in as a
-   completely fresh account to check empty-state onboarding. Confirm a removed
-   or unrelated account has no access.
-6. Reconnect ChatGPT using production OAuth. Check approve/deny, scope filtering,
-   refresh/reconnect, revoke, read-only mode, and a deliberately approved
-   synthetic write. Verify household/person/date context in the tool results.
-7. Resume writes only after successful reconciliation. Keep the tested rollback
-   revision/configuration and mapping evidence for the agreed retention period.
+1. Rehearse with synthetic accounts in an
+   [isolated environment](../chatgpt-mcp-test-environment.md).
+2. Make a private backup and make sure you can roll back.
+3. Pause changes from the app and assistants, and record row counts and totals.
+   Hiding buttons in the app does not stop assistants.
+4. Deploy the mutation. Switch the Clerk publishable key,
+   `CLERK_JWT_ISSUER_DOMAIN`, `MCP_CONSENT_URL` and the MCP address together, run
+   the mutation, and rebuild the app.
+5. Sign in to each moved account and check its households, roles, people, old
+   meals, goals and totals. With a new account, check setup. Confirm that an
+   unrelated account has no access.
+6. Reconnect ChatGPT and Claude. Check allowing, denying, read-only access,
+   refresh, disconnecting and one approved synthetic save.
+7. Allow changes again only once everything matches.
 
-## 4. MCP verification and directory submission
+Then finish the [publication checklist](README.md#still-to-do).
 
-- Implement a GET handler for the exact
-  `/.well-known/openai-apps-challenge` URL on the portal-selected MCP host or
-  eligible parent. Return only the supplied public verification token as plain
-  text. The current `convex/http.ts` does not implement this route.
-- If choosing a custom MCP hostname/proxy, verify advertised OAuth resource,
-  issuer, discovery URLs, audience checks, redirects, and token exchange against
-  that exact origin. Do not assume a frontend CNAME also moves Convex HTTP.
-- Finalize the package's actual URL and OAuth registration configuration. Current
-  component discovery supports DCR and PKCE with token endpoint auth `none`.
-- Publish final website/support/privacy/terms pages and supply square icons.
-  This integration has no tool UI; omit UI screenshots unless one is introduced.
-- Re-run the reviewer cases with the dedicated production demo account and
-  synthetic data, record the exact revision and supported surfaces, and add the
-  accessible recording URL. Complete policy/retention decisions first.
-- Run OpenAI's upload, domain verification, authenticated scan, annotation
-  justifications, review, and eventual publication. Keep credentials in secure
-  portal fields. Local validation is not the portal's schema/security scan.
+## Roll back
 
-## Rollback
+Before anyone makes changes, restore the old settings and code, and undo only
+the logged ID changes. Revoked connections cannot be restored, so people must
+reconnect. Check the old accounts before allowing changes.
 
-Before writes resume, revert to the tested prior frontend/backend/configuration
-and reverse only the logged identity/membership changes. Reconnect old accounts
-as needed; revoked tokens cannot be restored by changing keys. Verify original
-household access and historical totals before reopening writes.
-
-After new production writes exist, a full snapshot restore would discard them.
-Pause writes, preserve a new private backup, and reconcile additions/corrections
-before any destructive restore. Follow the existing README maintenance runbook
-for an explicitly approved restore. Do not roll back by deleting households or
-reassigning all records based on an email address.
+Once people have made changes, restoring the backup would lose them. Pause
+changes, make another private backup and compare the two first. Never roll back
+by deleting households or matching accounts by email. For an approved restore,
+follow the [restore steps](../../README.md#production-schema-reset-and-restore).
 
 ## References
 
-- [Repository maintenance/restore procedure](../../README.md#production-schema-reset-and-restore)
 - [Clerk production setup](https://clerk.com/docs/guides/development/deployment/production)
-- [Clerk environment separation](https://clerk.com/docs/guides/development/managing-environments)
-- [OpenAI verification and submission](https://developers.openai.com/plugins/deploy/submission)
-- [Publisher and production endpoint requirements](https://developers.openai.com/plugins/deploy/app-review)
+- [Convex custom domains](https://docs.convex.dev/production/custom-domains)
+- [OpenAI domain rules](https://developers.openai.com/plugins/deploy/app-review)

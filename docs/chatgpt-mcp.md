@@ -5,9 +5,8 @@ ChatGPT and Claude. The assistant provides the model and conversation; the app
 does not call an LLM API or need an OpenAI or Anthropic API key. The same tools
 can be used by other compatible MCP clients.
 
-For public directory preparation, see the local
-[plugin publication kit](plugin-publication/README.md). Its draft package is
-separate from the currently deployed integration and is not ready to submit.
+For the ChatGPT and Claude plugins and directory listings, see the
+[plugin publication kit](plugin-publication/README.md).
 
 ## Configure an isolated test environment first
 
@@ -46,19 +45,20 @@ component's bundled guidance before changing that version.
 
 ## Connect from ChatGPT
 
-In ChatGPT Plugins, choose **Add custom MCP server**, paste the MCP URL, and use
-OAuth authentication. Install/enable the resulting integration in a conversation.
+In [ChatGPT Plugins](https://chatgpt.com/plugins), choose the plus button, then
+**Add custom MCP server**. Paste the MCP URL and use OAuth authentication. OpenAI
+documents no link that prefills these. Install/enable the resulting integration in a conversation.
 Account/workspace policies may restrict custom connections.
 
 ## Connect from Claude
 
-In Claude, open **Customize → Connectors**, choose **Add custom connector**, paste
-the MCP URL, keep the default sign-in settings, and add it. Select **Connect** to
-sign in, then turn the connector on from the chat **+** menu under
+In the app, open **Settings → AI assistants → Connection setup → Claude** and
+choose **Add to Claude**. It opens Claude's **Add custom connector** dialog with
+the name and MCP URL filled in; check them and continue. You can also open the
+dialog from **Customize → Connectors** and paste the URL. Select **Connect** to sign in, then turn the connector on from the chat **+** menu under
 **Connectors**. On Team and Enterprise plans an organization Owner adds the
-connector in **Organization settings → Connectors** first. The server supports
-both Claude's published client identity (Client ID Metadata Document) and
-dynamic client registration.
+connector in **Organization settings → Connectors** first. The server uses dynamic client registration; Client ID
+Metadata Documents are off.
 
 ## Consent and permissions
 
@@ -307,7 +307,7 @@ editing. Corrected items keep their IDs. Concurrent changes require a fresh prev
 Retries reuse the exact input and operation key, even after a successful edit.
 
 MCP cannot add, remove, or replace foods within an existing meal, archive/delete
-meals, delete weights, change goals, alter recipes, or save new catalog entries. Use the app for
+meals, delete weights, alter recipes, or save new catalog entries. Use the app for
 those changes and catalog management. Nutrition
 sources stated by an assistant are claims, not verified database lookups.
 

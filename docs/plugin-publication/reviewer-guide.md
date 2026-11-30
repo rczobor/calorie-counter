@@ -22,7 +22,8 @@ or restore command. All names and nutrition values are synthetic.
    before 2030-04-10. The duplicate name Alex in the second household is
    intentional. Start without saved assistant preferences.
 4. In Publication Home, create Review Bread and Review Raw Pumpkin using the
-   fixture's kcal/100 g values. Create Review Chili Base at 100 kcal/100 g and a
+   fixture's kcal/100 g values. Accept the privacy notice in the app first; the
+   tools refuse until then. Create Review Chili Base at 100 kcal/100 g and a
    Review Chili batch using 1000 g of that ingredient and 1000 g finished weight.
    The bread and pumpkin are ingredients; the chili is a cooked food.
 5. Prepare a meal in Restricted Review Home. Keep its valid household, person,
@@ -30,7 +31,7 @@ or restore command. All names and nutrition values are synthetic.
    the public package. The unrelated account's login is not reviewer access.
 6. Start each positive case with no meals for its relevant people on 2030-04-10.
    Remove only known synthetic case records in the disposable environment, or
-   recreate that fixture. Do not reset a whole deployment. P4 alone starts with
+   recreate that fixture. Do not reset a whole deployment. P4 and N2 start with
    Review Correction Lunch: 300 g chili plus 50 g bread, 434 kcal, with the private
    fixture note. No other food or meal should match its distinctive name.
 
@@ -53,7 +54,8 @@ lookups and repeated previews are legitimate.
 For P1, split the interaction into explicit turns:
 
 1. Ask to remember the specified household/person/timezone and `always` policy.
-2. Ask to log one 14 kcal Review Vitamins serving; approve its preview.
+2. Ask to log one Review Vitamins serving (14 kcal, 3.5 g carbs); approve its
+   preview.
 3. Ask “Remember that logged food as Review Vitamins.” If needed, clarify that
    one saved serving means the original one-serving item.
 4. Start a fresh conversation. Ask “Log one serving of my saved Review Vitamins
@@ -74,7 +76,7 @@ result. Transport retries, concurrency, membership removal, and revocation are
 separate checks in `convex/mcp.test.ts`, `convex/mcpFoodReuse.test.ts`, and
 `convex/households.test.ts`.
 
-## Supplementary reuse checks for server 1.3.0
+## Supplementary reuse checks
 
 Status: **not run**. These checks supplement the eight submission cases; they do
 not add entries to the required five-positive/three-negative package lists.

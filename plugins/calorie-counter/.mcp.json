@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "nutrition": {
+      "type": "http",
+      "url": "https://strong-raven-573.eu-west-1.convex.site/mcp"
+    }
+  }
+}

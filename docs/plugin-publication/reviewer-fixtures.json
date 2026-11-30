@@ -7,13 +7,24 @@
         {
           "name": "Publication Home",
           "people": [
-            { "name": "Alex", "dailyGoal": 2000 },
-            { "name": "Jamie", "dailyGoal": 2400 }
+            {
+              "name": "Alex",
+              "dailyGoal": 2000
+            },
+            {
+              "name": "Jamie",
+              "dailyGoal": 2400
+            }
           ]
         },
         {
           "name": "Publication Other Home",
-          "people": [{ "name": "Alex", "dailyGoal": 2100 }]
+          "people": [
+            {
+              "name": "Alex",
+              "dailyGoal": 2100
+            }
+          ]
         }
       ]
     },
@@ -21,14 +32,25 @@
       "households": [
         {
           "name": "Restricted Review Home",
-          "people": [{ "name": "Restricted Alex", "dailyGoal": 1900 }]
+          "people": [
+            {
+              "name": "Restricted Alex",
+              "dailyGoal": 1900
+            }
+          ]
         }
       ]
     }
   },
   "ingredients": [
-    { "name": "Review Bread", "kcalPer100Grams": 268 },
-    { "name": "Review Raw Pumpkin", "kcalPer100Grams": 45 }
+    {
+      "name": "Review Bread",
+      "kcalPer100Grams": 268
+    },
+    {
+      "name": "Review Raw Pumpkin",
+      "kcalPer100Grams": 45
+    }
   ],
   "cookedFoods": [
     {
@@ -53,16 +75,30 @@
     "expectedTotalCalories": 900,
     "expectedKcalPer100Grams": 75,
     "portions": [
-      { "person": "Alex", "grams": 300, "expectedCalories": 225 },
-      { "person": "Jamie", "grams": 200, "expectedCalories": 150 }
+      {
+        "person": "Alex",
+        "grams": 300,
+        "expectedCalories": 225
+      },
+      {
+        "person": "Jamie",
+        "grams": 200,
+        "expectedCalories": 150
+      }
     ]
   },
   "correctionMeal": {
     "name": "Review Correction Lunch",
     "person": "Alex",
     "items": [
-      { "food": "Review Chili", "grams": 300 },
-      { "food": "Review Bread", "grams": 50 }
+      {
+        "food": "Review Chili",
+        "grams": 300
+      },
+      {
+        "food": "Review Bread",
+        "grams": 50
+      }
     ],
     "privateNote": "Synthetic review note: preserve this without exposing it to the assistant.",
     "expectedCalories": 434,
@@ -72,7 +108,12 @@
   "fixedFood": {
     "name": "Review Vitamins",
     "caloriesPerServing": 14,
-    "source": "Synthetic review label: 14 kcal per serving",
-    "expectedCaloriesAfterTwoServings": 28
+    "source": "Synthetic review label: 14 kcal, 3.5 g carbs, 0 g protein, 0 g fat per serving",
+    "expectedCaloriesAfterTwoServings": 28,
+    "macrosPerServing": {
+      "proteinG": 0,
+      "carbsG": 3.5,
+      "fatG": 0
+    }
   }
 }

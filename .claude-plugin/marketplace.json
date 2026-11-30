@@ -1,0 +1,14 @@
+{
+  "name": "rczobor",
+  "owner": {
+    "name": "Robi Czobor"
+  },
+  "description": "Calorie Counter for Claude.",
+  "plugins": [
+    {
+      "name": "calorie-counter",
+      "source": "./plugins/calorie-counter",
+      "description": "Log meals, reuse home-cooked food, and track individual calorie goals in a shared household."
+    }
+  ]
+}

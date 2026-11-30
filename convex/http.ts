@@ -18,6 +18,23 @@ function json(status: number, body: unknown) {
   })
 }
 
+// OpenAI's plugin portal checks that we control the MCP server's domain. It
+// wants the exact token as plain text, nothing else.
+http.route({
+  path: '/.well-known/openai-apps-challenge',
+  method: 'GET',
+  handler: httpAction(async () =>
+    env.OPENAI_APPS_CHALLENGE
+      ? new Response(env.OPENAI_APPS_CHALLENGE, {
+          headers: {
+            'Content-Type': 'text/plain',
+            'Cache-Control': 'no-store',
+          },
+        })
+      : new Response(null, { status: 404 }),
+  ),
+})
+
 // Home Screen widgets read one person's day. The device supplies its own
 // calendar date, so the widget follows the phone's time zone.
 http.route({

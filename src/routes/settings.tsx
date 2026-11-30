@@ -105,6 +105,7 @@ function SettingsPage() {
         </h2>
         <div className="inset-group inset-rows">
           <SettingsLink to="/privacy" title={t.privacyNotice} />
+          <SettingsLink to="/support" title={t.support} />
           <DeleteAccount />
         </div>
       </section>
@@ -139,6 +140,7 @@ function SettingsLink({
     | '/cooking'
     | '/settings/archived-meals'
     | '/privacy'
+    | '/support'
     | '/settings/usage'
   title: string
   /** The row's current state, in the foreground like Language's. */

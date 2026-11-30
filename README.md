@@ -3,9 +3,9 @@
 The optional [AI assistant MCP integration](docs/chatgpt-mcp.md) (ChatGPT, Claude) supports natural-language
 meal logging and cooking through scoped, authenticated tools.
 
-The local [plugin publication kit](docs/plugin-publication/README.md) contains the
-draft directory package, reviewer scenarios, policies, and production transition
-checklist. Run `pnpm run plugin:check` for its offline consistency checks.
+The [plugin publication kit](docs/plugin-publication/README.md) covers the ChatGPT
+and Claude plugins, their directory listings, and what is left before launch. Run
+`pnpm run plugin:check` for its offline checks.
 
 A multi-person calorie tracking app built with TanStack Start, Convex, and
 Clerk authentication.
@@ -31,6 +31,7 @@ Clerk authentication.
 - `/household`: Household naming, invitations, roles, and membership.
 - `/settings/integrations`: Connected assistants and account-level logging defaults.
 - `/connect`: OAuth connection consent.
+- `/privacy`, `/terms`, `/support`: Public documents, readable without signing in or JavaScript.
 
 Primary navigation is Today, History, and Settings. Existing route, household,
 person/date, session, and invitation links remain supported. Inspecting daily
