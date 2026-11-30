@@ -19,11 +19,18 @@ const root = document.getElementById('card');
 let context = {};
 let result = null;
 let failed = false;
-// 'idle', 'saving', 'saved' or 'failed'.
+// 'idle', 'saving', 'failed', or, once logged: 'saved', 'otherVersionSaved' or
+// 'deleted', as get_preview_status names them.
 let saveState = 'idle';
 // The day as the save left it: log_meal's dailySummary.
 let savedDay = null;
 let saveAttempt = 0;
+// The message for each state in which the meal was logged.
+const LOGGED = {
+  saved: 'logged',
+  otherVersionSaved: 'otherVersion',
+  deleted: 'deleted',
+};
 let nextId = 1;
 const pending = new Map();
 
@@ -82,15 +89,18 @@ function el(tag, className, text) {
 // message sent for them (Claude asks before each one). It uses the key the
 // preview came with, as the assistant does, so a retry, a second tap, the card
 // loading again or the assistant saving too returns the first save, never a
-// second meal.
+// second meal. Updated versions of a preview share the key, so saving another
+// one fails.
 function save() {
   const preview = result.structuredContent;
   const attempt = ++saveAttempt;
   function fail() {
     // A late failure must not undo a save, or a newer attempt still running.
-    if (saveState === 'saved' || attempt !== saveAttempt) return;
+    if (saveState !== 'saving' || attempt !== saveAttempt) return;
     saveState = 'failed';
     render();
+    // It may be logged after all, or another version of it may be.
+    checkSaved();
   }
   saveState = 'saving';
   render();
@@ -107,7 +117,6 @@ function save() {
   }).then(
     function (reply) {
       if (!reply || reply.isError) return fail();
-      if (saveState === 'saved') return;
       saveState = 'saved';
       savedDay = reply.structuredContent && reply.structuredContent.dailySummary;
       render();
@@ -116,12 +125,45 @@ function save() {
         content: [
           {
             type: 'text',
-            text: 'The person tapped Save on the meal card, which logged this preview. Do not log it again.',
+            text:
+              'The person tapped Save on the meal card for the preview with operationKey ' +
+              result._meta.operationKey +
+              ', which logged it as meal ' +
+              (reply.structuredContent && reply.structuredContent.mealId) +
+              '. Do not log it again or include its foods in another preview.',
           },
         ],
       }).catch(function () {});
     },
     fail,
+  );
+}
+
+// A chat keeps its cards but not their state, so each asks the server whether
+// its preview was saved, here or by the assistant. Without an answer, Save
+// stays: a second save with the same key logs nothing new.
+function checkSaved() {
+  const preview = result && result.structuredContent;
+  const key = result && result._meta && result._meta.operationKey;
+  if (!key || !preview || !preview.context) return;
+  request('tools/call', {
+    name: 'get_preview_status',
+    arguments: {
+      householdId: preview.context.householdId,
+      operationKey: key,
+      input: preview.input,
+    },
+  }).then(
+    function (reply) {
+      const found = reply && !reply.isError && reply.structuredContent;
+      // A save under way brings its own answer.
+      if (!found || !LOGGED[found.status]) return;
+      if (saveState !== 'idle' && saveState !== 'failed') return;
+      saveState = found.status;
+      savedDay = found.dailySummary;
+      render();
+    },
+    function () {},
   );
 }
 
@@ -279,6 +321,10 @@ function render() {
     root.appendChild(done);
     return;
   }
+  if (LOGGED[saveState]) {
+    root.appendChild(el('p', 'saved other', t[LOGGED[saveState]]));
+    return;
+  }
   const button = el('button', 'save');
   button.type = 'button';
   button.innerHTML = check;
@@ -308,11 +354,16 @@ window.addEventListener('message', function (event) {
     return;
   }
   switch (message.method) {
+    // The first result is the preview's: the card calls tools only after it.
+    // Hosts may report those calls here too, with nothing to tell them apart.
     case 'ui/notifications/tool-result':
+      if (result) break;
       result = message.params || null;
       render();
+      checkSaved();
       break;
     case 'ui/notifications/tool-cancelled':
+      if (result) break;
       failed = true;
       render();
       break;
@@ -433,6 +484,7 @@ h1.fallback { color: var(--muted); }
   border-radius: 999px; font-weight: 600; text-align: center;
   background: color-mix(in oklch, var(--left) 14%, transparent); color: var(--left);
 }
+.saved.other { background: var(--track); color: var(--muted); }
 .save svg, .saved svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .save:active { opacity: 0.7; }
 .save:disabled { opacity: 0.5; cursor: default; }
@@ -473,4 +525,5 @@ export const RETIRED_MEAL_CARD_URIS = [
   'ui://calorie-counter/meal-card-9b04f7.html',
   'ui://calorie-counter/meal-card-420unp.html',
   'ui://calorie-counter/meal-card-1bdpxs7.html',
+  'ui://calorie-counter/meal-card-1gt2z5i.html',
 ]

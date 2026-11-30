@@ -173,11 +173,13 @@ export default defineSchema({
       foodMacrosResult,
       mealCorrectionsBatchResult,
     ),
-  }).index('by_ownerUserId_and_connectionId_and_key', [
-    'ownerUserId',
-    'connectionId',
-    'key',
-  ]),
+  })
+    .index('by_ownerUserId_and_connectionId_and_key', [
+      'ownerUserId',
+      'connectionId',
+      'key',
+    ])
+    .index('by_ownerUserId_and_key', ['ownerUserId', 'key']),
   people: defineTable(peopleFields)
     .index('by_householdId_and_archived_and_name', [
       'householdId',
