@@ -16,7 +16,10 @@ export function Support() {
       contentClassName="max-w-3xl"
     >
       <div className="mt-6 space-y-8 type-body text-foreground [&_p]:text-pretty">
-        <p>{t.contact(<ContactEmail />)}</p>
+        <div className="space-y-2">
+          <p>{t.contact(<ContactEmail />)}</p>
+          <p>{t.neverSend}</p>
+        </div>
         <Section title={t.connectHeading}>
           <p>{t.connect}</p>
         </Section>
