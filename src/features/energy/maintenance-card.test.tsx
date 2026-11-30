@@ -47,7 +47,7 @@ const alex = {
   linkedAccount: 'you',
 } as const
 
-const ready: CheckIn = {
+const ready = {
   latestWeightKg: 82.4,
   formula: { kcal: 2431.7, uncertaintyKcal: 246 },
   estimate: {
@@ -60,20 +60,24 @@ const ready: CheckIn = {
     trendKgPerWeek: -0.16,
     trendWeightKg: 82.5,
     measuredKcal: 2160,
-    maintenance: { kcal: 2183, uncertaintyKcal: 60 },
+    maintenance: { kcal: 2183, uncertaintyKcal: 160 },
   },
   history: [
-    { date: '2026-10-18', kcal: 2250, uncertaintyKcal: 120 },
-    { date: '2026-11-08', kcal: 2183, uncertaintyKcal: 60 },
+    { date: '2026-10-18', kcal: 2250, uncertaintyKcal: 190 },
+    { date: '2026-11-08', kcal: 2183, uncertaintyKcal: 160 },
   ],
   suggestion: {
-    goalKcal: 1730,
+    goalKcal: 1850,
+    limit: 'step',
+    planGoalKcal: 1730,
     kgPerWeek: -0.412,
+    adjustmentKcal: -450,
     heldAtMinimum: false,
+    paceAtMinimum: null,
     targetReached: false,
     belowHealthyWeight: false,
   },
-}
+} satisfies CheckIn
 
 function show(person: Parameters<typeof MaintenanceCard>[0]['person'] = alex) {
   const onOpenCalculator = vi.fn()
@@ -85,6 +89,15 @@ function show(person: Parameters<typeof MaintenanceCard>[0]['person'] = alex) {
     />,
   )
   return onOpenCalculator
+}
+
+function openDetails() {
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: /^Estimate from your logs Maintenance ≈/,
+    }),
+  )
+  return screen.getByRole('dialog', { name: 'Estimate from your logs' })
 }
 
 describe('MaintenanceCard', () => {
@@ -103,19 +116,22 @@ describe('MaintenanceCard', () => {
   it('leads with the suggestion and keeps the working behind a tap', () => {
     checkIn.current = ready
     const onOpenCalculator = show()
-    // "2000 → 1730 kcal a day"; the arrow is an icon, and screen readers
-    // hear "Now 2000, 1730 kcal a day".
+    // "2000 → 1850 kcal a day"; the arrow is an icon, and screen readers
+    // hear "Now 2000, 1850 kcal a day".
     expect(
       screen.getByRole('heading', { name: 'Suggested goal' }).nextSibling
         ?.textContent,
-    ).toBe('Now 2000, 20001730 kcal a day')
-    expect(screen.queryByText(/Likely 2120–2240/)).toBeNull()
+    ).toBe('Now 2000, 20001850 kcal a day')
+    expect(
+      screen.getByText('A step towards 1730, at most 150 kcal at a time.'),
+    ).toBeTruthy()
+    expect(screen.getByText(/Water changes and missed food/)).toBeTruthy()
+    expect(screen.queryByText(/Likely 2020–2340/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Edit plan' })).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: /^Maintenance ≈ 2180/ }))
-    const sheet = screen.getByRole('dialog', { name: 'Maintenance' })
+    const sheet = openDetails()
     expect(
-      within(sheet).getByText('Likely 2120–2240: a close estimate.'),
+      within(sheet).getByText('Likely 2020–2340: a fair estimate.'),
     ).toBeTruthy()
     expect(within(sheet).getByText('−0.16')).toBeTruthy()
     expect(
@@ -148,7 +164,7 @@ describe('MaintenanceCard', () => {
     expect(mutate).toHaveBeenCalledWith('nutrition:updatePersonGoal', {
       personId: alex._id,
       expectedEditRevision: 4,
-      goalKcal: 1730,
+      goalKcal: 1850,
       effectiveDate: '2026-11-08',
       reason: 'Check-in: maintenance ≈ 2180 kcal',
     })
@@ -158,11 +174,13 @@ describe('MaintenanceCard', () => {
     checkIn.current = {
       ...ready,
       suggestion: {
+        ...ready.suggestion,
         goalKcal: 2020,
+        limit: null,
+        planGoalKcal: 2020,
         kgPerWeek: 0,
-        heldAtMinimum: false,
+        adjustmentKcal: 0,
         targetReached: true,
-        belowHealthyWeight: false,
       },
     }
     show({ ...alex, goalPlan: { ...alex.goalPlan, targetWeightKg: 83 } })
@@ -184,10 +202,12 @@ describe('MaintenanceCard', () => {
     checkIn.current = {
       ...ready,
       suggestion: {
-        goalKcal: 1700,
+        ...ready.suggestion,
+        goalKcal: 2180,
+        limit: null,
+        planGoalKcal: 2180,
         kgPerWeek: 0,
-        heldAtMinimum: false,
-        targetReached: false,
+        adjustmentKcal: 0,
         belowHealthyWeight: true,
       },
     }
@@ -207,11 +227,105 @@ describe('MaintenanceCard', () => {
   it('calls a goal within 50 kcal of the suggestion on track', () => {
     checkIn.current = {
       ...ready,
-      suggestion: { ...ready.suggestion!, goalKcal: 1980 },
+      suggestion: {
+        ...ready.suggestion,
+        goalKcal: 1980,
+        limit: null,
+        planGoalKcal: 1980,
+      },
     }
     show()
     expect(screen.getByText('On track')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Update goal' })).toBeNull()
+  })
+
+  it('suggests nothing from a rough estimate, in the card or its details', () => {
+    checkIn.current = {
+      ...ready,
+      formula: { kcal: 3100, uncertaintyKcal: 339 },
+      estimate: {
+        ...ready.estimate,
+        measuredKcal: 2204,
+        maintenance: { kcal: 2500, uncertaintyKcal: 450 },
+      },
+      suggestion: {
+        ...ready.suggestion,
+        goalKcal: 2000,
+        limit: 'rough',
+        planGoalKcal: 1500,
+        heldAtMinimum: true,
+      },
+    }
+    show()
+    expect(screen.getByText('Keep 2000 kcal a day for now')).toBeTruthy()
+    const sheet = openDetails()
+    expect(
+      within(sheet).getByText(
+        'Likely 2050–2950: a rough estimate. The logs alone point to 2200, the formula to 3100.',
+      ),
+    ).toBeTruthy()
+    expect(
+      within(sheet).getByText('The estimate is too rough to change it.'),
+    ).toBeTruthy()
+    expect(
+      within(sheet).getByRole('button', { name: 'Edit plan' }),
+    ).toBeTruthy()
+    expect(screen.queryByText('Suggested goal')).toBeNull()
+    expect(screen.queryByText('Update goal')).toBeNull()
+    expect(screen.queryByText(/1500/)).toBeNull()
+  })
+
+  it('keeps a goal that changed recently', () => {
+    checkIn.current = {
+      ...ready,
+      suggestion: {
+        ...ready.suggestion,
+        goalKcal: 2000,
+        limit: 'recentChange',
+      },
+    }
+    show()
+    expect(
+      screen.getByText(/^It changed less than two weeks ago\./),
+    ).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Update goal' })).toBeNull()
+  })
+
+  it("explains the plan's full cut and the real pace at the minimum", () => {
+    checkIn.current = {
+      ...ready,
+      estimate: {
+        ...ready.estimate,
+        maintenance: { kcal: 2200, uncertaintyKcal: 160 },
+      },
+      suggestion: {
+        ...ready.suggestion,
+        goalKcal: 1500,
+        limit: null,
+        planGoalKcal: 1500,
+        kgPerWeek: -0.9,
+        adjustmentKcal: -990,
+        heldAtMinimum: true,
+        paceAtMinimum: { percentPerWeek: 0.7, fittingPercentPerWeek: 0.5 },
+      },
+    }
+    show({
+      ...alex,
+      currentDailyGoalKcal: 1600,
+      energyProfile: { ...alex.energyProfile, sex: 'male' },
+      goalPlan: { direction: 'lose', percentPerWeek: 1 },
+    })
+    const sheet = openDetails()
+    expect(
+      within(sheet).getByText(
+        /^2200 − 990 kcal to lose 1% a week \(0\.90 kg\)/,
+      ),
+    ).toBeTruthy()
+    expect(
+      within(sheet).getByText(
+        'At the 1500 kcal minimum, the pace is about 0.7% a week, not 1%. A 0.5% plan fits better.',
+      ),
+    ).toBeTruthy()
   })
 
   it('shows progress while learning and keeps the plan editable', () => {

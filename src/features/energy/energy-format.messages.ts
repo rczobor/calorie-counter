@@ -10,7 +10,6 @@ type Direction = 'lose' | 'gain'
 type DayPart = 'early' | 'mid' | 'late'
 
 const HU_CLOSENESS = {
-  'a close estimate': 'pontos becslés',
   'a fair estimate': 'közelítő becslés',
   'a rough estimate': 'durva becslés',
 } satisfies Record<ReturnType<typeof closeness>, string>

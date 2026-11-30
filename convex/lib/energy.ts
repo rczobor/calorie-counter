@@ -6,8 +6,9 @@
  * The starting estimate uses the adult total energy expenditure equations of
  * the National Academies' Dietary Reference Intakes for Energy (2023), fitted
  * to doubly labelled water data. The check-in then measures maintenance from
- * the person's own logged intake against their weight trend, which also
- * absorbs any consistent under- or over-logging.
+ * the person's own logged intake against their weight trend. That absorbs any
+ * consistent under- or over-logging, so it suits goals kept with the same
+ * logs, but it is not what the person truly burns.
  */
 
 export type EnergySex = 'female' | 'male'
@@ -127,7 +128,8 @@ export function plannedKgPerWeek(plan: GoalPlan, weightKg: number) {
 
 /**
  * The daily goal for a plan: maintenance plus the energy the planned weekly
- * change stores or releases. Never below the sex's minimum goal.
+ * change stores or releases. Never below the sex's minimum goal; a loss held
+ * there gets its real pace and the fastest offered pace that still fits.
  */
 export function goalForPlan({
   maintenanceKcal,
@@ -144,11 +146,29 @@ export function goalForPlan({
   const adjustmentKcal = roundKcal((kgPerWeek * KCAL_PER_KG) / 7)
   const planned = roundKcal(maintenanceKcal) + adjustmentKcal
   const minimum = MIN_GOAL_KCAL[sex]
+  const heldAtMinimum = planned < minimum
+  // Rounded down, so it never reads as a pace it can't keep.
+  const percentAtMinimum =
+    Math.floor(
+      (((roundKcal(maintenanceKcal) - minimum) * 7) / KCAL_PER_KG / weightKg) *
+        10_000,
+    ) / 100
   return {
     goalKcal: Math.max(planned, minimum),
     kgPerWeek,
     adjustmentKcal,
-    heldAtMinimum: planned < minimum,
+    heldAtMinimum,
+    /** Null when not held, or when even the minimum wouldn't lose weight. */
+    paceAtMinimum:
+      heldAtMinimum && plan.direction === 'lose' && percentAtMinimum > 0
+        ? {
+            percentPerWeek: percentAtMinimum,
+            fittingPercentPerWeek:
+              [...PACES.lose]
+                .reverse()
+                .find((pace) => pace <= percentAtMinimum) ?? null,
+          }
+        : null,
   }
 }
 
@@ -176,11 +196,16 @@ export function calculatorReason(plan: GoalPlan) {
   return `Calculator: ${plan.direction} ${plan.percentPerWeek}% a week`
 }
 
-/** How tight a likely range is, in words. */
+/** An estimate less certain than this is rough: too loose to set a goal. */
+const ROUGH_FROM_KCAL = 200
+
+export function isRough(uncertaintyKcal: number) {
+  return uncertaintyKcal > ROUGH_FROM_KCAL
+}
+
+/** How tight a likely range is, in words. Four weeks of logs never get closer. */
 export function closeness(uncertaintyKcal: number) {
-  if (uncertaintyKcal <= 100) return 'a close estimate'
-  if (uncertaintyKcal <= 200) return 'a fair estimate'
-  return 'a rough estimate'
+  return isRough(uncertaintyKcal) ? 'a rough estimate' : 'a fair estimate'
 }
 
 /**
@@ -290,8 +315,14 @@ export const MIN_WEIGH_IN_SPAN_DAYS = 14
 const INCOMPLETE_SHARE = 0.5
 /** Day-to-day scale noise is rarely below this, even when a few points agree. */
 const MIN_WEIGHT_NOISE_KG = 0.3
-/** Logging is never exact, however steady the scale. */
-const MIN_DATA_UNCERTAINTY_KCAL = 60
+/**
+ * Water can shift this much between the first and last weigh-in (creatine,
+ * salt, carbs) and look like tissue. The line's own error can't show it,
+ * because a slow shift is a straight line too.
+ */
+const WATER_SHIFT_KG = 0.5
+/** Logging error that varies, so using the same logs doesn't cancel it. */
+const LOGGING_ERROR_SHARE = 0.05
 
 function dayNumber(date: string) {
   const [year, month, day] = date.split('-').map(Number)
@@ -363,6 +394,7 @@ export function trendWeightsByDay(
 export type CheckInEstimate =
   | {
       status: 'learning'
+      /** Every complete day in the window, for progress. */
       loggedDays: number
       weighIns: number
       weighInSpanDays: number
@@ -370,6 +402,7 @@ export type CheckInEstimate =
     }
   | {
       status: 'ready'
+      /** The complete days between the first and last weigh-in. */
       loggedDays: number
       weighIns: number
       weighInSpanDays: number
@@ -385,13 +418,29 @@ export type CheckInEstimate =
     }
 
 /**
+ * Days with nothing logged are left out rather than counted as zero, and so
+ * are days far below the typical logged day, most likely unfinished.
+ */
+function splitByCompleteness(intake: Array<{ date: string; kcal: number }>) {
+  const logged = intake.filter((day) => day.kcal > 0)
+  const enough = logged.length
+    ? median(logged.map((day) => day.kcal)) * INCOMPLETE_SHARE
+    : 0
+  return {
+    complete: logged.filter((day) => day.kcal >= enough),
+    incompleteDays: logged.filter((day) => day.kcal < enough),
+  }
+}
+
+/**
  * Measures maintenance from one window of logged days and weigh-ins: average
- * intake minus the energy the weight trend stored. Days with nothing logged
- * are left out rather than counted as zero, and so are days far below the
- * typical logged day, which are most likely unfinished.
+ * intake minus the energy the weight trend stored. Both cover the same days:
+ * the last weigh-in is taken before that day's food, so intake stops before it.
  *
  * The result is combined with `prior` (the formula) by inverse variance, so a
- * noisy window leans on the formula and a steady one replaces it.
+ * noisy window leans on the formula more. When the two differ by more than
+ * their errors explain, one of them is wrong, so the range widens to match
+ * instead of narrowing.
  */
 export function estimateFromLogs({
   intake,
@@ -402,35 +451,39 @@ export function estimateFromLogs({
   weights: Array<{ date: string; kg: number }>
   prior: Estimate | null
 }): CheckInEstimate {
-  const logged = intake.filter((day) => day.kcal > 0)
-  const typical = logged.length ? median(logged.map((day) => day.kcal)) : 0
-  const incompleteDays = logged.filter(
-    (day) => day.kcal < typical * INCOMPLETE_SHARE,
-  )
-  const complete = logged.filter(
-    (day) => day.kcal >= typical * INCOMPLETE_SHARE,
-  )
   const days = weights.map((entry) => dayNumber(entry.date))
-  const progress = {
-    loggedDays: complete.length,
-    weighIns: weights.length,
-    weighInSpanDays: days.length ? Math.max(...days) - Math.min(...days) : 0,
-    incompleteDays,
-  }
-  if (
-    progress.loggedDays < MIN_LOGGED_DAYS ||
-    progress.weighIns < MIN_WEIGH_INS ||
-    progress.weighInSpanDays < MIN_WEIGH_IN_SPAN_DAYS
+  const firstDay = Math.min(...days)
+  const lastDay = Math.max(...days)
+  const weighInSpanDays = days.length ? lastDay - firstDay : 0
+  const { complete, incompleteDays } = splitByCompleteness(
+    intake.filter(({ date }) => {
+      const day = dayNumber(date)
+      return day >= firstDay && day < lastDay
+    }),
   )
-    return { status: 'learning', ...progress }
+  if (
+    complete.length < MIN_LOGGED_DAYS ||
+    weights.length < MIN_WEIGH_INS ||
+    weighInSpanDays < MIN_WEIGH_IN_SPAN_DAYS
+  ) {
+    const window = splitByCompleteness(intake)
+    return {
+      status: 'learning',
+      loggedDays: window.complete.length,
+      weighIns: weights.length,
+      weighInSpanDays,
+      incompleteDays: window.incompleteDays,
+    }
+  }
 
   const averageIntakeKcal =
     complete.reduce((sum, day) => sum + day.kcal, 0) / complete.length
   const trend = weightTrend(weights)
   const measuredKcal = averageIntakeKcal - trend.kgPerDay * KCAL_PER_KG
-  const measuredUncertainty = Math.max(
-    MIN_DATA_UNCERTAINTY_KCAL,
+  const measuredUncertainty = Math.hypot(
     trend.standardError * KCAL_PER_KG,
+    (WATER_SHIFT_KG * KCAL_PER_KG) / weighInSpanDays,
+    averageIntakeKcal * LOGGING_ERROR_SHARE,
   )
   let maintenance: Estimate = {
     kcal: measuredKcal,
@@ -440,19 +493,83 @@ export function estimateFromLogs({
     const priorWeight = 1 / prior.uncertaintyKcal ** 2
     const measuredWeight = 1 / measuredUncertainty ** 2
     const total = priorWeight + measuredWeight
+    // How many times their combined error the two are apart.
+    const disagreement =
+      Math.abs(prior.kcal - measuredKcal) /
+      Math.hypot(prior.uncertaintyKcal, measuredUncertainty)
     maintenance = {
       kcal: (prior.kcal * priorWeight + measuredKcal * measuredWeight) / total,
-      uncertaintyKcal: 1 / Math.sqrt(total),
+      uncertaintyKcal: Math.max(1, disagreement) / Math.sqrt(total),
     }
   }
   return {
     status: 'ready',
-    ...progress,
+    loggedDays: complete.length,
+    weighIns: weights.length,
+    weighInSpanDays,
+    incompleteDays,
     averageIntakeKcal,
     trendKgPerWeek: trend.kgPerDay * 7,
     trendWeightKg: trend.latestKg,
     measuredKcal,
     maintenance,
+  }
+}
+
+/** The most one check-in moves a goal. */
+export const MAX_GOAL_STEP_KCAL = 150
+/**
+ * Days a changed goal gets before the next suggestion. Without it, the step
+ * limit would only take more taps.
+ */
+export const GOAL_SETTLE_DAYS = 14
+
+/**
+ * What kept a suggestion from the plan's own goal. `rough` and `recentChange`
+ * keep the current goal; `step` moves part of the way; `minimum` only lifts a
+ * goal that is below the minimum.
+ */
+export type SuggestionLimit = 'rough' | 'recentChange' | 'step' | 'minimum'
+
+/** Whether a limit keeps the current goal. */
+export function keepsGoal(limit: SuggestionLimit | null) {
+  return limit === 'rough' || limit === 'recentChange'
+}
+
+/** How far a check-in moves the current goal towards the plan's goal. */
+function limitGoalChange({
+  today,
+  currentKcal,
+  changedOn,
+  planGoalKcal,
+  minimumKcal,
+  rough,
+  endsPlan,
+}: {
+  today: string
+  currentKcal: number
+  changedOn: string | null
+  planGoalKcal: number
+  minimumKcal: number
+  rough: boolean
+  endsPlan: boolean
+}): { goalKcal: number; limit: SuggestionLimit | null } {
+  const change = planGoalKcal - currentKcal
+  // A finished plan ends whatever the estimate, and eating more needn't wait.
+  if (endsPlan && change >= 0) return { goalKcal: planGoalKcal, limit: null }
+  // Never keep, or step from, a goal below the minimum.
+  if (currentKcal < minimumKcal)
+    return { goalKcal: minimumKcal, limit: 'minimum' }
+  if (!endsPlan) {
+    if (rough) return { goalKcal: currentKcal, limit: 'rough' }
+    if (changedOn !== null && today < shiftDay(changedOn, GOAL_SETTLE_DAYS))
+      return { goalKcal: currentKcal, limit: 'recentChange' }
+  }
+  if (Math.abs(change) <= MAX_GOAL_STEP_KCAL)
+    return { goalKcal: planGoalKcal, limit: null }
+  return {
+    goalKcal: Math.round(currentKcal + Math.sign(change) * MAX_GOAL_STEP_KCAL),
+    limit: 'step',
   }
 }
 
@@ -465,13 +582,15 @@ export const CHECK_IN_LOOKBACK_DAYS =
 /**
  * A person's check-in from their logged days and weigh-ins in the lookback
  * (oldest first): this week's estimate, the weekly estimates before it, and
- * the goal that keeps their plan on pace.
+ * the next goal towards the one that keeps their plan on pace.
  */
 export function buildCheckIn({
   today,
   intake,
   weights,
   latestWeightKg,
+  goalKcal,
+  goalChangedOn,
   profile,
   plan,
 }: {
@@ -480,6 +599,9 @@ export function buildCheckIn({
   weights: Array<{ date: string; kg: number }>
   /** The latest weigh-in on or before today, however old. */
   latestWeightKg: number | null
+  /** The goal in force, and the day it last changed. */
+  goalKcal: number
+  goalChangedOn: string | null
   profile?: EnergyProfile
   plan?: GoalPlan
 }) {
@@ -525,17 +647,25 @@ export function buildCheckIn({
     const belowHealthyWeight =
       plan.direction === 'lose' &&
       bmi(latestWeightKg, profile.heightCm) < MIN_HEALTHY_BMI
-    const goal = goalForPlan({
+    const endsPlan = targetReached || belowHealthyWeight
+    const { goalKcal: planGoalKcal, ...planned } = goalForPlan({
       maintenanceKcal: estimate.maintenance.kcal,
       weightKg: latestWeightKg,
       sex: profile.sex,
-      plan:
-        targetReached || belowHealthyWeight ? { direction: 'maintain' } : plan,
+      plan: endsPlan ? { direction: 'maintain' } : plan,
     })
     suggestion = {
-      goalKcal: goal.goalKcal,
-      kgPerWeek: goal.kgPerWeek,
-      heldAtMinimum: goal.heldAtMinimum,
+      ...planned,
+      ...limitGoalChange({
+        today,
+        currentKcal: goalKcal,
+        changedOn: goalChangedOn,
+        planGoalKcal,
+        minimumKcal: MIN_GOAL_KCAL[profile.sex],
+        rough: isRough(estimate.maintenance.uncertaintyKcal),
+        endsPlan,
+      }),
+      planGoalKcal,
       targetReached,
       belowHealthyWeight,
     }

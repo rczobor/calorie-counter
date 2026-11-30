@@ -20,7 +20,7 @@ export function calculatorReason(plan: GoalPlan, locale: Locale) {
   return messages[locale].calculatorReason(plan)
 }
 
-/** How tight a likely range is, in words ("a close estimate"). */
+/** How tight a likely range is, in words ("a fair estimate"). */
 export function closeness(uncertaintyKcal: number, locale: Locale) {
   return messages[locale].closeness(uncertaintyKcal)
 }

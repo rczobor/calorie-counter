@@ -7,6 +7,7 @@ import {
   estimateFromLogs,
   formulaMaintenance,
   goalForPlan,
+  isRough,
   shiftDay,
   weeksToTarget,
   type EnergyProfile,
@@ -51,6 +52,7 @@ describe('goal for a plan', () => {
       kgPerWeek: expect.closeTo(-0.412, 3),
       adjustmentKcal: -450,
       heldAtMinimum: false,
+      paceAtMinimum: null,
     })
     expect(
       goalForPlan({
@@ -71,6 +73,25 @@ describe('goal for a plan', () => {
         plan: { direction: 'lose', percentPerWeek: 1 },
       }),
     ).toMatchObject({ goalKcal: 1200, heldAtMinimum: true })
+  })
+
+  it('gives the real pace at the minimum and a plan that fits it', () => {
+    const at = (maintenanceKcal: number) =>
+      goalForPlan({
+        maintenanceKcal,
+        weightKg: 90,
+        sex: 'male',
+        plan: { direction: 'lose', percentPerWeek: 1 },
+      })
+    // 1% needs 990 kcal; the minimum leaves 700, or 0.64 kg a week.
+    expect(at(2200)).toMatchObject({
+      adjustmentKcal: -990,
+      paceAtMinimum: { percentPerWeek: 0.7, fittingPercentPerWeek: 0.5 },
+    })
+    expect(at(1600).paceAtMinimum).toMatchObject({
+      fittingPercentPerWeek: null,
+    })
+    expect(at(1450).paceAtMinimum).toBeNull()
   })
 
   it('counts the weeks to a target at a constant percentage pace', () => {
@@ -169,15 +190,58 @@ describe('estimate from logs', () => {
     const estimate = estimateFromLogs({ intake: days, weights, prior: null })
     expect(estimate).toMatchObject({
       status: 'ready',
-      loggedDays: 28,
+      // The day before the first weigh-in is left out.
+      loggedDays: 27,
       weighIns: 28,
-      averageIntakeKcal: 2000,
+      averageIntakeKcal: expect.closeTo(2000, -2),
       // −300 kcal a day is −0.27 kg a week; the scale noise moves it a little.
       trendKgPerWeek: expect.closeTo(-0.27, 1),
     })
     if (estimate.status !== 'ready') throw new Error('Expected an estimate.')
     expect(estimate.maintenance.kcal).toBeCloseTo(2300, -2)
-    expect(estimate.maintenance.uncertaintyKcal).toBeLessThan(150)
+    // Water and logging errors keep even daily data from being closer.
+    expect(estimate.maintenance.uncertaintyKcal).toBeGreaterThan(150)
+    expect(isRough(estimate.maintenance.uncertaintyKcal)).toBe(false)
+  })
+
+  it('is rough when the logs and the formula disagree too much', () => {
+    const { days, weights } = steadyWeeks()
+    const withFormula = (kcal: number) => {
+      const estimate = estimateFromLogs({
+        intake: days,
+        weights,
+        prior: { kcal, uncertaintyKcal: 339 },
+      })
+      if (estimate.status !== 'ready') throw new Error('Expected an estimate.')
+      return estimate.maintenance.uncertaintyKcal
+    }
+    expect(isRough(withFormula(2500))).toBe(false)
+    expect(isRough(withFormula(3150))).toBe(true)
+  })
+
+  it('counts only intake between the first and last weigh-in', () => {
+    const { days, weights } = steadyWeeks()
+    const later = weights.slice(7)
+    const estimate = estimateFromLogs({
+      intake: days.map((day) =>
+        day.date < later[0].date ? { ...day, kcal: 3500 } : day,
+      ),
+      weights: later,
+      prior: null,
+    })
+    expect(estimate).toMatchObject({
+      status: 'ready',
+      loggedDays: 20,
+      averageIntakeKcal: 2000,
+    })
+    // Enough of each, but not over the same days.
+    expect(
+      estimateFromLogs({
+        intake: days.slice(0, 15),
+        weights: later,
+        prior: null,
+      }),
+    ).toMatchObject({ status: 'learning', loggedDays: 15 })
   })
 
   it('leans on the formula less as weigh-ins get denser', () => {
@@ -199,7 +263,8 @@ describe('estimate from logs', () => {
     expect(fromSparse.maintenance.kcal).toBeGreaterThan(
       fromDense.maintenance.kcal,
     )
-    expect(fromDense.maintenance.kcal).toBeLessThan(2400)
+    // Nearer what the logs say (2300) than the formula (2700).
+    expect(fromDense.maintenance.kcal).toBeLessThan(2500)
     expect(fromDense.maintenance.uncertaintyKcal).toBeLessThan(
       fromSparse.maintenance.uncertaintyKcal,
     )
@@ -217,7 +282,7 @@ describe('estimate from logs', () => {
     })
     expect(estimate).toMatchObject({
       status: 'ready',
-      loggedDays: 23,
+      loggedDays: 22,
       incompleteDays: [{ date: withGaps[5].date, kcal: 600 }],
     })
     if (estimate.status !== 'ready') throw new Error('Expected an estimate.')
@@ -247,6 +312,88 @@ describe('estimate from logs', () => {
 })
 
 describe('check-in suggestion', () => {
+  const today = '2026-11-08'
+  const suggest = (
+    overrides: Partial<Parameters<typeof buildCheckIn>[0]> = {},
+  ) => {
+    const { days, weights } = steadyWeeks()
+    const { suggestion } = buildCheckIn({
+      today,
+      intake: days,
+      weights,
+      latestWeightKg: 83,
+      goalKcal: 2100,
+      goalChangedOn: '2026-10-01',
+      profile: alex,
+      plan: { direction: 'lose', percentPerWeek: 0.5 },
+      ...overrides,
+    })
+    if (!suggestion) throw new Error('Expected a suggestion.')
+    return suggestion
+  }
+  // A formula far above what the logs say.
+  const rough = {
+    profile: { ...alex, sex: 'male', activity: 'veryActive' },
+  } as const
+
+  it('moves the goal one step at a time, down or up', () => {
+    const down = suggest()
+    expect(down).toMatchObject({ goalKcal: 1950, limit: 'step' })
+    expect(down.planGoalKcal).toBeLessThan(1950)
+    expect(suggest({ goalKcal: 1500 })).toMatchObject({
+      goalKcal: 1650,
+      limit: 'step',
+    })
+    expect(suggest({ goalKcal: down.planGoalKcal + 100 })).toMatchObject({
+      goalKcal: down.planGoalKcal,
+      limit: null,
+    })
+  })
+
+  it('lets a changed goal settle for two weeks', () => {
+    expect(suggest({ goalChangedOn: '2026-10-26' })).toMatchObject({
+      goalKcal: 2100,
+      limit: 'recentChange',
+    })
+    expect(suggest({ goalChangedOn: '2026-10-25' }).limit).toBe('step')
+    // A small change waits too, so it can't be repeated.
+    const { planGoalKcal } = suggest()
+    expect(
+      suggest({ goalKcal: planGoalKcal + 40, goalChangedOn: today }),
+    ).toMatchObject({ goalKcal: planGoalKcal + 40, limit: 'recentChange' })
+  })
+
+  it('keeps the goal while the estimate is rough, unless it is too low', () => {
+    expect(suggest({ ...rough, goalKcal: 2000.5 })).toMatchObject({
+      goalKcal: 2000.5,
+      limit: 'rough',
+    })
+    expect(suggest({ ...rough, goalKcal: 1300 })).toMatchObject({
+      goalKcal: 1500,
+      limit: 'minimum',
+    })
+  })
+
+  it('ends a plan on a rough estimate right after a change, with no wait to eat more', () => {
+    const ending = {
+      ...rough,
+      goalChangedOn: today,
+      plan: {
+        direction: 'lose',
+        percentPerWeek: 0.5,
+        targetWeightKg: 84,
+      },
+    } as const
+    const up = suggest({ ...ending, goalKcal: 1600 })
+    expect(up).toMatchObject({ targetReached: true, limit: null })
+    expect(up.goalKcal).toBe(up.planGoalKcal)
+    // Eating less still takes it in steps.
+    expect(suggest({ ...ending, goalKcal: 3500 })).toMatchObject({
+      goalKcal: 3350,
+      limit: 'step',
+    })
+  })
+
   it('judges a reached target by the trend, not one low weigh-in', () => {
     const { days, weights } = steadyWeeks()
     // The trend ends near 82.9 kg; one morning reads 82.0.
@@ -263,6 +410,8 @@ describe('check-in suggestion', () => {
       intake: days,
       weights: noisy,
       latestWeightKg: 82.0,
+      goalKcal: 2000,
+      goalChangedOn: null,
       profile: alex,
       plan,
     })
@@ -273,6 +422,8 @@ describe('check-in suggestion', () => {
         intake: days,
         weights,
         latestWeightKg: 82.9,
+        goalKcal: 2000,
+        goalChangedOn: null,
         profile: alex,
         plan: { ...plan, targetWeightKg: 83.5 },
       }).suggestion,
@@ -288,6 +439,8 @@ describe('check-in suggestion', () => {
       intake: days,
       weights: light,
       latestWeightKg: 40.9,
+      goalKcal: 2000,
+      goalChangedOn: null,
       profile: { ...alex, heightCm: 150 },
       plan: { direction: 'lose', percentPerWeek: 0.5 },
     })

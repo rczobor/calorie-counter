@@ -10,7 +10,7 @@ test('finds a daily goal from the weight page and saves the plan with it', async
   await page.getByRole('button', { name: 'Save weight' }).click()
 
   // A first weigh-in brings the check-in, still learning, with a way in.
-  const card = page.getByRole('region', { name: 'Maintenance' })
+  const card = page.getByRole('region', { name: 'Estimate from your logs' })
   await expect(card.getByText('Learning')).toBeVisible()
   await card.getByRole('button', { name: 'Find a daily goal' }).click()
 

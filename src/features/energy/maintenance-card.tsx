@@ -8,6 +8,7 @@ import {
   ComposedChart,
   LabelList,
   Line,
+  ReferenceDot,
   ReferenceLine,
   XAxis,
   YAxis,
@@ -17,9 +18,11 @@ import { toast } from 'sonner'
 import { api } from '../../../convex/_generated/api'
 import {
   CHECK_IN_DAYS,
+  isRough,
+  keepsGoal,
+  MAX_GOAL_STEP_KCAL,
   MIN_GOAL_KCAL,
   MIN_LOGGED_DAYS,
-  MIN_WEIGH_IN_SPAN_DAYS,
   MIN_WEIGH_INS,
   roundKcal,
 } from '../../../convex/lib/energy'
@@ -56,9 +59,10 @@ type CheckIn = NonNullable<FunctionReturnType<typeof api.energy.checkIn>>
 const SUGGEST_FROM_KCAL = 50
 
 /**
- * The Weight page's check-in: maintenance measured from the person's own logs
- * and weigh-ins, and the goal that keeps their plan on pace. It only suggests;
- * the goal changes when someone taps Update goal.
+ * The Weight page's check-in: maintenance estimated from the person's own logs
+ * and weigh-ins, and the next goal towards their plan's pace. It only
+ * suggests, and not from a rough estimate; the goal changes when someone taps
+ * Update goal.
  */
 export function MaintenanceCard({
   person,
@@ -215,9 +219,9 @@ function Learning({
           of={MIN_WEIGH_INS}
         />
       </div>
-      {countsMet && estimate.weighInSpanDays < MIN_WEIGH_IN_SPAN_DAYS ? (
+      {countsMet ? (
         <p className="mt-3 type-footnote text-muted-foreground">
-          {t.spanTwoWeeks}
+          {t.sameTwoWeeks}
         </p>
       ) : null}
       <div className="mt-4 border-t border-border pt-4">
@@ -315,15 +319,20 @@ function Ready({
   const high = roundKcal(
     estimate.maintenance.kcal + estimate.maintenance.uncertaintyKcal,
   )
+  const rough = isRough(estimate.maintenance.uncertaintyKcal)
   const plan = person.goalPlan
   const current = Math.round(person.currentDailyGoalKcal)
   // A plan that has to stop always offers the update, since it ends the plan.
   const endsPlan = Boolean(
     suggestion?.targetReached || suggestion?.belowHealthyWeight,
   )
+  const kept = suggestion !== null && keepsGoal(suggestion.limit)
   const change =
     suggestion &&
-    (endsPlan || Math.abs(suggestion.goalKcal - current) >= SUGGEST_FROM_KCAL)
+    !kept &&
+    (endsPlan ||
+      suggestion.limit === 'minimum' ||
+      Math.abs(suggestion.goalKcal - current) >= SUGGEST_FROM_KCAL)
   const skipped = estimate.incompleteDays
 
   async function update() {
@@ -365,13 +374,55 @@ function Ready({
           plannedKgPerWeek: suggestion.kgPerWeek,
           trendKgPerWeek: estimate.trendKgPerWeek,
           maintenanceKcal: maintenance,
-          goalKcal: suggestion.goalKcal,
+          adjustmentKcal: suggestion.adjustmentKcal,
         })
       : null
-  const heldAt =
-    suggestion?.heldAtMinimum && person.energyProfile
-      ? MIN_GOAL_KCAL[person.energyProfile.sex]
-      : null
+  const minimum = person.energyProfile
+    ? MIN_GOAL_KCAL[person.energyProfile.sex]
+    : null
+  const pace = suggestion?.paceAtMinimum
+  // What keeps the suggestion from the plan's own goal or pace.
+  const limits =
+    suggestion && !kept && minimum !== null ? (
+      <>
+        {change && suggestion.limit === 'step' ? (
+          <p className="mt-1 type-footnote text-muted-foreground">
+            {t.step(suggestion.planGoalKcal, MAX_GOAL_STEP_KCAL)}
+          </p>
+        ) : null}
+        {suggestion.heldAtMinimum ? (
+          <p className="mt-2 type-footnote text-muted-foreground">
+            {t.heldAtMinimum(
+              minimum,
+              pace && plan && plan.direction !== 'maintain'
+                ? {
+                    planned: formatAmount(plan.percentPerWeek, locale),
+                    percent: formatAmount(pace.percentPerWeek, locale),
+                    fitting:
+                      pace.fittingPercentPerWeek === null
+                        ? null
+                        : formatAmount(pace.fittingPercentPerWeek, locale),
+                  }
+                : null,
+            )}
+          </p>
+        ) : suggestion.limit === 'minimum' ? (
+          <p className="mt-1 type-footnote text-muted-foreground">
+            {t.raisedToMinimum(minimum)}
+          </p>
+        ) : null}
+      </>
+    ) : null
+  const keptGoal = kept ? (
+    <>
+      <p className="type-subhead font-medium tabular-nums">
+        {t.keepForNow(current)}
+      </p>
+      <p className="mt-1 type-footnote text-muted-foreground">
+        {suggestion.limit === 'rough' ? t.keepRough : t.keepRecent}
+      </p>
+    </>
+  ) : null
 
   // "2000 → 1730 kcal a day": the goal now, muted, then the suggestion.
   const suggested = suggestion ? (
@@ -409,13 +460,18 @@ function Ready({
           onClick={() => setDetailsOpen(true)}
           className="-mx-2 -my-1.5 flex w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring active:bg-accent"
         >
-          <span className="min-w-0 flex-1 type-headline">{t.heading}</span>{' '}
-          <span className="whitespace-nowrap tabular-nums">
+          <span className="min-w-0 flex-1">
+            <span className="block type-headline">{t.heading}</span>{' '}
             {/* Regular weight, so the suggested goal is the card's one bold
                 figure and this never reads as the goal. */}
-            ≈ {maintenance}{' '}
-            <span className="type-subhead text-muted-foreground">
-              {t.kcalADay}
+            <span className="block tabular-nums">
+              <span className="type-subhead text-muted-foreground">
+                {t.maintenance}
+              </span>{' '}
+              ≈ {maintenance}{' '}
+              <span className="type-subhead text-muted-foreground">
+                {t.kcalADay}
+              </span>
             </span>
           </span>
           <ChevronRight
@@ -424,9 +480,12 @@ function Ready({
           />
         </button>
       </h2>
+      <p className="mt-2 type-footnote text-muted-foreground">{t.note}</p>
       <div className="mt-3 border-t border-border pt-3">
         {suggestion && plan ? (
-          change ? (
+          kept ? (
+            keptGoal
+          ) : change ? (
             <>
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
@@ -443,11 +502,7 @@ function Ready({
                   {reason}
                 </p>
               ) : null}
-              {heldAt !== null ? (
-                <p className="mt-1 type-footnote text-caution">
-                  {t.heldAtMinimum(heldAt)}
-                </p>
-              ) : null}
+              {limits}
             </>
           ) : (
             <div className="flex items-center justify-between gap-3">
@@ -489,6 +544,9 @@ function Ready({
             <p className="tabular-nums">
               {/* Regular weight here too: the suggested goal is the bold
                   figure, at the end of the working. */}
+              <span className="type-subhead text-muted-foreground">
+                {t.maintenance}
+              </span>{' '}
               <span className="type-title font-normal">≈ {maintenance}</span>{' '}
               <span className="type-subhead text-muted-foreground">
                 {t.kcalADay}
@@ -499,10 +557,16 @@ function Ready({
                 low,
                 high,
                 closeness(estimate.maintenance.uncertaintyKcal, locale),
-                // The chart labels the formula's guess when it shows.
-                formula && history.length <= 1 ? roundKcal(formula.kcal) : null,
+                // The chart or the line below gives it otherwise.
+                formula && history.length <= 1 && !rough
+                  ? roundKcal(formula.kcal)
+                  : null,
               )}
+              {rough && formula
+                ? ` ${t.apart(roundKcal(estimate.measuredKcal), roundKcal(formula.kcal))}`
+                : ''}
             </p>
+            <p className="mt-1 type-footnote text-muted-foreground">{t.note}</p>
             {history.length > 1 ? (
               <EstimateChart
                 history={history}
@@ -569,27 +633,30 @@ function Ready({
                 under the rule, the same decision as the card. */}
             {suggestion && plan ? (
               <>
-                <p className="mt-3 type-footnote text-muted-foreground tabular-nums">
-                  {reason}
-                  {/* A change already shows the current goal beside it. */}
-                  {change
-                    ? null
-                    : ` ${currentGoalLine(current, suggestion.goalKcal, locale)}.`}
-                </p>
-                <div className="mt-5 flex items-center justify-between gap-3 border-t border-border pt-4">
-                  <div className="min-w-0">
-                    <h3 className="type-subhead text-muted-foreground">
-                      {t.suggestedGoal}
-                    </h3>
-                    {suggested}
-                  </div>
-                  {change ? updateButton : null}
-                </div>
-                {heldAt !== null ? (
-                  <p className="mt-1 type-footnote text-caution">
-                    {t.heldAtMinimum(heldAt)}
+                {/* A kept goal doesn't follow from the plan's working. */}
+                {kept ? null : (
+                  <p className="mt-3 type-footnote text-muted-foreground tabular-nums">
+                    {reason}
+                    {/* A change already shows the current goal beside it. */}
+                    {change
+                      ? null
+                      : ` ${currentGoalLine(current, suggestion.goalKcal, locale)}.`}
                   </p>
-                ) : null}
+                )}
+                <div className="mt-5 border-t border-border pt-4">
+                  {keptGoal ?? (
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <h3 className="type-subhead text-muted-foreground">
+                          {t.suggestedGoal}
+                        </h3>
+                        {suggested}
+                      </div>
+                      {change ? updateButton : null}
+                    </div>
+                  )}
+                  {limits}
+                </div>
                 <div className="mt-3">
                   <Button
                     variant="outline"
@@ -625,7 +692,7 @@ function suggestionReason({
   plannedKgPerWeek,
   trendKgPerWeek,
   maintenanceKcal,
-  goalKcal,
+  adjustmentKcal,
 }: {
   locale: Locale
   name: string
@@ -635,7 +702,7 @@ function suggestionReason({
   plannedKgPerWeek: number
   trendKgPerWeek: number
   maintenanceKcal: number
-  goalKcal: number
+  adjustmentKcal: number
 }) {
   const t = messages[locale]
   if (
@@ -646,14 +713,13 @@ function suggestionReason({
     return t.targetReached(name, formatAmount(plan.targetWeightKg, locale))
   if (belowHealthyWeight) return t.belowHealthyWeight(name)
   const gap = trendKgPerWeek - plannedKgPerWeek
-  const step = goalKcal - maintenanceKcal
   // The working, as in the calculator: maintenance plus or minus the plan.
   const aim =
     plan.direction === 'maintain'
       ? t.aimMaintain
       : t.aim(
           maintenanceKcal,
-          `${step < 0 ? '−' : '+'} ${Math.abs(step)}`,
+          `${adjustmentKcal < 0 ? '−' : '+'} ${Math.abs(adjustmentKcal)}`,
           plan.direction,
           formatAmount(plan.percentPerWeek, locale),
           // The same plan in kilograms, as the Plan row above shows it.
@@ -733,12 +799,23 @@ function EstimateChart({
     first.edge = edge
     last.edge = edge
   }
-  // Extra room on the side that carries the figures.
-  const roomBelow = below(first.kcal) || below(last.kcal)
-  const roomAbove = !below(first.kcal) || !below(last.kcal)
-  // Room for a row of figures (or the formula's label) on each side.
-  const low = Math.min(...values) - (roomBelow ? 80 : 30)
-  const high = Math.max(...values) + (roomAbove ? 80 : 50)
+  // The formula's label sits past its line and the shading beside it, on the
+  // side away from the estimates.
+  const start = data.slice(0, 2).flatMap((point) => point.range)
+  const formulaEdge =
+    formulaKcal === undefined
+      ? undefined
+      : below(first.kcal)
+        ? Math.max(formulaKcal, ...start)
+        : Math.min(formulaKcal, ...start)
+  // Room for the row of text on each side: the figures on one and the
+  // formula's label, when there is one, on the other. In pixels, not kcal: the
+  // further the formula is from the estimates, the fewer pixels a kcal gets.
+  const figuresAbove = !below(first.kcal) || !below(last.kcal)
+  const plotPadding = {
+    top: figuresAbove ? 26 : 18,
+    bottom: formulaKcal === undefined ? 8 : 28,
+  }
   const day = (date: string) => formatMonthDay(parseISO(date), locale)
   return (
     <figure className="mt-4 select-none">
@@ -813,7 +890,11 @@ function EstimateChart({
               )
             }}
           />
-          <YAxis hide domain={[low, high]} />
+          <YAxis
+            hide
+            domain={[Math.min(...values), Math.max(...values)]}
+            padding={plotPadding}
+          />
           {formulaKcal !== undefined ? (
             <ReferenceLine
               // From the first week to the latest, like the estimates.
@@ -827,21 +908,6 @@ function EstimateChart({
               strokeWidth={1.5}
               strokeDasharray="0 4"
               strokeLinecap="round"
-              // On the text column, on the side away from the estimates.
-              label={({ viewBox }) =>
-                viewBox && 'x' in viewBox ? (
-                  <text
-                    x={viewBox.x}
-                    y={Number(viewBox.y)}
-                    // Back onto the text column from the first week's dot.
-                    dx={-6}
-                    dy={below(first.kcal) ? -6 : 14}
-                    style={{ fill: 'var(--muted-foreground)', fontSize: 12 }}
-                  >
-                    {t.formula(roundKcal(formulaKcal))}
-                  </text>
-                ) : null
-              }
             />
           ) : null}
           <ChartTooltip
@@ -898,6 +964,28 @@ function EstimateChart({
               strokeWidth: 2,
             }}
           />
+          {/* An unseen point carries the formula's label, on the text column. */}
+          {formulaEdge !== undefined && formulaKcal !== undefined ? (
+            <ReferenceDot
+              x={first.t}
+              y={formulaEdge}
+              r={0}
+              label={({ viewBox }) =>
+                viewBox && 'x' in viewBox ? (
+                  <text
+                    x={viewBox.x}
+                    y={Number(viewBox.y)}
+                    // Back onto the text column from the first week's dot.
+                    dx={-6}
+                    dy={below(first.kcal) ? -6 : 14}
+                    style={{ fill: 'var(--muted-foreground)', fontSize: 12 }}
+                  >
+                    {t.formula(roundKcal(formulaKcal))}
+                  </text>
+                ) : null
+              }
+            />
+          ) : null}
           {/* An unseen line along the shading's edge carries the first and
               latest figures, so they sit clear of the band. */}
           <Line

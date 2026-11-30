@@ -3404,6 +3404,75 @@ describe('MCP goal tools', () => {
     })
   })
 
+  it('keeps the goal on a rough estimate or a recent change, and otherwise takes one step', async () => {
+    const t = setup()
+    const own = await credential(t)
+    const plan = { direction: 'lose', percentPerWeek: 0.5 } as const
+    const personId = await insertPerson(t, {
+      energyProfile: profile,
+      goalPlan: plan,
+      currentDailyGoalKcal: 2200,
+    })
+    await logFourWeeks(t, personId)
+    const status = async () =>
+      (
+        await output(
+          await call(t, own.token, 'get_goal', { personId, localDate: today }),
+          goalStatusResult,
+        )
+      ).checkIn
+    const preview = async (
+      expectedEditRevision: number,
+      input: Record<string, unknown> = {},
+    ) =>
+      output(
+        await call(t, own.token, 'preview_goal_change', {
+          input: {
+            personId,
+            expectedEditRevision,
+            effectiveDate: today,
+            ...input,
+          },
+        }),
+        goalChangePreview,
+      )
+
+    // A formula far above the logs makes the estimate rough.
+    const rough = await preview(0, {
+      energyProfile: { ...profile, sex: 'male', activity: 'veryActive' },
+    })
+    expect(rough).toMatchObject({
+      basis: 'checkIn',
+      after: { goalKcal: 2200 },
+      warnings: [expect.stringContaining('rough estimate')],
+    })
+    expect(rough.working).toBeUndefined()
+    expect(rough.input.reason).toBeUndefined()
+
+    expect((await status()).suggestion).toMatchObject({ goalKcal: 2050 })
+    const step = await preview(0)
+    expect(step).toMatchObject({
+      after: { goalKcal: 2050 },
+      warnings: [expect.stringContaining('at most 150 kcal')],
+    })
+    await call(t, own.token, 'set_goal', { input: step.input })
+
+    // The changed goal settles before the next step, but a new plan needn't wait.
+    expect(await status()).toMatchObject({ status: 'ready' })
+    expect((await status()).suggestion).toBeUndefined()
+    expect(await preview(1)).toMatchObject({
+      after: { goalKcal: 2050 },
+      warnings: [
+        expect.stringContaining('less than 14 days ago'),
+        expect.stringContaining('saving changes nothing'),
+      ],
+    })
+    expect(
+      (await preview(1, { goalPlan: { ...plan, percentPerWeek: 0.75 } })).after
+        .goalKcal,
+    ).toBe(1900)
+  })
+
   it('refuses backdated changes, unsafe plans, missing scopes and other households', async () => {
     const { t, personId, own, preview } = await goalFixture()
     const error = async (response: Response) =>

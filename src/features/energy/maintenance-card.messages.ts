@@ -1,18 +1,23 @@
 import { defineMessages } from '@/i18n/messages'
 
 type Direction = 'lose' | 'gain'
+/** The real pace at the minimum goal, and the fastest plan that fits it. */
+type MinimumPace = { percent: string; planned: string; fitting: string | null }
 
 export const messages = defineMessages({
   en: {
-    loading: 'Loading maintenance',
-    heading: 'Maintenance',
+    loading: 'Loading estimate',
+    heading: 'Estimate from your logs',
+    maintenance: 'Maintenance',
+    note: 'Water changes and missed food can throw this off.',
     learning: 'Learning',
     progress: (shown: number, of: number) => `${shown} of ${of}`,
     appearsAfter: (name: string) =>
-      `${name}’s measured maintenance appears after two weeks of logs and six weigh-ins.`,
+      `${name}’s maintenance estimate appears after two weeks of logs and six weigh-ins.`,
     loggedDays: 'Logged days',
     weighIns: 'Weigh-ins',
-    spanTwoWeeks: 'The weigh-ins need to span at least two weeks.',
+    sameTwoWeeks:
+      'The logged days and weigh-ins need to cover the same two weeks.',
     formulaGuess: 'Until then, the formula’s guess',
     approxPerDay: (kcal: number) => `≈ ${kcal} kcal a day`,
     currentGoal: 'Current goal',
@@ -27,6 +32,10 @@ export const messages = defineMessages({
     checkInReason: (kcal: number) => `Check-in: maintenance ≈ ${kcal} kcal`,
     goalUpdated: 'Goal updated.',
     onTrack: 'On track',
+    keepForNow: (kcal: number) => `Keep ${kcal} kcal a day for now`,
+    keepRough: 'The estimate is too rough to change it.',
+    keepRecent:
+      'It changed less than two weeks ago. Give it time before changing it again.',
     goal: 'Goal',
     now: (kcal: number) => `Now ${kcal}`,
     close: 'Close',
@@ -38,6 +47,8 @@ export const messages = defineMessages({
       formula: number | null,
     ) =>
       `Likely ${low}–${high}: ${closeness}.${formula === null ? '' : ` The formula guessed ${formula}.`}`,
+    apart: (measured: number, formula: number) =>
+      `The logs alone point to ${measured}, the formula to ${formula}.`,
     averageIntake: 'Average logged intake',
     weightTrend: 'Weight trend',
     plan: 'Plan',
@@ -49,7 +60,13 @@ export const messages = defineMessages({
     skipped: (days: string, more: number) =>
       ` Skipped as incomplete: ${days}${more > 0 ? ` and ${more} more` : ''}.`,
     suggestedGoal: 'Suggested goal',
-    heldAtMinimum: (kcal: number) => `Held at the ${kcal} kcal minimum.`,
+    step: (planGoal: number, most: number) =>
+      `A step towards ${planGoal}, at most ${most} kcal at a time.`,
+    raisedToMinimum: (kcal: number) => `Raised to the ${kcal} kcal minimum.`,
+    heldAtMinimum: (kcal: number, pace: MinimumPace | null) =>
+      pace
+        ? `At the ${kcal} kcal minimum, the pace is about ${pace.percent}% a week, not ${pace.planned}%.${pace.fitting === null ? '' : ` A ${pace.fitting}% plan fits better.`}`
+        : `Held at the ${kcal} kcal minimum.`,
     updateGoal: 'Update goal',
     targetReached: (name: string, kg: string) =>
       `${name} reached ${kg} kg, so this keeps weight steady.`,
@@ -78,15 +95,18 @@ export const messages = defineMessages({
     formula: (kcal: number) => `Formula ${kcal}`,
   },
   hu: {
-    loading: 'Fenntartó kalória betöltése',
-    heading: 'Fenntartó kalória',
+    loading: 'Becslés betöltése',
+    heading: 'Becslés a rögzítések alapján',
+    maintenance: 'Fenntartó kalória',
+    note: 'A testben lévő víz változása és a kimaradt ételek torzíthatják.',
     learning: 'Adatgyűjtés',
     progress: (shown: number, of: number) => `${shown} / ${of}`,
     appearsAfter: (name: string) =>
-      `${name}: a mért fenntartó kalória két hét rögzítés és hat mérés után jelenik meg.`,
+      `${name}: a fenntartó kalória becslése két hét rögzítés és hat mérés után jelenik meg.`,
     loggedDays: 'Rögzített napok',
     weighIns: 'Mérések',
-    spanTwoWeeks: 'A méréseknek legalább két hetet kell átfogniuk.',
+    sameTwoWeeks:
+      'A rögzített napoknak és a méréseknek ugyanazt a két hetet kell lefedniük.',
     formulaGuess: 'Addig a képlet becslése',
     approxPerDay: (kcal: number) => `≈ ${kcal} kcal/nap`,
     currentGoal: 'Jelenlegi cél',
@@ -103,6 +123,10 @@ export const messages = defineMessages({
       `Ellenőrzés: fenntartó kalória ≈ ${kcal} kcal`,
     goalUpdated: 'Cél frissítve.',
     onTrack: 'Rendben',
+    keepForNow: (kcal: number) => `Egyelőre maradjon ${kcal} kcal/nap`,
+    keepRough: 'A becslés túl bizonytalan a cél módosításához.',
+    keepRecent:
+      'A cél kevesebb mint két hete változott. Várj még a következő módosítással.',
     goal: 'Cél',
     now: (kcal: number) => `Jelenleg ${kcal}`,
     close: 'Bezárás',
@@ -114,6 +138,8 @@ export const messages = defineMessages({
       formula: number | null,
     ) =>
       `Valószínűleg ${low}–${high}: ${closeness}.${formula === null ? '' : ` A képlet becslése ${formula} volt.`}`,
+    apart: (measured: number, formula: number) =>
+      `Csak a rögzítések alapján ${measured}, a képlet szerint ${formula}.`,
     averageIntake: 'Átlagos rögzített bevitel',
     weightTrend: 'Súlytrend',
     plan: 'Terv',
@@ -125,7 +151,14 @@ export const messages = defineMessages({
     skipped: (days: string, more: number) =>
       ` Hiányosként kihagyva: ${days}${more > 0 ? ` és még ${more} nap` : ''}.`,
     suggestedGoal: 'Javasolt cél',
-    heldAtMinimum: (kcal: number) => `A cél nem mehet ${kcal} kcal alá.`,
+    step: (planGoal: number, most: number) =>
+      `Egy lépés ${planGoal} kcal felé, egyszerre legfeljebb ${most} kcal.`,
+    raisedToMinimum: (kcal: number) =>
+      `A cél a minimumra emelkedik (${kcal} kcal).`,
+    heldAtMinimum: (kcal: number, pace: MinimumPace | null) =>
+      pace
+        ? `A minimum ${kcal} kcal, így a tempó kb. heti ${pace.percent}% a tervezett ${pace.planned}% helyett.${pace.fitting === null ? '' : ` Egy heti ${pace.fitting}%-os terv jobban illik hozzá.`}`
+        : `A cél nem mehet ${kcal} kcal alá.`,
     updateGoal: 'Cél frissítése',
     targetReached: (name: string, kg: string) =>
       `${name} elérte a célt (${kg} kg), ezért ez a cél szinten tartja a testsúlyt.`,
