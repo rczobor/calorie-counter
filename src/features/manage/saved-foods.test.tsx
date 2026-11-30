@@ -88,7 +88,7 @@ describe('Reusable food library', () => {
       }),
     )
     fireEvent.click(
-      screen.getByRole('button', { name: /^Older vitamins Archived/ }),
+      await screen.findByRole('button', { name: /^Older vitamins Archived/ }),
     )
     fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
     await waitFor(() =>
@@ -98,7 +98,7 @@ describe('Reusable food library', () => {
       }),
     )
     fireEvent.click(
-      screen.getByRole('button', { name: 'Load more reusable foods' }),
+      await screen.findByRole('button', { name: 'Load more reusable foods' }),
     )
     expect(loadMore).toHaveBeenCalledWith(20)
     fireEvent.change(screen.getByLabelText('Search reusable foods'), {
