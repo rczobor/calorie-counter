@@ -1,0 +1,40 @@
+<!-- @dsCard group="Forms" height=256 -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Input — preview</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      var C = window.CalorieCounter,
+        I = C.icons,
+        h = React.createElement
+      function show(node) {
+        ReactDOM.createRoot(document.getElementById('root')).render(node)
+      }
+      show(
+        h(
+          'div',
+          { className: 'ds-stage ds-stage-column max-w-sm' },
+          h(C.Input, { placeholder: 'Food name', 'aria-label': 'Food name' }),
+          h(C.Input, {
+            defaultValue: 'Chicken soup',
+            'aria-label': 'Food name',
+          }),
+          h(C.Input, {
+            defaultValue: '-20',
+            'aria-invalid': true,
+            'aria-label': 'Amount',
+          }),
+          h(C.Input, {
+            defaultValue: 'Oatmeal',
+            disabled: true,
+            'aria-label': 'Food name',
+          }),
+        ),
+      )
+    </script>
+  </body>
+</html>

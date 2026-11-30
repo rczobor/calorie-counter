@@ -1,0 +1,58 @@
+<!-- @dsCard group="Actions" height=168 -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Button — preview</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      var C = window.CalorieCounter,
+        I = C.icons,
+        h = React.createElement
+      function show(node) {
+        ReactDOM.createRoot(document.getElementById('root')).render(node)
+      }
+      show(
+        h(
+          'div',
+          { className: 'ds-stage ds-stage-column' },
+          h(
+            'div',
+            { className: 'flex flex-wrap items-center gap-3' },
+            h(C.Button, null, h(I.Plus), 'Log meal'),
+            h(C.Button, { variant: 'outline' }, 'Cancel'),
+            h(C.Button, { variant: 'ghost' }, 'Edit'),
+            h(C.Button, { variant: 'destructive' }, h(I.Trash2), 'Delete'),
+            h(C.Button, { disabled: true }, 'Save'),
+          ),
+          h(
+            'div',
+            { className: 'flex flex-wrap items-center gap-3' },
+            h(C.Button, { size: 'lg' }, 'Save meal'),
+            h(C.Button, { variant: 'outline', size: 'sm' }, 'Add food'),
+            h(C.Button, { variant: 'outline', size: 'xs' }, 'Copy'),
+            h(
+              C.Button,
+              { variant: 'outline', size: 'chip' },
+              h(I.User),
+              'Anna',
+              h(I.ChevronDown, { className: 'text-muted-foreground' }),
+            ),
+            h(
+              C.Button,
+              { variant: 'outline', size: 'icon', 'aria-label': 'More' },
+              h(I.MoreHorizontal),
+            ),
+            h(
+              C.Button,
+              { variant: 'ghost', size: 'icon-sm', 'aria-label': 'Edit' },
+              h(I.Pencil),
+            ),
+          ),
+        ),
+      )
+    </script>
+  </body>
+</html>

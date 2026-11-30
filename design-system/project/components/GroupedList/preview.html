@@ -1,0 +1,54 @@
+<!-- @dsCard group="Surfaces" height=208 page -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>GroupedList — preview</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      var C = window.CalorieCounter,
+        I = C.icons,
+        h = React.createElement
+      function show(node) {
+        ReactDOM.createRoot(document.getElementById('root')).render(node)
+      }
+      function row(label, value, className) {
+        return h(
+          'button',
+          {
+            type: 'button',
+            className: C.LIST_ROW_CLASS + (className ? ' ' + className : ''),
+          },
+          h('span', { className: 'min-w-0 flex-1' }, label),
+          value
+            ? h('span', { className: 'text-muted-foreground' }, value)
+            : null,
+          h(I.ChevronRight, {
+            className: 'size-4 shrink-0 text-muted-foreground',
+            'aria-hidden': true,
+          }),
+        )
+      }
+      show(
+        h(
+          'div',
+          { className: 'ds-stage ds-stage-column' },
+          h(
+            'section',
+            { className: 'w-full max-w-sm' },
+            h('h2', { className: 'group-label' }, 'Settings'),
+            h(
+              'div',
+              { className: 'inset-group inset-rows' },
+              row('People & goals'),
+              row('Language', 'English'),
+              row('Add to your device'),
+            ),
+          ),
+        ),
+      )
+    </script>
+  </body>
+</html>

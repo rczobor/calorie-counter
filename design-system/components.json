@@ -1,0 +1,100 @@
+{
+  "namespace": "CalorieCounter",
+  "components": [
+    {
+      "name": "Button",
+      "source": "src/components/ui/button.tsx"
+    },
+    {
+      "name": "Input",
+      "source": "src/components/ui/input.tsx"
+    },
+    {
+      "name": "Textarea",
+      "source": "src/components/ui/textarea.tsx"
+    },
+    {
+      "name": "Label",
+      "source": "src/components/ui/label.tsx",
+      "card": false
+    },
+    {
+      "name": "Field",
+      "source": "src/components/list/field.tsx"
+    },
+    {
+      "name": "SearchField",
+      "source": "src/components/list/search-field.tsx"
+    },
+    {
+      "name": "Select",
+      "source": "src/components/ui/select.tsx"
+    },
+    {
+      "name": "Switch",
+      "source": "src/components/ui/switch.tsx"
+    },
+    {
+      "name": "Tabs",
+      "source": "src/components/ui/tabs.tsx"
+    },
+    {
+      "name": "SegmentedTrack",
+      "source": "src/components/ui/segmented.tsx",
+      "card": false
+    },
+    {
+      "name": "Breadcrumb",
+      "source": "src/components/ui/breadcrumb.tsx"
+    },
+    {
+      "name": "Card",
+      "source": "src/components/ui/card.tsx"
+    },
+    {
+      "name": "StatusBadge",
+      "source": "src/components/page/status-badge.tsx"
+    },
+    {
+      "name": "EmptyState",
+      "source": "src/components/page/empty-state.tsx"
+    },
+    {
+      "name": "Skeleton",
+      "source": "src/components/ui/skeleton.tsx"
+    },
+    {
+      "name": "Spinner",
+      "source": "src/components/ui/spinner.tsx"
+    },
+    {
+      "name": "Value",
+      "source": "src/components/nutrition/value.tsx"
+    },
+    {
+      "name": "EstimateNotice",
+      "source": "src/components/nutrition/estimate-notice.tsx"
+    },
+    {
+      "name": "LIST_ROW_CLASS",
+      "source": "src/components/page/list-row.tsx",
+      "card": false
+    }
+  ],
+  "icons": [
+    "Plus",
+    "ChevronDown",
+    "ChevronRight",
+    "Calendar",
+    "User",
+    "Trash2",
+    "Search",
+    "X",
+    "Info",
+    "Check",
+    "ArrowUpDown",
+    "MoreHorizontal",
+    "Pencil",
+    "Archive"
+  ]
+}

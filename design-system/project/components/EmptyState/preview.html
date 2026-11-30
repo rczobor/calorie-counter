@@ -1,0 +1,42 @@
+<!-- @dsCard group="Feedback" height=152 -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>EmptyState — preview</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      var C = window.CalorieCounter,
+        I = C.icons,
+        h = React.createElement
+      function show(node) {
+        ReactDOM.createRoot(document.getElementById('root')).render(node)
+      }
+      show(
+        h(
+          'div',
+          { className: 'ds-stage' },
+          h(
+            'div',
+            { className: 'inset-group w-full max-w-sm p-4' },
+            h(
+              C.EmptyState,
+              {
+                title: 'No meals logged.',
+                action: h(
+                  C.Button,
+                  { variant: 'outline', size: 'sm' },
+                  h(I.Plus),
+                  'Log meal',
+                ),
+              },
+              'Meals you log for this day appear here.',
+            ),
+          ),
+        ),
+      )
+    </script>
+  </body>
+</html>

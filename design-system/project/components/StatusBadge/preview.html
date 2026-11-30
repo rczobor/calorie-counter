@@ -1,0 +1,29 @@
+<!-- @dsCard group="Status" height=60 -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>StatusBadge — preview</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      var C = window.CalorieCounter,
+        I = C.icons,
+        h = React.createElement
+      function show(node) {
+        ReactDOM.createRoot(document.getElementById('root')).render(node)
+      }
+      show(
+        h(
+          'div',
+          { className: 'ds-stage ds-stage-cell' },
+          h(C.StatusBadge, { status: 'Active' }),
+          h(C.StatusBadge, { status: 'Archived' }),
+          h(C.StatusBadge, { status: 'You' }),
+          h(C.StatusBadge, { status: 'Unsaved' }),
+        ),
+      )
+    </script>
+  </body>
+</html>
