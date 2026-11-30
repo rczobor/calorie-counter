@@ -316,8 +316,10 @@ async function prepareGoalChange(
     const checkIn = buildCheckIn({
       today: effectiveDate,
       ...data,
-      // A different plan is the user's own change, so it needn't wait.
-      ...(canonical(plan) === canonical(person.goalPlan ?? null)
+      // A different direction or pace is the user's own change, so it needn't
+      // wait. A target alone doesn't set the goal, so it still does.
+      ...(canonical({ ...plan, targetWeightKg: undefined }) ===
+      canonical({ ...person.goalPlan, targetWeightKg: undefined })
         ? {}
         : { goalChangedOn: null }),
       profile,

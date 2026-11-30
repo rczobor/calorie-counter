@@ -3457,7 +3457,7 @@ describe('MCP goal tools', () => {
     })
     await call(t, own.token, 'set_goal', { input: step.input })
 
-    // The changed goal settles before the next step, but a new plan needn't wait.
+    // The changed goal settles before the next step, but a new pace needn't wait.
     expect(await status()).toMatchObject({ status: 'ready' })
     expect((await status()).suggestion).toBeUndefined()
     expect(await preview(1)).toMatchObject({
@@ -3467,6 +3467,11 @@ describe('MCP goal tools', () => {
         expect.stringContaining('saving changes nothing'),
       ],
     })
+    // A new target keeps the pace, so it waits too.
+    expect(
+      (await preview(1, { goalPlan: { ...plan, targetWeightKg: 75 } })).after
+        .goalKcal,
+    ).toBe(2050)
     expect(
       (await preview(1, { goalPlan: { ...plan, percentPerWeek: 0.75 } })).after
         .goalKcal,
