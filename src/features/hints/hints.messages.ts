@@ -24,14 +24,14 @@ export const messages = defineMessages({
         action: 'Open History',
       },
       weighIn: {
-        title: 'Learn what you really burn',
-        body: 'Weigh in a few mornings a week, and after two weeks the app measures it.',
+        title: 'Estimate your maintenance',
+        body: 'Weigh in a few mornings a week, and after two weeks the app estimates it.',
         action: 'Record a weigh-in',
       },
       maintenance: {
-        title: 'Your maintenance is ready',
-        body: 'Your logs and weigh-ins now show what you really burn.',
-        action: 'See your maintenance',
+        title: 'Your estimate is ready',
+        body: 'Your logs and weigh-ins can now estimate your maintenance calories.',
+        action: 'See your estimate',
       },
       invite: {
         title: 'Let others log for themselves',
@@ -72,14 +72,14 @@ export const messages = defineMessages({
         action: 'Előzmények megnyitása',
       },
       weighIn: {
-        title: 'Tudd meg, mennyit égetsz',
-        body: 'Mérd meg magad hetente pár reggel, és két hét után az app kiszámolja.',
+        title: 'Becsüld meg a fenntartó kalóriád',
+        body: 'Mérd meg magad hetente pár reggel, és két hét után az app megbecsüli.',
         action: 'Testsúly rögzítése',
       },
       maintenance: {
-        title: 'Megvan a fenntartó kalóriád',
-        body: 'A rögzítéseidből és méréseidből már látszik, mennyit égetsz valójában.',
-        action: 'Fenntartó kalória megtekintése',
+        title: 'Elkészült a becslésed',
+        body: 'A rögzítéseidből és méréseidből már megbecsülhető a fenntartó kalóriád.',
+        action: 'Becslés megtekintése',
       },
       invite: {
         title: 'Rögzítsenek mások is',

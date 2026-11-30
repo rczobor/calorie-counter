@@ -1,6 +1,6 @@
 # MCP metadata audit
 
-Source review: 2026-11-30, `convex/mcp.ts`, server version 1.20.0, with
+Source review: 2026-11-30, `convex/mcp.ts`, server version 1.21.0, with
 `@convex-dev/mcp@0.1.0-alpha.7`. This is a local source audit, not a production
 scan or a directory's approval. Recheck deployed `tools/list` before submission.
 

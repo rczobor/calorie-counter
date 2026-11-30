@@ -116,7 +116,7 @@ const reusableWrite = {
 export const mcp: McpServer = new McpServer(components.mcp, {
   name: 'calorie-counter',
   title: 'Calorie Counter',
-  version: '1.20.0',
+  version: '1.21.0',
   consentUrl: env.MCP_CONSENT_URL ?? 'https://unconfigured.invalid/connect',
   deviceFlow: false,
   allowedOrigins: [],
@@ -877,7 +877,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
     get_goal: tool({
       title: 'Get the daily goal',
       description:
-        'Read a person’s daily calorie goal and macro goals (macroGoals: protein in grams a day or per kg of body weight, carbs and fat in grams): the current goal and its editRevision, the saved calculator details (energyProfile) and goal plan, the last 10 goal changes, and the maintenance check-in. After two weeks of logs and six weigh-ins the check-in measures maintenance from the person’s own logged intake and weight trend, says how sure it is, and suggests the goal that keeps the plan on pace; before that it reports progress. Pass localDate from get_logging_context. Resolve the person with get_logging_context first.',
+        'Read a person’s daily calorie goal and macro goals (macroGoals: protein in grams a day or per kg of body weight, carbs and fat in grams): the current goal and its editRevision, the saved calculator details (energyProfile) and goal plan, the last 10 goal changes, and the maintenance check-in. After two weeks of logs and six weigh-ins the check-in estimates maintenance from the person’s own logged intake and weight trend over the same days and says how sure it is; before that it reports progress. It is an estimate from their logs, not what they truly burn: when you share it, give the range and say that water changes (such as from creatine) and missed food can shift it by a few hundred kcal. A suggestion moves the goal at most 150 kcal towards the plan’s pace. Without one, because the estimate is rough or the goal changed in the last 14 days, tell the user to keep the current goal; never work out a goal from these figures yourself. Pass localDate from get_logging_context. Resolve the person with get_logging_context first.',
       args: {
         householdId: v.optional(v.id('households')),
         personId: v.id('people'),
@@ -892,7 +892,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
     preview_goal_change: tool({
       title: 'Preview a goal change',
       description:
-        'Preview a change to a person’s daily calorie goal without saving. Use editRevision from a fresh get_goal as expectedEditRevision, and localDate from get_logging_context as effectiveDate: a change applies from today and earlier days keep their goals. For a goal the user states, set goalKcal. To calculate it, omit goalKcal and give a goalPlan (lose with percentPerWeek 0.25, 0.5, 0.75 or 1; gain with 0.25 or 0.5; optional targetWeightKg; or maintain) and, when none is saved, an energyProfile (sex for the formula, birthYear, heightCm, activity inactive|lowActive|active|veryActive). The server calculates from the check-in once it is ready, otherwise from the National Academies 2023 equations and the latest weigh-in. Omitted fields keep their saved values; goalPlan null clears the plan. macroGoals sets protein (proteinG a day or proteinGPerKg, not both), carbsG and fatG; sent alone it keeps the calorie goal, and null clears them. Never guess profile details; ask. Plans are for adults only. Show before and after, the basis, the working and every warning, then ask for approval.',
+        'Preview a change to a person’s daily calorie goal without saving. Use editRevision from a fresh get_goal as expectedEditRevision, and localDate from get_logging_context as effectiveDate: a change applies from today and earlier days keep their goals. For a goal the user states, set goalKcal. To calculate it, omit goalKcal and give a goalPlan (lose with percentPerWeek 0.25, 0.5, 0.75 or 1; gain with 0.25 or 0.5; optional targetWeightKg; or maintain) and, when none is saved, an energyProfile (sex for the formula, birthYear, heightCm, activity inactive|lowActive|active|veryActive). The server calculates from the check-in once it is ready, otherwise from the National Academies 2023 equations and the latest weigh-in. The check-in keeps the current goal while its estimate is rough or within 14 days of a goal change, and otherwise moves it at most 150 kcal; a plan that ends can raise it further, and a goal below the minimum rises to it. Never work around these limits with a goalKcal the user didn’t state. Omitted fields keep their saved values; goalPlan null clears the plan. macroGoals sets protein (proteinG a day or proteinGPerKg, not both), carbsG and fatG; sent alone it keeps the calorie goal, and null clears them. Never guess profile details; ask. Plans are for adults only. Show before and after, the basis, the working and every warning, then ask for approval.',
       args: {
         householdId: v.optional(v.id('households')),
         input: goalChangeInput,

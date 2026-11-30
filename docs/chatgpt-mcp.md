@@ -131,7 +131,11 @@ creation or device-code flow is exposed in this release.
   goal the user states (`goalKcal`), or calculates one for a `goalPlan` (lose,
   maintain or gain at an offered weekly pace, with an optional target weight):
   from the check-in once it is ready, otherwise from the National Academies
-  2023 equations and the latest weigh-in. `goalPlan: null` clears the plan.
+  2023 equations and the latest weigh-in. The check-in keeps the current goal,
+  and `get_goal` leaves out its suggestion, while the estimate is rough or
+  within 14 days of a goal change. Otherwise it moves the goal at most
+  150 kcal. A plan that ends can raise it further, and a goal below the
+  minimum rises to it. `goalPlan: null` clears the plan.
   `set_goal` saves the exact previewed input after approval. A change applies
   from today, so earlier days keep their goals, and the previous goal stays in
   goal history. Saving a state already in place changes nothing, so an
@@ -407,7 +411,8 @@ evaluation and must be recorded as run or not run.
    batches and daily totals, and macro goals to the goal tools; it needs only
    a metadata refresh. So does version 1.19.0, which adds `get_preview_status`
    and an optional `operationKey` on the meal previews; until then, reopened
-   meal cards keep showing Save.
+   meal cards keep showing Save. And so does version 1.21.0, which tells the
+   assistant how to read the check-in; its limits apply without a refresh.
 2. For each separately created personal ChatGPT connection, open **Plugins**,
    select the existing Calorie Counter connection, and choose **Refresh**. Verify
    that `set_logging_preferences` and `save_food_from_meal` are advertised.

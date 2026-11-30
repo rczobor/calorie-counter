@@ -37,13 +37,31 @@ const checkInDto = v.object({
     }),
   ),
   history: v.array(estimateDto.extend({ date: v.string() })),
-  /** The goal that keeps the saved plan on pace, once the estimate is ready. */
+  /** The next goal for the saved plan, once the estimate is ready. */
   suggestion: v.union(
     v.null(),
     v.object({
+      /** The current goal when `limit` keeps it. */
       goalKcal: v.number(),
+      limit: v.union(
+        v.null(),
+        v.literal('rough'),
+        v.literal('recentChange'),
+        v.literal('step'),
+        v.literal('minimum'),
+      ),
+      /** The goal that keeps the plan on pace, however far away it is. */
+      planGoalKcal: v.number(),
       kgPerWeek: v.number(),
+      adjustmentKcal: v.number(),
       heldAtMinimum: v.boolean(),
+      paceAtMinimum: v.union(
+        v.null(),
+        v.object({
+          percentPerWeek: v.number(),
+          fittingPercentPerWeek: v.union(v.null(), v.number()),
+        }),
+      ),
       targetReached: v.boolean(),
       belowHealthyWeight: v.boolean(),
     }),
@@ -51,8 +69,8 @@ const checkInDto = v.object({
 })
 
 /**
- * The logged days and weigh-ins a check-in for `today` reads. The app's query
- * and the MCP server build their check-ins from the same reads.
+ * The logged days, weigh-ins and goal a check-in for `today` reads. The app's
+ * query and the MCP server build their check-ins from the same reads.
  */
 export async function readCheckInData(
   ctx: Pick<QueryCtx, 'db'>,
@@ -82,7 +100,16 @@ export async function readCheckInData(
   })
     .order('desc')
     .first()
+  const goalChange = await ctx.db
+    .query('personGoalHistory')
+    .withIndex('by_householdId_and_personId_and_effectiveDate', (q) =>
+      q.eq('householdId', owner.householdId).eq('personId', personId),
+    )
+    .order('desc')
+    .first()
   return {
+    goalKcal: person.currentDailyGoalKcal,
+    goalChangedOn: goalChange?.effectiveDate ?? null,
     intake: summaries
       .filter((day) => day.mealCount > 0)
       .map((day) => ({ date: day.eatenOn, kcal: day.consumedCalories })),
@@ -96,7 +123,7 @@ export async function readCheckInData(
 
 /**
  * A person's maintenance calories measured from their last four weeks of logs
- * and weigh-ins, and the goal that keeps their plan on pace. Suggests only:
+ * and weigh-ins, and the next goal towards their plan's pace. Suggests only:
  * the goal changes when someone accepts it.
  */
 export const checkIn = query({

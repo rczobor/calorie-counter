@@ -13,7 +13,10 @@ import {
   closeness,
   energyPlanProblem,
   formulaMaintenance,
+  GOAL_SETTLE_DAYS,
   goalForPlan,
+  keepsGoal,
+  MAX_GOAL_STEP_KCAL,
   MIN_ADULT_AGE,
   MIN_GOAL_KCAL,
   MIN_LOGGED_DAYS,
@@ -23,6 +26,7 @@ import {
   weeksToTarget,
   type Estimate,
   type GoalPlan,
+  type SuggestionLimit,
 } from './lib/energy'
 import {
   DomainError,
@@ -124,6 +128,20 @@ function requireActivePerson(
   return owned
 }
 
+/** What a check-in's limit means for the goal it gives. */
+function limitWarning(limit: SuggestionLimit, planGoalKcal: number) {
+  switch (limit) {
+    case 'rough':
+      return 'The check-in is a rough estimate, so the current goal stays. Water changes and missed food can shift it by a few hundred kcal. Give goalKcal only for a goal the user states.'
+    case 'recentChange':
+      return `The goal changed less than ${GOAL_SETTLE_DAYS} days ago, so it stays for now. Give goalKcal only for a goal the user states.`
+    case 'step':
+      return `A check-in moves the goal at most ${MAX_GOAL_STEP_KCAL} kcal, so this is a step towards ${planGoalKcal} kcal.`
+    case 'minimum':
+      return 'The current goal is below the minimum, so this only raises it to the minimum.'
+  }
+}
+
 function rangeOf(estimate: Estimate) {
   return {
     low: roundKcal(estimate.kcal - estimate.uncertaintyKcal),
@@ -201,15 +219,17 @@ export const getGoal = internalMutation({
                 weightTrendKgPerWeek: round2(estimate.trendKgPerWeek),
               }
             : {}),
-          suggestion: suggestion
-            ? {
-                goalKcal: suggestion.goalKcal,
-                plannedKgPerWeek: round2(suggestion.kgPerWeek),
-                heldAtMinimum: suggestion.heldAtMinimum,
-                targetReached: suggestion.targetReached,
-                belowHealthyWeight: suggestion.belowHealthyWeight,
-              }
-            : undefined,
+          // Left out when the check-in keeps the current goal.
+          suggestion:
+            suggestion && !keepsGoal(suggestion.limit)
+              ? {
+                  goalKcal: suggestion.goalKcal,
+                  plannedKgPerWeek: round2(suggestion.kgPerWeek),
+                  heldAtMinimum: suggestion.heldAtMinimum,
+                  targetReached: suggestion.targetReached,
+                  belowHealthyWeight: suggestion.belowHealthyWeight,
+                }
+              : undefined,
         },
         ...weightPath(owner, person),
       }
@@ -218,8 +238,8 @@ export const getGoal = internalMutation({
 
 /**
  * Resolves a goal change: a goal the user states, or one calculated for the
- * plan from the check-in when it is ready, otherwise from the formula and the
- * latest weigh-in. Returns the exact input to save and what it changes.
+ * plan from the check-in when it is ready, within its limits, otherwise from
+ * the formula and the latest weigh-in. Returns the exact input to save and what it changes.
  */
 async function prepareGoalChange(
   ctx: MutationCtx,
@@ -261,6 +281,8 @@ async function prepareGoalChange(
   let goalKcal: number
   let basis: 'stated' | 'checkIn' | 'formula'
   let working: Infer<typeof goalChangePreview>['working']
+  // A goal that can't keep the plan's pace gets no date to reach its target.
+  let offPace = false
   let reason = normalizeOptionalText(
     input.reason,
     'Goal reason',
@@ -294,29 +316,30 @@ async function prepareGoalChange(
     const checkIn = buildCheckIn({
       today: effectiveDate,
       ...data,
+      // A different direction or pace is the user's own change, so it needn't
+      // wait. A target alone doesn't set the goal, so it still does.
+      ...(canonical({ ...plan, targetWeightKg: undefined }) ===
+      canonical({ ...person.goalPlan, targetWeightKg: undefined })
+        ? {}
+        : { goalChangedOn: null }),
       profile,
       plan,
     })
     let maintenance: Estimate
     let goal: ReturnType<typeof goalForPlan>
-    if (
-      checkIn.estimate.status === 'ready' &&
-      checkIn.suggestion &&
-      data.latestWeightKg !== null
-    ) {
+    let limit: SuggestionLimit | null = null
+    if (checkIn.estimate.status === 'ready' && checkIn.suggestion) {
       maintenance = checkIn.estimate.maintenance
+      goal = checkIn.suggestion
+      limit = checkIn.suggestion.limit
       const { targetReached, belowHealthyWeight } = checkIn.suggestion
       const endsPlan =
         (targetReached || belowHealthyWeight) && plan.direction !== 'maintain'
-      // The same calculation as the suggestion, which keeps its working.
-      goal = goalForPlan({
-        maintenanceKcal: maintenance.kcal,
-        weightKg: data.latestWeightKg,
-        sex: profile.sex,
-        plan: endsPlan ? { direction: 'maintain' } : plan,
-      })
       basis = 'checkIn'
-      reason ??= `Check-in: maintenance ≈ ${roundKcal(maintenance.kcal)} kcal`
+      if (!keepsGoal(limit))
+        reason ??= `Check-in: maintenance ≈ ${roundKcal(maintenance.kcal)} kcal`
+      if (limit)
+        warnings.push(limitWarning(limit, checkIn.suggestion.planGoalKcal))
       // A plan that has to stop ends, as the app's check-in does.
       if (endsPlan) {
         plan = { direction: 'maintain' }
@@ -357,18 +380,32 @@ async function prepareGoalChange(
       )
     }
     goalKcal = goal.goalKcal
-    working = {
-      maintenanceKcal: roundKcal(maintenance.kcal),
-      likelyRangeKcal: rangeOf(maintenance),
-      confidence: closeness(maintenance.uncertaintyKcal),
-      adjustmentKcal: goal.adjustmentKcal,
-      plannedKgPerWeek: round2(goal.kgPerWeek),
-      heldAtMinimum: goal.heldAtMinimum,
+    offPace = limit !== null || goal.heldAtMinimum
+    // A kept goal doesn't come from these figures.
+    if (!keepsGoal(limit)) {
+      working = {
+        maintenanceKcal: roundKcal(maintenance.kcal),
+        likelyRangeKcal: rangeOf(maintenance),
+        confidence: closeness(maintenance.uncertaintyKcal),
+        adjustmentKcal: goal.adjustmentKcal,
+        plannedKgPerWeek: round2(goal.kgPerWeek),
+        heldAtMinimum: goal.heldAtMinimum,
+      }
+      if (goal.heldAtMinimum) {
+        const pace = goal.paceAtMinimum
+        warnings.push(
+          `The plan's goal is held at the ${MIN_GOAL_KCAL[profile.sex]} kcal minimum, ${
+            pace
+              ? `where the pace is about ${round2(pace.percentPerWeek)}% a week.${
+                  pace.fittingPercentPerWeek === null
+                    ? ''
+                    : ` A plan of ${pace.fittingPercentPerWeek}% a week fits better.`
+                }`
+              : 'so the pace will be slower.'
+          }`,
+        )
+      }
     }
-    if (goal.heldAtMinimum)
-      warnings.push(
-        `Held at the ${MIN_GOAL_KCAL[profile.sex]} kcal minimum, so the pace will be slower.`,
-      )
   }
   if (basis === 'stated' && !macroGoalsOnly) {
     const minimum = profile ? MIN_GOAL_KCAL[profile.sex] : MIN_GOAL_KCAL.female
@@ -391,7 +428,7 @@ async function prepareGoalChange(
       'This matches the saved goal, plan and profile: saving changes nothing.',
     )
   const weeks =
-    plan && data.latestWeightKg !== null
+    plan && data.latestWeightKg !== null && !offPace
       ? weeksToTarget(plan, data.latestWeightKg)
       : null
   // The plan as it will be saved: omitted keeps it, null clears it.

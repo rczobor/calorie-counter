@@ -76,7 +76,8 @@ describe('energy check-in', () => {
     if (!checkIn) throw new Error('Expected a check-in.')
     expect(checkIn.estimate).toMatchObject({
       status: 'ready',
-      loggedDays: 27,
+      // The days between the first weigh-in and the last, two days ago.
+      loggedDays: 23,
       // The weigh-in 28 days ago falls just outside the window.
       weighIns: 13,
       incompleteDays: [{ date: shiftDay(TODAY, -10), kcal: 500 }],

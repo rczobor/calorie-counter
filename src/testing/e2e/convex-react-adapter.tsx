@@ -947,6 +947,9 @@ export function useQuery<Query extends FunctionReference<'query'>>(
         .filter((entry) => entry.measuredOn >= firstDay)
         .map((entry) => ({ date: entry.measuredOn, kg: entry.weightKg })),
       latestWeightKg: weights.at(-1)?.weightKg ?? null,
+      goalKcal: person?.currentDailyGoalKcal ?? 2100,
+      // As in the seeded goal history.
+      goalChangedOn: '2026-02-01',
       profile: person?.energyProfile,
       plan: person?.goalPlan,
     }) as FunctionReturnType<Query>
