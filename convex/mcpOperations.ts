@@ -3,6 +3,7 @@ import { ConvexError, v, type Infer } from 'convex/values'
 import { env, internalMutation, type MutationCtx } from './_generated/server'
 import { ensurePersonalHousehold } from './households'
 import { components } from './_generated/api'
+import type { Doc, Id } from './_generated/dataModel'
 import {
   describeContext,
   domainResult,
@@ -60,6 +61,7 @@ import {
   mealInput,
   mealPreviewWithAmounts,
   mealResult,
+  previewStatusResult,
   cookingInput,
   cookingPreview,
   cookingResult,
@@ -90,6 +92,59 @@ export function canonical(value: unknown): string {
   return JSON.stringify(value)
 }
 
+// A meal draft's key: the server issues one per new preview, and each updated
+// version of that preview keeps it, so only one version can be saved.
+const PREVIEW_KEY = /^preview-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
+
+// Never suggests a new key for the same foods: that would log them twice.
+function savedDraftError(mealId: Id<'meals'>) {
+  return new ConvexError(
+    `A version of this preview was already saved as meal ${mealId}. Do not preview or save the whole meal again, with this or a new key: that would log it twice. It may be an older version, so read it with get_meal first. Then change its portions or nutrition with preview_meal_correction, or preview only the foods it does not contain, without an operationKey. If that meal was deleted, ask the user before previewing it again without an operationKey.`,
+  )
+}
+
+async function getReceipt(
+  ctx: MutationCtx,
+  user: McpUser,
+  owner: AuthenticatedOwner,
+  operation: Doc<'mcpOperations'>['operation'],
+  operationKey: string,
+) {
+  const key = `${operation}:${operationKey}`
+  // A draft's key outlives the connection: its card stays in the chat after
+  // the person reconnects, which changes the connectionId. Callers make up
+  // the other keys, so those are unique only within a connection.
+  const receipt =
+    operation === 'meal' && PREVIEW_KEY.test(operationKey)
+      ? await ctx.db
+          .query('mcpOperations')
+          .withIndex('by_ownerUserId_and_key', (q) =>
+            q.eq('ownerUserId', owner.userId).eq('key', key),
+          )
+          .first()
+      : await ctx.db
+          .query('mcpOperations')
+          .withIndex('by_ownerUserId_and_connectionId_and_key', (q) =>
+            q
+              .eq('ownerUserId', owner.userId)
+              .eq('connectionId', user.connectionId)
+              .eq('key', key),
+          )
+          .unique()
+  if (receipt && receipt.householdId !== owner.householdId) {
+    // Old receipts belong only to this account's original household, never a shared one.
+    const originalHousehold =
+      receipt.householdId === undefined
+        ? await ctx.db.get(owner.householdId)
+        : null
+    if (originalHousehold?.personalOwnerUserId !== owner.userId)
+      throw new ConvexError(
+        'This operation key belongs to a different household. Retry it in its original household.',
+      )
+  }
+  return receipt
+}
+
 export async function findReceipt(
   ctx: MutationCtx,
   user: McpUser,
@@ -109,30 +164,18 @@ export async function findReceipt(
   normalizeRequiredText(operationKey, 'Operation key', 100)
   if (operationKey.length > 100)
     throw new ConvexError('Operation key cannot exceed 100 characters.')
-  const receipt = await ctx.db
-    .query('mcpOperations')
-    .withIndex('by_ownerUserId_and_connectionId_and_key', (q) =>
-      q
-        .eq('ownerUserId', owner.userId)
-        .eq('connectionId', user.connectionId)
-        .eq('key', `${operation}:${operationKey}`),
+  const receipt = await getReceipt(ctx, user, owner, operation, operationKey)
+  if (receipt && receipt.input !== canonical(input)) {
+    if (
+      operation === 'meal' &&
+      PREVIEW_KEY.test(operationKey) &&
+      'mealId' in receipt.result
     )
-    .unique()
-  if (receipt && receipt.householdId !== owner.householdId) {
-    // Old receipts belong only to this account's original household, never a shared one.
-    const originalHousehold =
-      receipt.householdId === undefined
-        ? await ctx.db.get(owner.householdId)
-        : null
-    if (originalHousehold?.personalOwnerUserId !== owner.userId)
-      throw new ConvexError(
-        'This operation key belongs to a different household. Retry it in its original household.',
-      )
-  }
-  if (receipt && receipt.input !== canonical(input))
+      throw savedDraftError(receipt.result.mealId)
     throw new ConvexError(
       'This operation key was already used with different inputs. Use a new key for a different operation.',
     )
+  }
   if (receipt && receipt.householdId === undefined)
     await ctx.db.patch(receipt._id, { householdId: owner.householdId })
   return receipt
@@ -423,6 +466,68 @@ export const previewMeal = internalMutation({
         ),
       ),
     ),
+})
+
+/** Refuses to update a preview once any version of it was saved. */
+export const requireUnsavedPreview = internalMutation({
+  args: {
+    householdId: v.optional(v.id('households')),
+    user: vMcpUser(),
+    operationKey: v.string(),
+  },
+  returns: v.null(),
+  handler: (ctx, { householdId, user, operationKey }) =>
+    domainResult(async () => {
+      if (!PREVIEW_KEY.test(operationKey))
+        throw new ConvexError(
+          'Send the exact operationKey of the preview this one updates, or omit it for a separate meal.',
+        )
+      const owner = await requireMcpOwner(
+        ctx,
+        user,
+        'nutrition:read',
+        householdId,
+      )
+      const receipt = await getReceipt(ctx, user, owner, 'meal', operationKey)
+      if (receipt && 'mealId' in receipt.result)
+        throw savedDraftError(receipt.result.mealId)
+      return null
+    }),
+})
+
+export const getPreviewStatus = internalMutation({
+  args: {
+    householdId: v.optional(v.id('households')),
+    user: vMcpUser(),
+    operationKey: v.string(),
+    input: v.optional(mealInput),
+  },
+  returns: previewStatusResult,
+  handler: (ctx, { householdId, user, operationKey, input }) =>
+    domainResult(async () => {
+      const owner = await requireMcpOwner(
+        ctx,
+        user,
+        'nutrition:read',
+        householdId,
+      )
+      const receipt = await getReceipt(ctx, user, owner, 'meal', operationKey)
+      if (!receipt || !('eatenOn' in receipt.result))
+        return { status: 'unsaved' as const }
+      const { mealId, eatenOn, totalCalories, dailySummary } = receipt.result
+      const meal = await ctx.db.get(mealId)
+      if (!meal || meal.archived) return { status: 'deleted' as const, mealId }
+      return {
+        status:
+          input && receipt.input !== canonical(input)
+            ? ('otherVersionSaved' as const)
+            : ('saved' as const),
+        mealId,
+        eatenOn,
+        totalCalories,
+        dailySummary,
+      }
+    }),
 })
 
 export const logMeal = internalMutation({

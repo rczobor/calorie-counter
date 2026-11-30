@@ -11,6 +11,7 @@ import { MCP_APP_MIME_TYPE, MEAL_CARD_URI, mealCardHtml } from './mcpMealCard'
 import {
   mealPreview,
   mealResult,
+  previewStatusResult,
   cookingResult,
   cookingPreview,
   cookingInput,
@@ -301,6 +302,140 @@ async function cookedWeightFixture() {
   }
   return { t, personId, ingredientId, own, user, saved, input }
 }
+
+describe('MCP meal drafts', () => {
+  const lunch = { sourceType: 'fixedCalories', name: 'Soup', calories: 300 }
+  const bread = { sourceType: 'fixedCalories', name: 'Bread', calories: 150 }
+  const macros = { proteinG: 5, carbsG: 20, fatG: 5 }
+
+  async function draftFixture() {
+    const t = setup()
+    const personId = await insertPerson(t)
+    const { token } = await credential(t)
+    const input = (...items: object[]) => ({
+      personId,
+      eatenOn: '2026-11-29',
+      items: items.map((item) => ({ ...item, macros })),
+    })
+    const preview = async (items: object[], operationKey?: string) => {
+      const response = await call(t, token, 'preview_meal', {
+        input: input(...items),
+        ...(operationKey ? { operationKey } : {}),
+      })
+      const { result } = validated(
+        v.object({
+          jsonrpc: v.string(),
+          id: v.number(),
+          result: v.object({
+            content: v.any(),
+            structuredContent: v.any(),
+            _meta: v.object({ amounts: v.any(), operationKey: v.string() }),
+          }),
+        }),
+        await response.clone().json(),
+      )
+      return {
+        operationKey: result._meta.operationKey,
+        input: (await output(response, mealPreview)).input,
+      }
+    }
+    const save = (
+      draft: { operationKey: string; input: unknown },
+      as = token,
+    ) =>
+      call(t, as, 'log_meal', {
+        operationKey: draft.operationKey,
+        input: draft.input,
+      })
+    const status = async (
+      draft: { operationKey: string; input?: unknown },
+      as = token,
+    ) =>
+      output(
+        await call(t, as, 'get_preview_status', draft),
+        previewStatusResult,
+      )
+    const mealCount = () =>
+      t.run(async (ctx) => (await ctx.db.query('meals').collect()).length)
+    return { t, token, input, preview, save, status, mealCount }
+  }
+
+  it('saves one version of an updated preview and knows which', async () => {
+    const { preview, save, status, mealCount } = await draftFixture()
+    const first = await preview([lunch])
+    const updated = await preview([lunch, bread], first.operationKey)
+    expect(updated.operationKey).toBe(first.operationKey)
+    expect(await status(updated)).toEqual({ status: 'unsaved' })
+
+    const { mealId } = await output(await save(updated), mealResult)
+    expect(await status(updated)).toMatchObject({
+      status: 'saved',
+      mealId,
+      totalCalories: 450,
+      dailySummary: { consumedCalories: 450 },
+    })
+    expect(await status(first)).toMatchObject({
+      status: 'otherVersionSaved',
+      mealId,
+    })
+    // Without the input, as the assistant may ask: some version was saved.
+    expect(await status({ operationKey: first.operationKey })).toMatchObject({
+      status: 'saved',
+      mealId,
+    })
+
+    // The older card's Save is refused, without advice to use a new key.
+    const refused = await (await save(first)).text()
+    expect(refused).toContain(mealId)
+    expect(refused).toContain('read it with get_meal first')
+    expect(refused).not.toContain('Use a new key')
+    expect(await mealCount()).toBe(1)
+  })
+
+  it('refuses to update a saved preview, and previews a separate meal with its own key', async () => {
+    const { t, token, input, preview, save, status } = await draftFixture()
+    const first = await preview([lunch])
+    const { mealId } = await output(await save(first), mealResult)
+
+    const update = (operationKey: string) =>
+      call(t, token, 'preview_meal', {
+        input: input(lunch, bread),
+        operationKey,
+      })
+    expect(await (await update(first.operationKey)).text()).toContain(mealId)
+    expect(await (await update('my-lunch')).text()).toContain(
+      'Send the exact operationKey',
+    )
+
+    const dessert = await preview([bread])
+    expect(dessert.operationKey).not.toBe(first.operationKey)
+    expect(await status(dessert)).toEqual({ status: 'unsaved' })
+  })
+
+  it('still knows a saved preview after reconnecting, and only for its owner', async () => {
+    const { t, preview, save, status, mealCount } = await draftFixture()
+    const draft = await preview([lunch])
+    const { mealId } = await output(await save(draft), mealResult)
+
+    const reconnected = await credential(t)
+    expect(await status(draft, reconnected.token)).toMatchObject({
+      status: 'saved',
+      mealId,
+    })
+    expect(
+      (await output(await save(draft, reconnected.token), mealResult)).mealId,
+    ).toBe(mealId)
+    expect(await mealCount()).toBe(1)
+
+    const other = await credential(t, 'https://issuer.test|someone-else')
+    expect(await status(draft, other.token)).toEqual({ status: 'unsaved' })
+
+    await t.run((ctx) => ctx.db.patch(mealId, { archived: true }))
+    expect(await status(draft)).toEqual({ status: 'deleted', mealId })
+    await t.run((ctx) => ctx.db.delete(mealId))
+    expect(await status(draft)).toEqual({ status: 'deleted', mealId })
+  })
+})
 
 describe('MCP cooked-food finished-weight corrections', () => {
   it('previews and corrects the same batch exactly once, preserving composition and history', async () => {

@@ -342,6 +342,13 @@ replayed receipt returns the original point-in-time summary, not a fresh daily
 read. Old receipts without summary fields remain replayable. Use `get_day` for
 the current state.
 
+New meal previews return an `operationKey` from the server. An updated preview
+(say, with bread added) sends that key back, so all its versions share it and
+only one can be saved. Saving another version or updating a saved preview
+fails and names the saved meal. These keys also work after reconnecting the
+app. `get_preview_status` reports whether a preview was saved; the meal card
+calls it when it opens, so reopened chats show which meals were logged.
+
 Several meals are separate operations. Keep each approved input and operation
 key, report any partial completion, and retry uncertain saves with their original
 keys before proceeding. Never claim that a partially completed set was rolled
@@ -394,7 +401,9 @@ evaluation and must be recorded as run or not run.
    `set_food_macros` and optional catalog `macros` fields, also on existing
    scopes with no backfill. Version 1.9.0 carries macros into meals, cooked
    batches and daily totals, and macro goals to the goal tools; it needs only
-   a metadata refresh.
+   a metadata refresh. So does version 1.19.0, which adds `get_preview_status`
+   and an optional `operationKey` on the meal previews; until then, reopened
+   meal cards keep showing Save.
 2. For each separately created personal ChatGPT connection, open **Plugins**,
    select the existing Calorie Counter connection, and choose **Refresh**. Verify
    that `set_logging_preferences` and `save_food_from_meal` are advertised.

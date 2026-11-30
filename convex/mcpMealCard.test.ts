@@ -7,6 +7,14 @@ import {
 
 type Message = { id?: number; method?: string; params?: unknown }
 
+function toolCalls(sent: Message[], name: string) {
+  return sent.filter(
+    ({ method, params }) =>
+      method === 'tools/call' &&
+      (params as { name?: string } | undefined)?.name === name,
+  )
+}
+
 // Runs the card's script against its own parsed document and a stand-in
 // window whose parent is the host, so each test gets a fresh, isolated card.
 function openCard({ lang = '' }: { lang?: string } = {}) {
@@ -68,7 +76,7 @@ describe('meal card', () => {
   it('has a new URI for each change, and the earlier ones stay served', () => {
     // Changing the card changes its URI: move the URI pinned here into
     // RETIRED_MEAL_CARD_URIS, then pin the new one.
-    expect(MEAL_CARD_URI).toBe('ui://calorie-counter/meal-card-1gt2z5i.html')
+    expect(MEAL_CARD_URI).toBe('ui://calorie-counter/meal-card-jukw2.html')
     expect(RETIRED_MEAL_CARD_URIS).not.toContain(MEAL_CARD_URI)
   })
 
@@ -183,8 +191,8 @@ describe('meal card', () => {
       'http://www.w3.org/2000/svg',
     )
     save().click()
-    const call = sent.find((sent) => sent.method === 'tools/call')
-    expect(call?.params).toEqual({
+    const [call] = toolCalls(sent, 'log_meal')
+    expect(call.params).toEqual({
       name: 'log_meal',
       arguments: {
         householdId: 'h',
@@ -198,10 +206,11 @@ describe('meal card', () => {
     expect(sent.some((sent) => sent.method === 'ui/message')).toBe(false)
 
     fromHost({
-      id: call!.id,
+      id: call.id,
       result: {
         content: [],
         structuredContent: {
+          mealId: 'meal-1',
           dailySummary: { consumedCalories: 1540.4, goalKcal: 2100 },
         },
       },
@@ -212,9 +221,8 @@ describe('meal card', () => {
     expect(card().querySelector('.saved')!.textContent).toBe(
       'Logged · 1540 of 2100 kcal',
     )
-    expect(sent.some((sent) => sent.method === 'ui/update-model-context')).toBe(
-      true,
-    )
+    const told = sent.find((sent) => sent.method === 'ui/update-model-context')
+    expect(JSON.stringify(told?.params)).toMatch(/preview-1.*meal-1/)
   })
 
   it('says when a save failed and retries with the same key', async () => {
@@ -227,7 +235,7 @@ describe('meal card', () => {
       },
     })
     const save = () => card().querySelector('button')!
-    const calls = () => sent.filter((sent) => sent.method === 'tools/call')
+    const calls = () => toolCalls(sent, 'log_meal')
     save().click()
     fromHost({
       id: calls()[0].id,
@@ -263,13 +271,97 @@ describe('meal card', () => {
       expect(card().querySelector('button')!.disabled).toBe(false)
       expect(card().querySelector('.save-error')).not.toBeNull()
 
-      const call = sent.find((sent) => sent.method === 'tools/call')
-      fromHost({ id: call!.id, result: { content: [] } })
+      const [call] = toolCalls(sent, 'log_meal')
+      fromHost({ id: call.id, result: { content: [] } })
       await Promise.resolve()
       expect(card().querySelector('.saved')!.textContent).toBe('Logged')
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  describe('opened again', () => {
+    function reopen() {
+      const opened = openCard()
+      opened.fromHost({
+        method: 'ui/notifications/tool-result',
+        params: {
+          structuredContent: { ...preview, context: { householdId: 'h' } },
+          _meta: { operationKey: 'preview-1' },
+        },
+      })
+      const answer = async (structuredContent: object) => {
+        opened.fromHost({
+          id: toolCalls(opened.sent, 'get_preview_status').slice(-1)[0].id,
+          result: { content: [], structuredContent },
+        })
+        await Promise.resolve()
+      }
+      return { ...opened, answer }
+    }
+
+    it.each([
+      [
+        {
+          status: 'saved',
+          dailySummary: { consumedCalories: 1540, goalKcal: 2100 },
+        },
+        'Logged · 1540 of 2100 kcal',
+      ],
+      [{ status: 'otherVersionSaved' }, 'Another version was logged'],
+      [{ status: 'deleted' }, 'Logged, then deleted'],
+    ])('replaces Save when the server says %j', async (status, text) => {
+      const { sent, card, answer } = reopen()
+      expect(toolCalls(sent, 'get_preview_status')[0].params).toEqual({
+        name: 'get_preview_status',
+        arguments: {
+          householdId: 'h',
+          operationKey: 'preview-1',
+          input: preview.input,
+        },
+      })
+      await answer(status)
+      expect(card().querySelector('button')).toBeNull()
+      expect(card().querySelector('.saved')!.textContent).toBe(text)
+    })
+
+    it('keeps Save when the meal is unsaved or the check fails', async () => {
+      const unsaved = reopen()
+      await unsaved.answer({ status: 'unsaved' })
+      expect(unsaved.card().querySelector('button')!.disabled).toBe(false)
+
+      const refused = reopen()
+      refused.fromHost({
+        id: toolCalls(refused.sent, 'get_preview_status')[0].id,
+        error: { code: -32601, message: 'Unknown tool' },
+      })
+      await Promise.resolve()
+      expect(refused.card().querySelector('button')!.disabled).toBe(false)
+    })
+
+    it('explains a refused save when another version was logged, for good', async () => {
+      vi.useFakeTimers()
+      try {
+        const { sent, fromHost, card, answer } = reopen()
+        await answer({ status: 'unsaved' })
+        card().querySelector('button')!.click()
+        fromHost({
+          id: toolCalls(sent, 'log_meal')[0].id,
+          result: { isError: true, content: [] },
+        })
+        await Promise.resolve()
+        await answer({ status: 'otherVersionSaved' })
+        // The save's own timeout must not bring Save back.
+        vi.advanceTimersByTime(15000)
+        expect(card().querySelector('button')).toBeNull()
+        expect(card().querySelector('.save-error')).toBeNull()
+        expect(card().querySelector('.saved')!.textContent).toBe(
+          'Another version was logged',
+        )
+      } finally {
+        vi.useRealTimers()
+      }
+    })
   })
 
   it('offers no Save for a preview from before previews carried a key', () => {

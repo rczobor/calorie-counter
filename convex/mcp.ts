@@ -1,7 +1,8 @@
-import { McpServer, callToolResult, tool } from '@convex-dev/mcp'
+import { McpServer, callToolResult, tool, type McpUser } from '@convex-dev/mcp'
 import { v, type Infer } from 'convex/values'
 import { components, internal } from './_generated/api'
-import { env, query } from './_generated/server'
+import type { Id } from './_generated/dataModel'
+import { env, query, type ActionCtx } from './_generated/server'
 import { requireAuthenticatedUser } from './lib/auth'
 import {
   loggingContextResult,
@@ -11,6 +12,7 @@ import {
   mealPreview,
   mealPreviewWithAmounts,
   mealResult,
+  previewStatusResult,
   mealDetails,
   mealCorrectionInput,
   mealCorrectionPreview,
@@ -63,18 +65,35 @@ const readOnly = {
 // Hosts that support MCP Apps show these previews as the meal card.
 const mealCard = { ui: { resourceUri: MEAL_CARD_URI } }
 const mealCardNote =
-  ' Hosts that show app cards display this preview as a card: then confirm it in a sentence, with any estimate assumptions, instead of redrawing it. Its Save button logs the meal with the preview’s operationKey, so a save from you with that key returns the same meal instead of a second one.'
+  ' Hosts that show app cards display this preview as a card: then confirm it in a sentence, with any estimate assumptions, instead of redrawing it. Its Save button logs it with its operationKey; log_meal with that key then returns the same meal. When the user changes or adds to an unsaved preview, preview the whole updated meal with that operationKey, so only one version can be saved; omit it for a separate meal. If refused because a version was saved, follow the error. Taps on Save may not show in chat: check get_preview_status with the preview’s input.'
 
-// Only the card reads the items' amounts, from _meta. Each preview gets one
-// operationKey, for the card's Save button and the assistant's log_meal alike:
-// whichever saves second gets the first save back instead of a second meal.
-// It goes in the text the assistant reads and in _meta for the card, not in
+// Each new meal preview gets an operationKey, and its updated versions keep it,
+// for the card's Save button and the assistant's log_meal alike: a second save
+// returns the first one, or is refused when it is another version.
+const draftArgs = { operationKey: v.optional(v.string()) }
+async function draftKey(
+  ctx: Pick<ActionCtx, 'runMutation'>,
+  user: McpUser,
+  householdId: Id<'households'> | undefined,
+  operationKey: string | undefined,
+) {
+  if (operationKey === undefined) return `preview-${crypto.randomUUID()}`
+  await ctx.runMutation(internal.mcpOperations.requireUnsavedPreview, {
+    householdId,
+    user,
+    operationKey,
+  })
+  return operationKey
+}
+
+// Only the card reads the items' amounts, from _meta. The operationKey goes in
+// the text the assistant reads and in _meta for the card, not in
 // structuredContent, whose published outputSchema hosts may have cached.
 async function mealCardResult(
+  operationKey: string,
   preview: Promise<Infer<typeof mealPreviewWithAmounts>>,
 ) {
   const { amounts, ...structuredContent } = await preview
-  const operationKey = `preview-${crypto.randomUUID()}`
   return callToolResult({
     content: [
       {
@@ -97,7 +116,7 @@ const reusableWrite = {
 export const mcp: McpServer = new McpServer(components.mcp, {
   name: 'calorie-counter',
   title: 'Calorie Counter',
-  version: '1.18.0',
+  version: '1.19.0',
   consentUrl: env.MCP_CONSENT_URL ?? 'https://unconfigured.invalid/connect',
   deviceFlow: false,
   allowedOrigins: [],
@@ -154,13 +173,15 @@ export const mcp: McpServer = new McpServer(components.mcp, {
       args: {
         householdId: v.optional(v.id('households')),
         input: repeatMealInput,
+        ...draftArgs,
       },
       returns: mealPreview,
       meta: mealCard,
       scope: 'nutrition:read',
       annotations: readOnly,
-      handler: (ctx, args, user) =>
+      handler: async (ctx, { operationKey, ...args }, user) =>
         mealCardResult(
+          await draftKey(ctx, user, args.householdId, operationKey),
           ctx.runMutation(internal.mcpFoodReuse.previewRepeatMeal, {
             ...args,
             user,
@@ -334,13 +355,15 @@ export const mcp: McpServer = new McpServer(components.mcp, {
         eatenOn: v.string(),
         multiplier: v.optional(v.number()),
         items: v.optional(v.array(mcpMealItem)),
+        ...draftArgs,
       },
       returns: mealPreview,
       meta: mealCard,
       scope: 'nutrition:read',
       annotations: readOnly,
-      handler: (ctx, args, user) =>
+      handler: async (ctx, { operationKey, ...args }, user) =>
         mealCardResult(
+          await draftKey(ctx, user, args.householdId, operationKey),
           ctx.runMutation(internal.mcpFoodReuse.previewMealTemplate, {
             ...args,
             user,
@@ -649,27 +672,46 @@ export const mcp: McpServer = new McpServer(components.mcp, {
       description:
         'Validate and calculate a meal without saving. Up to 30 items. Ingredient and cooked-food portions must be grams. Use savedFood with savedFoodId and portion {grams}, {ml} or {servings} for reusable foods. For unknown foods use customByWeight or fixedCalories; if any nutrition or portion is estimated, include nutritionProvenance with a source and explicit assumptions. A fresh label may override one meal with custom nutrition without editing a saved product. customByWeight and fixedCalories need macros from the same source as their calories (grams per 100 g, or for the whole fixed item); estimate them when no label or lookup gives them, labelled kind estimate. Only when no estimate is possible, set macrosUnknown true. An item with calories but no macros borrows them from the latest earlier log of the same name with the same kcal/100 g or calories per serving; otherwise it gets a missingMacros warning here unless macrosUnknown is true, and log_meal refuses it. Catalog foods, saved foods and cooked batches bring their own. Show returned calories, macros with their coveredCalories, context, dailySummary, projectedDailySummary, and estimates. When the person has macroTargets and the projected day’s coveredCalories falls short of its kcal, say how many kcal lack macros and offer to add them after saving. Ask approval unless the saved explicitOnly policy permits this exact requested new meal.' +
         mealCardNote,
-      args: { householdId: v.optional(v.id('households')), input: mealInput },
+      args: {
+        householdId: v.optional(v.id('households')),
+        input: mealInput,
+        ...draftArgs,
+      },
       returns: mealPreview,
       meta: mealCard,
       scope: 'nutrition:read',
-      annotations: {
-        readOnlyHint: true,
-        destructiveHint: false,
-        openWorldHint: false,
-        idempotentHint: true,
-      },
-      handler: (ctx, args, user) =>
+      annotations: readOnly,
+      handler: async (ctx, { operationKey, ...args }, user) =>
         mealCardResult(
+          await draftKey(ctx, user, args.householdId, operationKey),
           ctx.runMutation(internal.mcpOperations.previewMeal, {
             ...args,
             user,
           }),
         ),
     }),
+    get_preview_status: tool({
+      description:
+        'Check whether a meal preview was saved, by the user tapping Save on its card or by log_meal. Send the preview’s operationKey, and its input to check that exact version: without input, saved means only that some version was. Returns unsaved, saved, otherVersionSaved (only with input: another version with this key was saved instead) or deleted (saved, then deleted or archived), with the saved mealId. Totals are from when it was saved; use get_meal or get_day for current values.',
+      args: {
+        householdId: v.optional(v.id('households')),
+        operationKey: v.string(),
+        input: v.optional(mealInput),
+      },
+      returns: previewStatusResult,
+      // The meal card calls this when it opens, as it calls log_meal.
+      meta: { 'openai/widgetAccessible': true },
+      scope: 'nutrition:read',
+      annotations: readOnly,
+      handler: (ctx, args, user) =>
+        ctx.runMutation(internal.mcpOperations.getPreviewStatus, {
+          ...args,
+          user,
+        }),
+    }),
     log_meal: tool({
       description:
-        'Record a new meal after preview approval, or in the same turn for an explicit fully specified non-estimated logging request when saved confirmationMode is explicitOnly. Send the exact input returned by preview_meal, including expectedSnapshot fields, and the operationKey that preview returned (a new unique one if it returned none). Reuse that same key and input only when retrying the same save; if the meal card already saved that preview, the key returns that meal. If foods change after a preview, preview again; never save an obsolete preview. Refuses customByWeight and fixedCalories items with calories but no macros unless they set macrosUnknown true. Updates the daily total atomically. Returned summaries are point-in-time snapshots, including on retries; use get_day for current totals. Does not edit existing meals. A food with a brand or label values that the same person logged before with identical nutrition is saved for reuse on the way and listed in savedFoods; log it from that saved food next time.',
+        'Record a new meal after preview approval, or in the same turn for an explicit fully specified non-estimated logging request when saved confirmationMode is explicitOnly. Send the exact input returned by preview_meal, including expectedSnapshot fields, and the operationKey that preview returned (a new unique one if it returned none). Reuse that same key and input only when retrying the same save; if the meal card already saved that preview, the key returns that meal, and if it saved another version, this is refused: never retry that with a new key. If foods change after a preview, preview again; never save an obsolete preview. Refuses customByWeight and fixedCalories items with calories but no macros unless they set macrosUnknown true. Updates the daily total atomically. Returned summaries are point-in-time snapshots, including on retries; use get_day for current totals. Does not edit existing meals. A food with a brand or label values that the same person logged before with identical nutrition is saved for reuse on the way and listed in savedFoods; log it from that saved food next time.',
       args: {
         householdId: v.optional(v.id('households')),
         input: mealInput,

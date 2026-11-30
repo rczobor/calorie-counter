@@ -247,6 +247,20 @@ export const mealResult = v.object({
     v.array(v.object({ foodId: v.id('mcpSavedFoods'), name: v.string() })),
   ),
 })
+export const previewStatusResult = v.object({
+  status: v.union(
+    v.literal('unsaved'),
+    v.literal('saved'),
+    /** Saved, but from a version of the preview other than the given input. */
+    v.literal('otherVersionSaved'),
+    v.literal('deleted'),
+  ),
+  mealId: v.optional(v.id('meals')),
+  eatenOn: v.optional(v.string()),
+  /** As of the save, like the result log_meal returned. */
+  totalCalories: v.optional(v.number()),
+  dailySummary: v.optional(dailySummary),
+})
 export const cookingResult = v.object({
   context: v.optional(loggingContext),
   url: v.optional(v.string()),

@@ -16,6 +16,8 @@ const en = {
   save: 'Save',
   saving: 'Saving…',
   logged: 'Logged',
+  otherVersion: 'Another version was logged',
+  deleted: 'Logged, then deleted',
   saveFailed: "Couldn't save. Try again.",
 }
 
@@ -36,6 +38,8 @@ export const mealCardMessages = {
     save: 'Mentés',
     saving: 'Mentés…',
     logged: 'Rögzítve',
+    otherVersion: 'Egy másik változat lett rögzítve',
+    deleted: 'Rögzítve, majd törölve',
     saveFailed: 'Nem sikerült menteni. Próbáld újra.',
   } satisfies typeof en,
 }
