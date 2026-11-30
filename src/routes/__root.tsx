@@ -190,9 +190,10 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         state.location.pathname,
       ),
   })
-  // The privacy notice must be readable before sign-in and before consent.
+  // Readable before sign-in and before consent.
   const publicPage = useRouterState({
-    select: (state) => state.location.pathname === '/privacy',
+    select: (state) =>
+      ['/privacy', '/support', '/terms'].includes(state.location.pathname),
   })
   const statusBar = useStatusBarColors({
     light: LIGHT_THEME_COLOR,

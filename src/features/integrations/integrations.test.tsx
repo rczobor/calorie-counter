@@ -155,10 +155,20 @@ describe('MCP connection UI', () => {
     expect(screen.getByLabelText('MCP server URL').textContent).toBe(
       'https://example.convex.site/mcp',
     )
-    expect(screen.getByText(/In ChatGPT Plugins/)).toBeTruthy()
+    // Nothing is prefilled in ChatGPT, so its link sits in the copy step.
+    const chatgpt = screen.getByRole('link', { name: 'Open ChatGPT Plugins' })
+    expect(chatgpt.getAttribute('href')).toBe('https://chatgpt.com/plugins')
+    expect(chatgpt.closest('li')?.textContent).toContain('Copy the URL above')
     fireEvent.click(screen.getByRole('tab', { name: 'Claude' }))
-    expect(await screen.findByText(/choose Add custom connector/)).toBeTruthy()
-    expect(screen.queryByText(/In ChatGPT Plugins/)).toBeNull()
+    // The server URL stays percent-encoded inside Claude's install link.
+    expect(
+      (await screen.findByRole('link', { name: 'Add to Claude' })).getAttribute(
+        'href',
+      ),
+    ).toBe(
+      'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Calorie%20Counter&connectorUrl=https%3A%2F%2Fexample.convex.site%2Fmcp',
+    )
+    expect(screen.queryByText(/Copy the URL above/)).toBeNull()
   })
 
   it('copies the MCP URL', async () => {

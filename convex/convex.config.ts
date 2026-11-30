@@ -10,6 +10,8 @@ const app = defineApp({
     SUPER_ADMIN_USER_IDS: v.optional(v.string()),
     // Claude API key for describing meals in the editor; unset hides the feature.
     ANTHROPIC_API_KEY: v.optional(v.string()),
+    // The public token OpenAI gives to verify the MCP server's domain.
+    OPENAI_APPS_CHALLENGE: v.optional(v.string()),
   },
 })
 app.use(mcp)

@@ -18,6 +18,8 @@ import { Route as HouseholdRouteImport } from './routes/household'
 import { Route as PeopleRouteImport } from './routes/people'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as SupportRouteImport } from './routes/support'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WeightRouteImport } from './routes/weight'
 import { Route as SettingsArchivedMealsRouteImport } from './routes/settings.archived-meals'
 import { Route as SettingsIntegrationsRouteImport } from './routes/settings.integrations'
@@ -70,6 +72,16 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SupportRoute = SupportRouteImport.update({
+  id: '/support',
+  path: '/support',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WeightRoute = WeightRouteImport.update({
   id: '/weight',
   path: '/weight',
@@ -111,6 +123,8 @@ export interface FileRoutesByFullPath {
   '/people': typeof PeopleRoute
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRouteWithChildren
+  '/support': typeof SupportRoute
+  '/terms': typeof TermsRoute
   '/weight': typeof WeightRoute
   '/settings/archived-meals': typeof SettingsArchivedMealsRoute
   '/settings/integrations': typeof SettingsIntegrationsRoute
@@ -128,6 +142,8 @@ export interface FileRoutesByTo {
   '/people': typeof PeopleRoute
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRouteWithChildren
+  '/support': typeof SupportRoute
+  '/terms': typeof TermsRoute
   '/weight': typeof WeightRoute
   '/settings/archived-meals': typeof SettingsArchivedMealsRoute
   '/settings/integrations': typeof SettingsIntegrationsRoute
@@ -146,6 +162,8 @@ export interface FileRoutesById {
   '/people': typeof PeopleRoute
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRouteWithChildren
+  '/support': typeof SupportRoute
+  '/terms': typeof TermsRoute
   '/weight': typeof WeightRoute
   '/settings/archived-meals': typeof SettingsArchivedMealsRoute
   '/settings/integrations': typeof SettingsIntegrationsRoute
@@ -165,6 +183,8 @@ export interface FileRouteTypes {
     | '/people'
     | '/privacy'
     | '/settings'
+    | '/support'
+    | '/terms'
     | '/weight'
     | '/settings/archived-meals'
     | '/settings/integrations'
@@ -182,6 +202,8 @@ export interface FileRouteTypes {
     | '/people'
     | '/privacy'
     | '/settings'
+    | '/support'
+    | '/terms'
     | '/weight'
     | '/settings/archived-meals'
     | '/settings/integrations'
@@ -199,6 +221,8 @@ export interface FileRouteTypes {
     | '/people'
     | '/privacy'
     | '/settings'
+    | '/support'
+    | '/terms'
     | '/weight'
     | '/settings/archived-meals'
     | '/settings/integrations'
@@ -217,6 +241,8 @@ export interface RootRouteChildren {
   PeopleRoute: typeof PeopleRoute
   PrivacyRoute: typeof PrivacyRoute
   SettingsRoute: typeof SettingsRouteWithChildren
+  SupportRoute: typeof SupportRoute
+  TermsRoute: typeof TermsRoute
   WeightRoute: typeof WeightRoute
 }
 
@@ -283,6 +309,20 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/support': {
+      id: '/support'
+      path: '/support'
+      fullPath: '/support'
+      preLoaderRoute: typeof SupportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/weight': {
@@ -360,6 +400,8 @@ const rootRouteChildren: RootRouteChildren = {
   PeopleRoute: PeopleRoute,
   PrivacyRoute: PrivacyRoute,
   SettingsRoute: SettingsRouteWithChildren,
+  SupportRoute: SupportRoute,
+  TermsRoute: TermsRoute,
   WeightRoute: WeightRoute,
 }
 export const routeTree = rootRouteImport

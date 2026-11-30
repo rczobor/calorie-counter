@@ -20,17 +20,19 @@ export const messages = defineMessages({
       'AI assistant connections have not been enabled for this deployment.',
     serverUrl: 'MCP server URL',
     assistant: 'Assistant',
+    openChatgpt: 'Open ChatGPT Plugins',
     chatgptSteps: [
-      'In ChatGPT Plugins, choose Add custom MCP server.',
-      'Paste this URL and select OAuth authentication.',
+      'Copy the URL above, then open ChatGPT Plugins.',
+      'Choose the plus button, then Add custom MCP server.',
+      'Name it Calorie Counter, paste the URL and select OAuth authentication.',
       'Choose permissions, sign in to Calorie Counter, and review the connection request.',
-      'Enable the integration in a conversation and describe your meal or cooking.',
+      'In a conversation, turn on Calorie Counter, then describe your meal or cooking.',
     ],
     chatgptNote:
-      'Availability depends on your ChatGPT account and workspace settings. To connect with read-only access, request only nutrition:read. Recording meals or cooking also requires its write permission.',
+      'Availability depends on your ChatGPT account and workspace settings. To connect with read-only access, request only nutrition:read. Recording meals also requires meals:write, and recording cooking requires cooking:write.',
+    addToClaude: 'Add to Claude',
     claudeSteps: [
-      'In Claude, open Customize, then Connectors, and choose Add custom connector.',
-      'Paste this URL, keep the default sign-in settings, and add the connector.',
+      'Choose Add to Claude, check that the URL matches the one above, and continue.',
       'Select Connect, sign in to Calorie Counter, and review the connection request.',
       'In a conversation, turn the connector on from the + menu under Connectors, then describe your meal or cooking.',
     ],
@@ -62,22 +64,25 @@ export const messages = defineMessages({
       'Ebben a példányban nincs engedélyezve az AI-asszisztensek csatlakoztatása.',
     serverUrl: 'MCP-szerver URL-je',
     assistant: 'Asszisztens',
+    openChatgpt: 'ChatGPT-bővítmények megnyitása',
     chatgptSteps: [
-      'A ChatGPT bővítményeinél (Plugins) válaszd egy egyéni MCP-szerver hozzáadását.',
-      'Illeszd be ezt az URL-t, és válaszd az OAuth-hitelesítést.',
+      'Másold ki a fenti URL-t, majd nyisd meg a ChatGPT bővítményeit (Plugins).',
+      'Válaszd a plusz gombot, majd egy egyéni MCP-szerver hozzáadását.',
+      'A neve legyen Calorie Counter, illeszd be az URL-t, és válaszd az OAuth-hitelesítést.',
       'Válaszd ki az engedélyeket, jelentkezz be a Calorie Counter alkalmazásba, és nézd át a kapcsolódási kérést.',
-      'Kapcsold be az integrációt egy beszélgetésben, és írd le, mit ettél vagy főztél.',
+      'Egy beszélgetésben kapcsold be a Calorie Counter bővítményt, majd írd le, mit ettél vagy főztél.',
     ],
     chatgptNote:
-      'Az elérhetőség a ChatGPT-fiókodtól és a munkaterület beállításaitól függ. Csak olvasási hozzáféréshez kizárólag a nutrition:read engedélyt kérd. Az étkezések vagy a főzések rögzítéséhez a megfelelő írási engedély is kell.',
+      'Az elérhetőség a ChatGPT-fiókodtól és a munkaterület beállításaitól függ. Csak olvasási hozzáféréshez kizárólag a nutrition:read engedélyt kérd. Az étkezések rögzítéséhez a meals:write, a főzések rögzítéséhez a cooking:write engedély is kell.',
+    addToClaude: 'Hozzáadás a Claude-hoz',
+    // Claude has no Hungarian interface, so its own labels stay in English.
     claudeSteps: [
-      'A Claude-ban nyisd meg a Testreszabás, majd az Összekötők menüt, és válaszd egy egyéni összekötő hozzáadását.',
-      'Illeszd be ezt az URL-t, hagyd meg az alapértelmezett bejelentkezési beállításokat, és add hozzá az összekötőt.',
-      'Válaszd a Csatlakozás lehetőséget, jelentkezz be a Calorie Counter alkalmazásba, és nézd át a kapcsolódási kérést.',
-      'Egy beszélgetésben kapcsold be az összekötőt a + menü Összekötők részében, majd írd le, mit ettél vagy főztél.',
+      'Válaszd a „Hozzáadás a Claude-hoz” gombot, ellenőrizd, hogy az URL megegyezik-e a fentivel, majd folytasd.',
+      'Válaszd a „Connect” lehetőséget, jelentkezz be a Calorie Counter alkalmazásba, és nézd át a kapcsolódási kérést.',
+      'Egy beszélgetésben kapcsold be az összekötőt a + menü „Connectors” részében, majd írd le, mit ettél vagy főztél.',
     ],
     claudeNote:
-      'Team és Enterprise csomagban előbb a szervezet tulajdonosa adja hozzá az összekötőt a Szervezeti beállítások, majd az Összekötők alatt. Ezután minden tag a Testreszabás, majd az Összekötők alatt csatlakoztatja.',
+      'Team és Enterprise csomagban előbb a szervezet tulajdonosa adja hozzá az összekötőt az „Organization settings”, majd a „Connectors” alatt. Ezután minden tag a „Customize”, majd a „Connectors” alatt csatlakoztatja.',
     dataSharing:
       'Az eszközök által visszaadott ételnevek, adagok és tápértékadatok eljutnak a csatlakoztatott asszisztenshez. Egy étkezés mentése vagy javítása előtt nézd át a becsléseket és az adagokat. Ételt cserélni vagy eltávolítani a Calorie Counter alkalmazásban tudsz.',
     disconnectTitle: (name?: string) =>

@@ -1248,6 +1248,40 @@ describe('MCP integration', () => {
     expect((await call(t, read.token, 'correct_meal', {})).status).toBe(403)
   })
 
+  // Claude's directory refuses tools without a title and a read-only or
+  // destructive hint; ChatGPT's wants each hint set explicitly.
+  it('gives every tool the title and hints the directories require', async () => {
+    const t = setup()
+    const { token } = await credential(t)
+    const listed = (await (await rpc(t, token, 'tools/list')).json()) as {
+      result: { tools: Array<{ name: string }> }
+    }
+    expect(listed.result.tools.length).toBeGreaterThan(30)
+    for (const listing of listed.result.tools) {
+      expect(listing.name.length).toBeLessThanOrEqual(64)
+      expect(listing).toMatchObject({
+        title: expect.stringMatching(/\S/),
+        annotations: {
+          readOnlyHint: expect.any(Boolean),
+          destructiveHint: expect.any(Boolean),
+          openWorldHint: expect.any(Boolean),
+        },
+      })
+    }
+  })
+
+  it('serves the OpenAI domain token only once it is set', async () => {
+    const t = setup()
+    const path = '/.well-known/openai-apps-challenge'
+    expect((await t.fetch(path)).status).toBe(404)
+    vi.stubEnv('OPENAI_APPS_CHALLENGE', 'public-token')
+    try {
+      expect(await (await t.fetch(path)).text()).toBe('public-token')
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('serves the meal card that meal previews point at', async () => {
     const t = setup()
     const read = await credential(t, TEST_TOKEN_IDENTIFIER, ['nutrition:read'])

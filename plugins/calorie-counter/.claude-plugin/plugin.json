@@ -1,0 +1,18 @@
+{
+  "name": "calorie-counter",
+  "displayName": "Calorie Counter",
+  "version": "0.1.0",
+  "description": "Log meals, reuse home-cooked food, and track individual calorie goals in a shared household.",
+  "author": {
+    "name": "Robi Czobor"
+  },
+  "homepage": "https://calorie-counter-virid.vercel.app",
+  "repository": "https://github.com/rczobor/calorie-counter",
+  "license": "MIT",
+  "keywords": ["food", "meals", "cooking", "household"],
+  "icon": "./assets/icon.png",
+  "documentationUrl": "https://calorie-counter-virid.vercel.app/support",
+  "supportUrl": "https://calorie-counter-virid.vercel.app/support",
+  "privacyPolicyUrl": "https://calorie-counter-virid.vercel.app/privacy",
+  "termsOfServiceUrl": "https://calorie-counter-virid.vercel.app/terms"
+}

@@ -2,11 +2,11 @@ import { LoadingRows } from '@/components/page/loading-content'
 import { LIST_ROW_CLASS } from '@/components/page/list-row'
 import { useMutation, useQuery } from 'convex/react'
 import { useState } from 'react'
-import { ChevronDown, Unplug } from 'lucide-react'
+import { ChevronDown, ExternalLink, Unplug } from 'lucide-react'
 import { LoggingPreferences } from './logging-preferences'
 import { api } from '../../../convex/_generated/api'
 import { CopyButton } from '@/components/copy-button'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { RecordList, RecordRow } from '@/components/list/record-list'
 import { PageShell } from '@/components/page/page-shell'
 import { SettingsBreadcrumbs } from '@/components/page/settings-breadcrumbs'
@@ -32,6 +32,32 @@ function scopeLabel(
     default:
       return scope
   }
+}
+
+// ChatGPT documents no link that prefills a server, only its Plugins page.
+const CHATGPT_PLUGINS_URL = 'https://chatgpt.com/plugins'
+
+/**
+ * Opens Claude's "Add custom connector" dialog with the name and URL filled in;
+ * the person still confirms there.
+ * https://claude.com/docs/connectors/building/directory-vs-custom
+ */
+function claudeInstallUrl(serverUrl: string) {
+  return `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=${encodeURIComponent('Calorie Counter')}&connectorUrl=${encodeURIComponent(serverUrl)}`
+}
+
+function SetupLink({ href, children }: { href: string; children: string }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className={buttonVariants()}
+    >
+      {children}
+      <ExternalLink aria-hidden="true" />
+    </a>
+  )
 }
 
 export function ConnectedAgents() {
@@ -175,14 +201,28 @@ export function ConnectedAgents() {
                     <TabsTrigger value="claude">Claude</TabsTrigger>
                   </TabsList>
                   <TabsContent value="chatgpt" className="space-y-4 pt-2">
+                    {/* The link fills nothing in, so it belongs to the step
+                        that first says to copy the URL. */}
                     <ol className="list-decimal space-y-2 pl-5">
-                      {t.chatgptSteps.map((step) => (
-                        <li key={step}>{step}</li>
+                      {t.chatgptSteps.map((step, index) => (
+                        <li key={step}>
+                          {step}
+                          {index === 0 ? (
+                            <div className="mt-2">
+                              <SetupLink href={CHATGPT_PLUGINS_URL}>
+                                {t.openChatgpt}
+                              </SetupLink>
+                            </div>
+                          ) : null}
+                        </li>
                       ))}
                     </ol>
                     <p className="text-muted-foreground">{t.chatgptNote}</p>
                   </TabsContent>
                   <TabsContent value="claude" className="space-y-4 pt-2">
+                    <SetupLink href={claudeInstallUrl(configuration.url)}>
+                      {t.addToClaude}
+                    </SetupLink>
                     <ol className="list-decimal space-y-2 pl-5">
                       {t.claudeSteps.map((step) => (
                         <li key={step}>{step}</li>
