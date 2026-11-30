@@ -22,13 +22,14 @@ export const messages = defineMessages({
     assistant: 'Assistant',
     openChatgpt: 'Open ChatGPT Plugins',
     chatgptSteps: [
-      'In ChatGPT Plugins, choose the plus button, then Add custom MCP server.',
-      'Paste this URL and select OAuth authentication.',
+      'Copy the URL above, then open ChatGPT Plugins.',
+      'Choose the plus button, then Add custom MCP server.',
+      'Name it Calorie Counter, paste the URL and select OAuth authentication.',
       'Choose permissions, sign in to Calorie Counter, and review the connection request.',
-      'Enable the integration in a conversation and describe your meal or cooking.',
+      'In a conversation, turn on Calorie Counter, then describe your meal or cooking.',
     ],
     chatgptNote:
-      'Availability depends on your ChatGPT account and workspace settings. To connect with read-only access, request only nutrition:read. Recording meals or cooking also requires its write permission.',
+      'Availability depends on your ChatGPT account and workspace settings. To connect with read-only access, request only nutrition:read. Recording meals also requires meals:write, and recording cooking requires cooking:write.',
     addToClaude: 'Add to Claude',
     claudeSteps: [
       'Choose Add to Claude, check that the URL matches the one above, and continue.',
@@ -65,13 +66,14 @@ export const messages = defineMessages({
     assistant: 'Asszisztens',
     openChatgpt: 'ChatGPT-bővítmények megnyitása',
     chatgptSteps: [
-      'A ChatGPT bővítményeinél (Plugins) válaszd a plusz gombot, majd egy egyéni MCP-szerver hozzáadását.',
-      'Illeszd be ezt az URL-t, és válaszd az OAuth-hitelesítést.',
+      'Másold ki a fenti URL-t, majd nyisd meg a ChatGPT bővítményeit (Plugins).',
+      'Válaszd a plusz gombot, majd egy egyéni MCP-szerver hozzáadását.',
+      'A neve legyen Calorie Counter, illeszd be az URL-t, és válaszd az OAuth-hitelesítést.',
       'Válaszd ki az engedélyeket, jelentkezz be a Calorie Counter alkalmazásba, és nézd át a kapcsolódási kérést.',
-      'Kapcsold be az integrációt egy beszélgetésben, és írd le, mit ettél vagy főztél.',
+      'Egy beszélgetésben kapcsold be a Calorie Counter bővítményt, majd írd le, mit ettél vagy főztél.',
     ],
     chatgptNote:
-      'Az elérhetőség a ChatGPT-fiókodtól és a munkaterület beállításaitól függ. Csak olvasási hozzáféréshez kizárólag a nutrition:read engedélyt kérd. Az étkezések vagy a főzések rögzítéséhez a megfelelő írási engedély is kell.',
+      'Az elérhetőség a ChatGPT-fiókodtól és a munkaterület beállításaitól függ. Csak olvasási hozzáféréshez kizárólag a nutrition:read engedélyt kérd. Az étkezések rögzítéséhez a meals:write, a főzések rögzítéséhez a cooking:write engedély is kell.',
     addToClaude: 'Hozzáadás a Claude-hoz',
     claudeSteps: [
       'Válaszd a Hozzáadás a Claude-hoz gombot, ellenőrizd, hogy az URL megegyezik-e a fentivel, majd folytasd.',

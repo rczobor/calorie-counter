@@ -201,12 +201,20 @@ export function ConnectedAgents() {
                     <TabsTrigger value="claude">Claude</TabsTrigger>
                   </TabsList>
                   <TabsContent value="chatgpt" className="space-y-4 pt-2">
-                    <SetupLink href={CHATGPT_PLUGINS_URL}>
-                      {t.openChatgpt}
-                    </SetupLink>
+                    {/* The link fills nothing in, so it belongs to the step
+                        that first says to copy the URL. */}
                     <ol className="list-decimal space-y-2 pl-5">
-                      {t.chatgptSteps.map((step) => (
-                        <li key={step}>{step}</li>
+                      {t.chatgptSteps.map((step, index) => (
+                        <li key={step}>
+                          {step}
+                          {index === 0 ? (
+                            <div className="mt-2">
+                              <SetupLink href={CHATGPT_PLUGINS_URL}>
+                                {t.openChatgpt}
+                              </SetupLink>
+                            </div>
+                          ) : null}
+                        </li>
                       ))}
                     </ol>
                     <p className="text-muted-foreground">{t.chatgptNote}</p>
