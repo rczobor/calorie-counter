@@ -2,9 +2,9 @@
   "name": "calorie-counter",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.23.0",
+  "packageManager": "pnpm@12.24.0",
   "engines": {
-    "node": "^26.13.1"
+    "node": "^26.14.0"
   },
   "scripts": {
     "dev": "vite dev --port 3000",
@@ -50,7 +50,7 @@
     "react": "^19.3.1",
     "react-day-picker": "^10.0.2",
     "react-dom": "^19.3.1",
-    "recharts": "3.11.1",
+    "recharts": "3.11.2",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.1"
   },
@@ -58,7 +58,7 @@
     "@edge-runtime/vm": "^5.0.0",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.1",
-    "@rolldown/plugin-babel": "^0.3.1",
+    "@rolldown/plugin-babel": "^0.3.2",
     "@shadcn/lint": "^0.2.5",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/devtools-vite": "^0.8.7",
@@ -74,7 +74,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "babel-plugin-react-compiler": "^1.0.0",
     "convex-test": "^0.0.75",
-    "eslint": "^10.15.0",
+    "eslint": "^10.16.0",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.14.0",
