@@ -29,8 +29,8 @@ problems=$(jq -c --arg commit "${HEAD_SHA:0:7}" '
       + "\n\n<sub>Claude review · `\($commit)`</sub>"
 ' "$review")
 
-# GitHub refuses a comment on a line outside the diff. Those get no URL, and the summary
-# carries them in full, so no problem is lost.
+# GitHub refuses a comment on a line outside the diff, for example. Those get no URL, and
+# the summary carries them in full. The next review reads it, so no problem is lost.
 posted=''
 while IFS= read -r problem; do
   if [ -z "$problem" ]; then continue; fi
@@ -65,7 +65,7 @@ jq -r \
     else empty end),
     ($problems | map(select(.url == "")) | if length > 0 then
       "",
-      "#### Outside the changed lines",
+      "#### Problems without an inline comment",
       (.[] | "", "`\(.path):\(.line)`", "", .comment)
     else empty end),
     (if $open > 0 then
