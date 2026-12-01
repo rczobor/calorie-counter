@@ -1,0 +1,56 @@
+<!-- @dsCard group="Forms" height=216 -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Field — preview</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      var C = window.CalorieCounter,
+        I = C.icons,
+        h = React.createElement
+      function show(node) {
+        ReactDOM.createRoot(document.getElementById('root')).render(node)
+      }
+      function Demo() {
+        var goal = React.useState('2150'),
+          grams = React.useState('320')
+        return h(
+          'div',
+          { className: 'ds-stage ds-stage-column max-w-sm' },
+          h(
+            C.Field,
+            {
+              label: 'Daily goal',
+              htmlFor: 'goal',
+              hint: 'Used for kcal left on Today.',
+            },
+            h(C.UnitInput, {
+              id: 'goal',
+              unit: 'kcal',
+              value: goal[0],
+              onChange: function (e) {
+                goal[1](e.target.value)
+              },
+            }),
+          ),
+          h(
+            C.Field,
+            { label: 'Amount', htmlFor: 'grams' },
+            h(C.UnitInput, {
+              id: 'grams',
+              unit: 'g',
+              value: grams[0],
+              onChange: function (e) {
+                grams[1](e.target.value)
+              },
+            }),
+          ),
+        )
+      }
+      show(h(Demo))
+    </script>
+  </body>
+</html>

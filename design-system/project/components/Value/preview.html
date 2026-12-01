@@ -1,0 +1,42 @@
+<!-- @dsCard group="Nutrition" height=200 -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Value — preview</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      var C = window.CalorieCounter,
+        I = C.icons,
+        h = React.createElement
+      function show(node) {
+        ReactDOM.createRoot(document.getElementById('root')).render(node)
+      }
+      show(
+        h(
+          'div',
+          { className: 'ds-stage ds-stage-cell ds-stage-column' },
+          h(
+            'div',
+            { className: 'flex flex-wrap items-baseline gap-6' },
+            h(C.Value, { value: 1840, size: 'display' }),
+            h(C.Value, { value: 2150, size: 'stat' }),
+            h(C.Value, { value: 640, size: 'headline' }),
+            h(C.Value, { value: 320 }),
+            h(C.Value, { value: '82.4', unit: 'g', size: 'child' }),
+            h(C.Value, { value: 165, unit: 'kcal/100 g', size: 'child' }),
+          ),
+          h(
+            'div',
+            { className: 'flex flex-wrap items-center gap-6' },
+            h(C.Balance, { remaining: 310 }),
+            h(C.Balance, { remaining: -120 }),
+            h(C.Balance, { remaining: 0 }),
+          ),
+        ),
+      )
+    </script>
+  </body>
+</html>

@@ -137,6 +137,8 @@ state and presentation, not trust-boundary rules.
 - `convex/lib/*`: Shared backend authentication and validation helpers.
 - `scripts/*`: Explicit operational tooling such as seeding and export
   transformation.
+- `design-system/*`: The hand-written half of the app's Claude design system;
+  `pnpm run design-system` builds the rest from the code. See its README.
 - `docs/adr/*`: Architectural decisions and the conditions for revisiting them.
 
 Never hand-edit generated files under `convex/_generated/*` or

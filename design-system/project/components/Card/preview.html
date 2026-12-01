@@ -1,0 +1,41 @@
+<!-- @dsCard group="Surfaces" height=152 -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Card — preview</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      var C = window.CalorieCounter,
+        I = C.icons,
+        h = React.createElement
+      function show(node) {
+        ReactDOM.createRoot(document.getElementById('root')).render(node)
+      }
+      show(
+        h(
+          'div',
+          { className: 'ds-stage' },
+          h(
+            C.Card,
+            { className: 'w-full max-w-sm' },
+            h(
+              C.CardHeader,
+              null,
+              h(C.CardTitle, null, 'Daily goal'),
+              h(C.CardDescription, null, 'Used for kcal left on Today.'),
+              h(
+                C.CardAction,
+                null,
+                h(C.Button, { variant: 'outline', size: 'xs' }, 'Edit'),
+              ),
+            ),
+            h(C.CardContent, null, h(C.Value, { value: 2150, size: 'stat' })),
+          ),
+        ),
+      )
+    </script>
+  </body>
+</html>
