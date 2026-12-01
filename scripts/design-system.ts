@@ -166,12 +166,26 @@ export function parseTokens(css: string, usage: Record<string, string>) {
       !namedSizes.has(theme.get(`text-${key}`)),
   )
 
+  const typeGroups = [
+    {
+      name: 'iOS scale',
+      family: 'sans',
+      styles: named.map((key) => style(key, key)),
+    },
+    {
+      name: 'In-between sizes',
+      family: 'sans',
+      styles: between.map((key) => style(key, `text-${key}`)),
+    },
+  ]
+
   const spacing = SPACING_STEPS.map((step) => ({
     name: `space-${step}`,
     value: `${step * SPACING_UNIT_REM}rem`,
     usage: note(`space-${step}`),
   }))
 
+  // Last, once every family has asked for its notes.
   if (missing.length) {
     throw new Error(
       `design-system/usage.json has no note for: ${missing.join(', ')}`,
@@ -183,18 +197,7 @@ export function parseTokens(css: string, usage: Record<string, string>) {
     radius,
     spacing,
     fontSans: theme.get('font-sans') ?? '',
-    typeGroups: [
-      {
-        name: 'iOS scale',
-        family: 'sans',
-        styles: named.map((key) => style(key, key)),
-      },
-      {
-        name: 'In-between sizes',
-        family: 'sans',
-        styles: between.map((key) => style(key, `text-${key}`)),
-      },
-    ],
+    typeGroups,
   }
 }
 
@@ -522,10 +525,8 @@ const CONTENT_TYPES: Record<string, string> = {
 
 function serve() {
   createServer((request, response) => {
-    const path = decodeURIComponent(
-      new URL(request.url ?? '/', 'http://localhost').pathname,
-    )
-    const file = join(CACHE, path)
+    // The built file names are plain ASCII, so the path needs no decoding.
+    const file = join(CACHE, (request.url ?? '/').split('?')[0])
     if (
       !file.startsWith(CACHE) ||
       !existsSync(file) ||

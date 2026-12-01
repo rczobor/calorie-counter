@@ -64,7 +64,7 @@ Calorie Counter looks like a native iOS app: a grey grouped page with white cell
 - Focus is a `ring` halo: 3px at 40% around buttons and switches, the border plus 25% around fields, and an inset 2px outline on rows and segments (their container clips anything outside).
 - Menus and dialogs fade and scale in over 100ms. The sheet slides over 450ms on `cubic-bezier(0.32, 0.72, 0, 1)` and follows the finger.
 - Loading placeholders fade in after a 160ms beat, so a quick load shows nothing.
-- Every animation stops under reduced motion.
+- Under reduced motion the sheet stops sliding, loading placeholders stop pulsing and the seasonal scenery holds still. The short fades stay, and the spinner keeps turning.
 
 ### Seasonal dress
 

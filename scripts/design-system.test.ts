@@ -110,9 +110,9 @@ it('names the type scale and keeps only the Tailwind steps without a named equal
 })
 
 it('refuses a token without a usage note', () => {
-  expect(() => parseTokens(CSS, { ...USAGE, background: '' })).toThrow(
-    'design-system/usage.json has no note for: background',
-  )
+  expect(() =>
+    parseTokens(CSS, { ...USAGE, background: '', 'type:body': '' }),
+  ).toThrow('design-system/usage.json has no note for: background, type:body')
 })
 
 it('refuses a token that only the dark theme sets', () => {

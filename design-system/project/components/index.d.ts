@@ -93,6 +93,9 @@ export interface SwitchProps {
   /** default 28px tall, sm 24px. */
   size?: 'sm' | 'default'
   className?: string
+  /** The name when no visible label sits beside it. */
+  'aria-label'?: string
+  'aria-labelledby'?: string
 }
 export function Switch(props: SwitchProps): ReactElement
 
