@@ -398,7 +398,10 @@ function HistoryPageContent() {
           </div>
         ) : isInitialLoading ||
           (Boolean(effectiveSelectedPersonId) && !isHistoryComplete) ? (
-          <HistorySkeleton label={t.loadingRange} />
+          <HistorySkeleton
+            label={t.loadingRange}
+            chart={inclusiveDayCount >= CHART_MIN_DAYS}
+          />
         ) : (
           <>
             {isHistoryComplete ? (

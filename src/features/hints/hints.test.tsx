@@ -37,8 +37,8 @@ vi.mock('@tanstack/react-router', () => ({
 
 import { AssistantListEmpty, resetHintLaunch, TodayHint } from './hints'
 
-function show(visible = true) {
-  return render(<TodayHint today="2026-04-10" visible={visible} />)
+function show(free: boolean | undefined = true, shown = true) {
+  return render(<TodayHint today="2026-04-10" free={free} shown={shown} />)
 }
 
 describe('TodayHint', () => {
@@ -79,14 +79,41 @@ describe('TodayHint', () => {
     expect(mutate).toHaveBeenCalledTimes(1)
   })
 
-  it('waits while Today is busy, then claims the slot', () => {
+  it('claims the slot on the frame Today settles, and keeps the card when a meal opens', () => {
     server.eligible = ['history']
-    const view = show(false)
+    const view = render(<TodayHint today="2026-04-10" free={undefined} shown />)
     expect(mutate).not.toHaveBeenCalled()
-    view.rerender(<TodayHint today="2026-04-10" visible />)
+    view.rerender(<TodayHint today="2026-04-10" free shown />)
     expect(
       screen.getByRole('link', { name: 'Open History' }).getAttribute('href'),
     ).toBe('/history')
+
+    // An open meal below must not pull the page up under the finger.
+    view.rerender(<TodayHint today="2026-04-10" free={false} shown />)
+    expect(screen.getByRole('link', { name: 'Open History' })).toBeTruthy()
+    view.rerender(<TodayHint today="2026-04-10" free={false} shown={false} />)
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
+  it('never pushes a settled Today down: a late or busy chance waits for the next visit', () => {
+    // The hint list arrived after the meals.
+    const late = show(true)
+    server.eligible = ['history']
+    late.rerender(<TodayHint today="2026-04-10" free shown />)
+    expect(screen.queryByRole('heading')).toBeNull()
+
+    // Today settled with a meal open, then the meal closed.
+    cleanup()
+    const busy = show(false)
+    busy.rerender(<TodayHint today="2026-04-10" free shown />)
+    expect(screen.queryByRole('heading')).toBeNull()
+    expect(mutate).not.toHaveBeenCalled()
+
+    cleanup()
+    show()
+    expect(
+      screen.getByRole('heading', { name: 'Your recent weeks' }),
+    ).toBeTruthy()
   })
 
   it('offers the widget only on an iPhone or iPad', () => {

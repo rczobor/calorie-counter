@@ -13,6 +13,7 @@ import { toErrorMessage } from '@/lib/nutrition'
 import { cn } from '@/lib/utils'
 import { isE2eMockMode } from '@/testing/e2e/config'
 import { OPERATOR } from './public-document'
+import { PendingLabel } from '@/components/ui/pending-label'
 import { messages } from './delete-account.messages'
 
 /** Deletes the Clerk sign-in after the app data is gone; rejects if it stays. */
@@ -112,7 +113,11 @@ export function DeleteAccount({
             </span>
           </span>
         }
-        confirmLabel={pending ? t.deleting : t.action}
+        confirmLabel={
+          <PendingLabel pending={pending} busy={t.deleting}>
+            {t.action}
+          </PendingLabel>
+        }
         disabled={pending}
       />
     </>

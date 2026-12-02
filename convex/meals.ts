@@ -40,7 +40,12 @@ const mealDto = v.object({
 
 // A day's meal row also says how many of its foods are assistant estimates,
 // so the list shows which meals to check without opening each one.
-const dayMealDto = mealDto.extend({ estimateCount: v.number() })
+const dayMealDto = mealDto.extend({
+  estimateCount: v.number(),
+  // Foods whose row has an amount line under the name (grams, or servings),
+  // so an opened meal's placeholder is as tall as its foods.
+  amountLineCount: v.number(),
+})
 
 function mealWithoutOwner(meal: Doc<'meals'>) {
   return { ...withoutOwner(meal), editRevision: meal.editRevision ?? 0 }
@@ -159,6 +164,11 @@ export const listForDay = query({
             (item) =>
               item.nutritionProvenance &&
               item.nutritionProvenance.kind !== 'provided',
+          ).length,
+          amountLineCount: items.filter(
+            (item) =>
+              item.sourceType !== 'fixedCalories' ||
+              Boolean(item.foodIdentity?.servingLabel),
           ).length,
         }
       }),

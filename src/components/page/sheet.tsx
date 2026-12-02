@@ -18,6 +18,7 @@ export function Sheet({
   onClose,
   pending = false,
   initialFocus,
+  anchor = 'center',
   className,
   children,
 }: {
@@ -25,6 +26,12 @@ export function Sheet({
   /** Blocks every way of closing, so a save in flight is not abandoned. */
   pending?: boolean
   initialFocus?: RefObject<HTMLElement | null>
+  /**
+   * Where the dialog sits from `md` up. A centred dialog whose content
+   * changes height moves its header and close button by half the change;
+   * `top` keeps them still, for dialogs whose content grows and shrinks.
+   */
+  anchor?: 'center' | 'top'
   className?: string
   children: ReactNode
 }) {
@@ -40,7 +47,12 @@ export function Sheet({
     >
       <Drawer.Portal>
         <Drawer.Backdrop className="fixed inset-0 z-50 bg-black/35 opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity duration-450 ease-[cubic-bezier(0.32,0.72,0,1)] data-ending-style:opacity-0 data-ending-style:duration-[calc(var(--drawer-swipe-strength,1)*400ms)] data-starting-style:opacity-0 data-swiping:duration-0 supports-[-webkit-touch-callout:none]:absolute motion-reduce:transition-none md:transition-none dark:bg-black/75" />
-        <Drawer.Viewport className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-4">
+        <Drawer.Viewport
+          className={cn(
+            'fixed inset-0 z-50 flex items-end justify-center md:p-4',
+            anchor === 'top' ? 'md:items-start md:pt-16' : 'md:items-center',
+          )}
+        >
           <Drawer.Popup
             initialFocus={initialFocus}
             className={cn(

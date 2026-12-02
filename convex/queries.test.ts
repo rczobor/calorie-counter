@@ -77,6 +77,8 @@ describe('nutrition scoped queries', () => {
       totalCalories: 500,
       itemCount: 1,
       estimateCount: 1,
+      // All three were weighed, so each shows its grams.
+      amountLineCount: 3,
     })
     expect(data.page[0]).not.toHaveProperty('ownerUserId')
   })

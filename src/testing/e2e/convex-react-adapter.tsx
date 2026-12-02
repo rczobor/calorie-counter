@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore, type ReactNode } from 'react'
+import { mutationLatency, useArrived } from './latency'
 import {
   getFunctionName,
   type FunctionArgs,
@@ -583,6 +584,7 @@ export function usePaginatedQuery<Query extends FunctionReference<'query'>>(
     void numItems
   }, [])
   void options
+  const arrived = useArrived(getFunctionName(query), args)
 
   if (args === 'skip') {
     return {
@@ -591,7 +593,7 @@ export function usePaginatedQuery<Query extends FunctionReference<'query'>>(
       loadMore,
     }
   }
-  if (hold === 'data') {
+  if (hold === 'data' || !arrived) {
     return {
       results: [] as PaginatedItem<Query>[],
       status: 'LoadingFirstPage' as const,
@@ -763,6 +765,11 @@ export function usePaginatedQuery<Query extends FunctionReference<'query'>>(
             item.nutritionProvenance &&
             item.nutritionProvenance.kind !== 'provided',
         ).length,
+        amountLineCount: (snapshot.mealDetails[meal._id]?.items ?? []).filter(
+          (item) =>
+            item.sourceType !== 'fixedCalories' ||
+            Boolean(item.foodIdentity?.servingLabel),
+        ).length,
       }))
   }
 
@@ -778,7 +785,8 @@ export function useQuery<Query extends FunctionReference<'query'>>(
   args?: FunctionArgs<Query> | 'skip',
 ): FunctionReturnType<Query> | undefined {
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
-  if (args === 'skip') {
+  const arrived = useArrived(getFunctionName(query), args ?? {})
+  if (args === 'skip' || !arrived) {
     return undefined
   }
 
@@ -1027,6 +1035,7 @@ export function useMutation<Mutation extends FunctionReference<'mutation'>>(
   const functionName = getFunctionName(mutation)
   return useCallback(
     async (args: FunctionArgs<Mutation>) => {
+      await mutationLatency()
       if (functionName === 'households:ensurePersonal')
         return 'e2e-household' as FunctionReturnType<Mutation>
       if (functionName === 'hints:setSeen') {
@@ -1446,7 +1455,8 @@ export function useAction<Action extends FunctionReference<'action'>>(
 }
 
 export function useConvexAuth() {
-  return { isLoading: hold === 'session', isAuthenticated: hold !== 'session' }
+  const ready = useArrived('session', {}) && hold !== 'session'
+  return { isLoading: !ready, isAuthenticated: ready }
 }
 
 export class ConvexReactClient {

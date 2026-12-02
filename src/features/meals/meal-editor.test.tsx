@@ -42,6 +42,7 @@ type DashboardFixture = {
 let mockMealDashboardData: DashboardFixture = createDashboardFixture()
 let mockMealDetailItems: Doc<'mealItems'>[] = []
 let isMealDetailLoading = false
+let isMealDetailMissing = false
 let mockPointLoadedIngredient: Doc<'ingredients'> | null = null
 let mockPointLoadedCookSession: Doc<'cookSessions'> | null = null
 let mockPointLoadedCookedFoodDetail: {
@@ -117,6 +118,7 @@ beforeEach(() => {
   mockMealDashboardData = createDashboardFixture()
   mockMealDetailItems = []
   isMealDetailLoading = false
+  isMealDetailMissing = false
   mockPointLoadedIngredient = null
   mockPointLoadedCookSession = null
   mockPointLoadedCookedFoodDetail = null
@@ -943,13 +945,10 @@ describe('Meal editor', () => {
         .getByRole('status', { name: 'Loading meal items' })
         .getAttribute('aria-label'),
     ).toContain('Loading meal items')
-    expect(
-      screen.getByLabelText('Search foods').closest('fieldset')?.disabled,
-    ).toBe(true)
-    // Loading the meal would overwrite a name typed meanwhile.
-    expect(
-      (screen.getByLabelText('Meal name') as HTMLInputElement).disabled,
-    ).toBe(true)
+    // No fields yet: the foods would arrive under them, and loading the meal
+    // would overwrite a name typed meanwhile.
+    expect(screen.queryByLabelText('Search foods')).toBeNull()
+    expect(screen.queryByLabelText('Meal name')).toBeNull()
 
     isMealDetailLoading = false
     const Component = MealsRoute.options.component as ComponentType
@@ -962,6 +961,28 @@ describe('Meal editor', () => {
       (screen.getByLabelText('Meal name') as HTMLInputElement).disabled,
     ).toBe(false)
     expect(mealItemText('Existing item')).toContain('200 kcal')
+  })
+
+  it('shows a meal deleted while loading as unavailable, not loading forever', () => {
+    const meal = createMealDoc('meal-gone', 'person-1', { name: 'Gone meal' })
+    mockMealDashboardData = createDashboardFixture({ meals: [meal] })
+    isMealDetailLoading = true
+    configureMutationMocks()
+    const view = renderMealsRoute()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit saved meal' }))
+    isMealDetailLoading = false
+    isMealDetailMissing = true
+    const Component = MealsRoute.options.component as ComponentType
+    view.rerender(<Component />)
+
+    expect(
+      screen.queryByRole('status', { name: 'Loading meal items' }),
+    ).toBeNull()
+    expect(screen.getByRole('alert').textContent).toContain('no longer')
+    expect(
+      (screen.getByLabelText('Meal name') as HTMLInputElement).disabled,
+    ).toBe(true)
   })
 
   it('restores off-page ingredient and cooked-food selections while editing', async () => {
@@ -1296,6 +1317,7 @@ function resolveQuery(reference: unknown, args: unknown) {
   }
   if (functionName === 'meals:getDetail') {
     if (isMealDetailLoading) return undefined
+    if (isMealDetailMissing) return null
     const meal = mockMealDashboardData.meals.find(
       (candidate) => candidate._id === (args as { mealId: string }).mealId,
     )

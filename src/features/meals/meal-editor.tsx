@@ -1,4 +1,4 @@
-import { LoadingRows, EditorSkeleton } from '@/components/page/loading-content'
+import { EditorSkeleton } from '@/components/page/loading-content'
 import { usePersonSelection } from '@/features/households/use-person-selection'
 import { EstimateNotice } from '@/components/nutrition/estimate-notice'
 import {
@@ -358,7 +358,8 @@ function MealEditorContent({
   }, [people, selectedPersonId, setSelectedPersonId])
 
   const createMeal = useMutation(api.nutrition.createMeal)
-  const canDescribe = useQuery(api.aiMealDraft.isEnabled, {}) === true
+  const describeEnabled = useQuery(api.aiMealDraft.isEnabled, {})
+  const canDescribe = describeEnabled === true
   const updateMeal = useMutation(api.nutrition.updateMeal)
   const pointLoadedIngredient = useQuery(
     api.catalog.getIngredient,
@@ -1033,7 +1034,24 @@ function MealEditorContent({
     }
   }, [userId, serializedDraft, canPersistDraft, t.draftRecoveryUnavailable])
 
-  if (paging.people.isLoadingFirstPage) return <EditorSkeleton />
+  // One skeleton until the form can draw whole: Describe joining the add
+  // buttons late, suggestions and search matches arriving with the food
+  // lists, or an edited meal's foods arriving under a drawn form, all pushed
+  // the buttons and fields down. A meal that no longer exists never hydrates,
+  // so it gets the form, locked, under its unavailable alert instead.
+  if (
+    paging.people.isLoadingFirstPage ||
+    describeEnabled === undefined ||
+    paging.ingredients.isLoadingFirstPage ||
+    cookedFoodsQuery.status === 'LoadingFirstPage' ||
+    templatesQuery.status === 'LoadingFirstPage' ||
+    (!isEditingMealHydrated && editingMealDetail !== null)
+  )
+    return (
+      <EditorSkeleton
+        label={isEditingMealHydrated ? undefined : t.loadingMealItems}
+      />
+    )
 
   const saveMeal = () => {
     if (!effectiveSelectedPersonId || mealItems.length === 0) {
@@ -1237,9 +1255,6 @@ function MealEditorContent({
               ) : null}
             </div>
           )}
-          {editingMealId && !isEditingMealHydrated ? (
-            <LoadingRows label={t.loadingMealItems} rows={1} />
-          ) : null}
           <fieldset
             className="min-w-0 space-y-5"
             disabled={!isEditingMealHydrated}
@@ -1671,7 +1686,6 @@ function MealEditorContent({
               id="mealName"
               aria-label={t.mealName}
               placeholder={t.mealNamePlaceholder}
-              // Loading the edited meal sets its name; typing first would be lost.
               disabled={!isEditingMealHydrated}
               value={mealName}
               onChange={(event) => setMealName(event.target.value)}

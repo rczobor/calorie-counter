@@ -89,8 +89,9 @@ export function LoggingPreferences() {
   }
   return (
     <section aria-label={t.title}>
-      {/* The group header carries its actions on the right, as an iOS list's Edit does. */}
-      <div className="flex min-h-10 items-center justify-between gap-3 pb-1">
+      {/* The group header carries its actions on the right, as an iOS list's
+          Edit does. As tall as the 44px menu button, so it never grows. */}
+      <div className="flex min-h-11 items-center justify-between gap-3 pb-1">
         <h2 className="group-label pb-0">{t.title}</h2>
         {!editing ? (
           <div className="flex items-center">
@@ -100,12 +101,14 @@ export function LoggingPreferences() {
               disabled={isRunning || preferences === undefined}
               onClick={beginEdit}
             >
-              {preferences ? t.edit : t.set}
+              {preferences === null ? t.set : t.edit}
             </Button>
-            {preferences ? (
+            {/* Shown while loading too, as most people here have defaults,
+                so Edit doesn't slide left when they arrive. */}
+            {preferences !== null ? (
               <ActionsMenu
                 label={t.actions}
-                disabled={isRunning}
+                disabled={isRunning || preferences === undefined}
                 actions={[
                   {
                     label: t.reset,
@@ -122,7 +125,18 @@ export function LoggingPreferences() {
         ) : null}
       </div>
       {preferences === undefined ? (
-        <LoadingRows label={t.loading} rows={1} className="inset-group px-4" />
+        // The four rows and the disclosure that most often replace it.
+        <>
+          <LoadingRows
+            label={t.loading}
+            rows={4}
+            className="inset-group px-4"
+            rowClassName="h-12"
+          />
+          <Disclosure summary={t.aboutTitle} className="mt-1">
+            <p>{t.aboutDescription}</p>
+          </Disclosure>
+        </>
       ) : editing ? (
         <form
           onSubmit={(event) => {

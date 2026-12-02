@@ -133,8 +133,10 @@ export function WidgetPreview({
           {/* Too narrow for the goal line, the compact tile leaves it out. */}
           {compact ? null : (
             <span className="mt-1.5 truncate text-xs text-muted-foreground">
+              {/* A no-break space: a plain one collapses, and the line
+                  would push the number up when the goal arrives. */}
               {goal === undefined
-                ? ' '
+                ? '\u00a0'
                 : text.goal.replace('{goal}', String(goal))}
             </span>
           )}

@@ -65,7 +65,17 @@ function HeaderNavigation() {
               className={active ? NAV_LINK_ACTIVE_CLASS : NAV_LINK_CLASS}
             >
               <item.icon aria-hidden="true" className="size-4" />
-              {t[item.label]}
+              {/* Sized by a hidden semibold copy, so a link keeps its width
+                  as it becomes current and its neighbours don't shift. */}
+              <span className="inline-grid">
+                <span className="col-start-1 row-start-1">{t[item.label]}</span>
+                <span
+                  aria-hidden="true"
+                  className="invisible col-start-1 row-start-1 font-semibold"
+                >
+                  {t[item.label]}
+                </span>
+              </span>
             </Link>
           )
         })}

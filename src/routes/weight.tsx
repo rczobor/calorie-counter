@@ -209,8 +209,15 @@ function WeightContent() {
     !isPrivate && (latest !== null || entries.results.length > 0)
   // The check-in follows the trend; before any weigh-in it shows only for a
   // person who has started a plan, as the way back to it.
+  const showsCheckIn = Boolean(person && !person.archived && !isPrivate)
+  // The card's own read; the card above the weigh-ins takes a height only its
+  // answer decides, so the weigh-ins wait for it instead of being pushed down.
+  const checkIn = useQuery(
+    api.energy.checkIn,
+    showsCheckIn && personId ? { personId, today } : 'skip',
+  )
   const maintenance =
-    person && !person.archived && !isPrivate ? (
+    person && showsCheckIn ? (
       <MaintenanceCard
         person={person}
         today={today}
@@ -306,7 +313,17 @@ function WeightContent() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => setDialog({ kind: 'new', date: today })}
+                  // Waits for today's weigh-in, so the dialog opens knowing
+                  // whether it replaces one instead of adding the notice late.
+                  disabled={latest === undefined}
+                  onClick={() =>
+                    setDialog({
+                      kind: 'new',
+                      date: today,
+                      // Latest on or before today: anything older is none.
+                      existing: latest?.measuredOn === today ? latest : null,
+                    })
+                  }
                 >
                   <Plus />
                   {t.recordWeight}
@@ -318,11 +335,11 @@ function WeightContent() {
                 <RangeChange range={range} scrubbed={scrubbed} />
                 <div className="mt-2">
                   {range === undefined || history === undefined ? (
-                    <Skeleton
-                      className="h-44 w-full md:h-52"
-                      role="status"
-                      aria-label={t.loadingTrend}
-                    />
+                    <div role="status" aria-label={t.loadingTrend}>
+                      <Skeleton className="h-44 w-full md:h-52" />
+                      {/* The chart's gap caption line. */}
+                      <div className="mt-1.5 h-4.5" />
+                    </div>
                   ) : (
                     <WeightChart
                       entries={range}
@@ -359,20 +376,22 @@ function WeightContent() {
         ) : null}
 
         {person && hasWeights ? (
-          <>
-            {maintenance}
+          showsCheckIn && checkIn === undefined ? null : (
+            <>
+              {maintenance}
 
-            <WeighIns
-              key={person._id}
-              entries={entries}
-              today={today}
-              onOpen={
-                canRecord
-                  ? (entry) => setDialog({ kind: 'edit', entry })
-                  : undefined
-              }
-            />
-          </>
+              <WeighIns
+                key={person._id}
+                entries={entries}
+                today={today}
+                onOpen={
+                  canRecord
+                    ? (entry) => setDialog({ kind: 'edit', entry })
+                    : undefined
+                }
+              />
+            </>
+          )
         ) : person?.energyProfile || person?.goalPlan ? (
           maintenance
         ) : null}
@@ -437,8 +456,10 @@ function WeightSummary({
   if (latest === undefined)
     return (
       <div role="status" aria-label={t.loadingLatest}>
-        <Skeleton className="h-14 w-40" />
-        <Skeleton className="mt-2 h-5 w-28" />
+        {/* The weight and date lines' own sizes, and narrow enough that
+            Record stays beside them instead of wrapping below. */}
+        <Skeleton className="h-14 w-32" />
+        <Skeleton className="mt-1.5 h-5 w-28" />
       </div>
     )
   if (latest === null)
@@ -538,6 +559,7 @@ function WeighIns({
           label={t.loadingWeighIns}
           rows={3}
           className="mt-3 inset-group px-4"
+          rowClassName="h-12"
         />
       ) : (
         <ul className="mt-3 inset-group inset-rows">

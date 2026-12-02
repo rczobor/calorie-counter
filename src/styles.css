@@ -4,6 +4,33 @@
 /* Inter with its optical-size axis: Display cuts take over at large sizes. */
 @import '@fontsource-variable/inter/opsz.css';
 
+/* Stands in for Inter until it loads, scaled to Inter's widths (measured
+   against Arial, which Helvetica and Liberation Sans share), so text keeps
+   its size and line breaks when Inter swaps in instead of reflowing. Bold is
+   its own face: Arial Bold is already about as wide as Inter's semibold. */
+@font-face {
+  font-family: 'Inter Fallback';
+  src:
+    local('Arial'), local('ArialMT'), local('Helvetica'),
+    local('Liberation Sans');
+  font-weight: 100 549;
+  size-adjust: 106.5%;
+  ascent-override: 90.96%;
+  descent-override: 22.74%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Inter Fallback';
+  src:
+    local('Arial Bold'), local('Arial-BoldMT'), local('Helvetica Bold'),
+    local('Liberation Sans Bold');
+  font-weight: 550 900;
+  size-adjust: 100.5%;
+  ascent-override: 96.39%;
+  descent-override: 24.1%;
+  line-gap-override: 0%;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 /*
@@ -257,6 +284,16 @@ html.christmas .intake-fill {
     transparent 0 5px,
     oklch(1 0 0 / 50%) 5px 10px
   );
+}
+
+/* Room for Today's string lights above its title. Keyed to the class the
+   season script sets before the first paint, so Today's loading placeholder
+   has the same room and the page does not drop when it replaces it. */
+html.christmas .christmas-headroom {
+  padding-top: calc(env(safe-area-inset-top) + 2.25rem);
+  @media (width >= 48rem) {
+    padding-top: 3rem;
+  }
 }
 
 /* Today's night sky on phones, behind the title and under the snow. Its
@@ -671,7 +708,8 @@ html:not(.dark) :is(.snow-cap, .snow-ledge) {
    and titles most, where the Display cut takes over. Numbers use tabular
    figures where they appear in columns. */
 @theme {
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans:
+    'Inter Variable', 'Inter Fallback', ui-sans-serif, system-ui, sans-serif;
 
   --text-caption: 0.75rem;
   --text-caption--line-height: 1rem;

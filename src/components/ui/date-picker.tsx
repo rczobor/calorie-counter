@@ -152,13 +152,18 @@ export function DatePicker({
       >
         <Suspense
           fallback={
-            <div role="status" className="h-80 w-64 p-3">
+            // The calendar's own size, six weeks tall, so the popover
+            // doesn't grow when it loads.
+            <div role="status" className="h-89 w-76 p-3">
               {t.loadingCalendar}
             </div>
           }
         >
+          {/* Always six weeks, so a popover that opened above its button
+              keeps the month arrows still while paging through months. */}
           <Calendar
             autoFocus
+            fixedWeeks
             mode="single"
             selected={date}
             onSelect={(selectedDate) => {

@@ -291,9 +291,6 @@ export function HouseholdSettings() {
                       ))}
                     </RecordList>
                   ) : null}
-                  {invitations.status === 'LoadingFirstPage' ? (
-                    <LoadingRows label={t.loadingInvitations} rows={1} />
-                  ) : null}
                   {invitations.status === 'CanLoadMore' ||
                   invitations.status === 'LoadingMore' ? (
                     <LoadMoreButton
@@ -306,7 +303,10 @@ export function HouseholdSettings() {
                 </div>
               </section>
             ) : null}
-            {self ? (
+            {/* Open invitations are rare, so they get no loading row that
+                would vanish and pull this up; it waits for them instead,
+                and nothing sits below it to move. */}
+            {self && invitations.status !== 'LoadingFirstPage' ? (
               // Leaving is its own group, a destructive row as in iOS lists.
               <section className="inset-group">
                 <button

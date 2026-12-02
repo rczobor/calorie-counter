@@ -8,8 +8,9 @@ import { useMessages } from '@/i18n/messages'
 import { messages } from './editor-dialog.messages'
 
 /**
- * The editors' sheet (see `Sheet`). On phones it has a fixed height, so its
- * header stays put while the content changes. The body scrolls on its own, so
+ * The editors' sheet (see `Sheet`). On phones it has a fixed height, and from
+ * `md` up it hangs from the top, so its header stays put while the content
+ * changes. The body scrolls on its own, so
  * content can keep a `sticky bottom-0` footer in reach. The body has no bottom
  * padding: a sticky element stops at the padding edge, which would let content
  * show through below the footer. The title is left-aligned in the page title
@@ -34,7 +35,9 @@ export function EditorDialog({
     <Sheet
       onClose={onClose}
       pending={pending}
-      className="h-[88dvh] max-h-[92dvh] md:h-auto md:max-h-[calc(100dvh-2rem)] md:max-w-2xl"
+      // From the top, so the header stays put as panels open and close.
+      anchor="top"
+      className="h-[88dvh] max-h-[92dvh] md:h-auto md:max-h-[calc(100dvh-5rem)] md:max-w-2xl"
     >
       <div className="flex shrink-0 items-center justify-between gap-2 pt-1 pr-2 pb-2 pl-4 md:pt-3">
         <Drawer.Title className="min-w-0 truncate type-title">

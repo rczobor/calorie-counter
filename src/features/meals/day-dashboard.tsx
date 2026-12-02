@@ -59,13 +59,19 @@ import {
 import { RollingFigure } from '@/components/nutrition/rolling-figure'
 import { Balance, Value } from '@/components/nutrition/value'
 import { Button } from '@/components/ui/button'
-import { LoadingRows, EditorSkeleton } from '@/components/page/loading-content'
+import {
+  EditorSkeleton,
+  LoadingRows,
+  SkeletonRows,
+} from '@/components/page/loading-content'
 import {
   IntakeSkeleton,
+  MacrosCardPlaceholder,
   MEAL_ROW_HEIGHT,
   PersonPickerPlaceholder,
   WeightRowPlaceholder,
 } from '@/components/page/page-placeholder'
+import { rememberMacrosCard } from '@/features/meals/macros-memory'
 import { DatePicker } from '@/components/ui/date-picker'
 import {
   DropdownMenu,
@@ -274,6 +280,18 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
     const first = youFirst(people.results)[0]
     if (!selectedPersonId && first) setSelectedPersonId(first._id)
   }, [people.results, selectedPersonId, setSelectedPersonId])
+  // Who is in the household doesn't change with the day, so while another
+  // day loads the picker and the meals heading keep the last day's people
+  // instead of collapsing to a placeholder and back.
+  const peopleKey = people.results
+    .map((p) => `${p._id}:${p.name}:${p.linkedAccount}`)
+    .join()
+  const [knownPeople, setKnownPeople] = useState({
+    key: '',
+    people: people.results,
+  })
+  if (people.status !== 'LoadingFirstPage' && peopleKey !== knownPeople.key)
+    setKnownPeople({ key: peopleKey, people: people.results })
   const loadedSelected = people.results.find((p) => p._id === selectedPersonId)
   const selected = loadedSelected ?? pointPerson
   const summary = useQuery(
@@ -329,10 +347,16 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
   // The picker names the selected person at once, even one loaded on their
   // own (archived since, linked, or past the first page) whose day summary
   // is still loading: a value missing from the options shows its raw id.
-  const personOptions = (
-    selected && !visiblePeople.some((p) => p._id === selected._id)
-      ? [...visiblePeople, selected]
+  const knownSelected =
+    selected ?? knownPeople.people.find((p) => p._id === selectedPersonId)
+  const pickerPeople =
+    people.status === 'LoadingFirstPage'
+      ? youFirst(knownPeople.people)
       : visiblePeople
+  const personOptions = (
+    knownSelected && !pickerPeople.some((p) => p._id === knownSelected._id)
+      ? [...pickerPeople, knownSelected]
+      : pickerPeople
   ).map((person) => ({
     value: person._id,
     label: person.name,
@@ -367,6 +391,10 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
     !loadingPerson &&
     meals.status !== 'LoadingFirstPage' &&
     meals.results.length === 0
+  const showsMacros = Boolean(hasLoggedMeal && focused?.macroTargets)
+  useEffect(() => {
+    if (!archived && !loadingPerson && focused) rememberMacrosCard(showsMacros)
+  }, [archived, loadingPerson, focused, showsMacros])
   // The decorations stand on the meals card, which is not drawn while there
   // is nobody to show.
   const onMealsCard = Boolean(selected) || loadingPerson
@@ -399,14 +427,15 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
                   long name or a narrower phone wraps the controls under the
                   person instead of scrolling sideways. */}
               <div className="mt-3 flex flex-wrap items-center justify-between gap-1.5">
-                {people.status === 'LoadingFirstPage' ? (
+                {people.status === 'LoadingFirstPage' &&
+                personOptions.length === 0 ? (
                   <PersonPickerPlaceholder label={t.loadingPeople} />
                 ) : personOptions.length > 0 ? (
                   <div className="flex min-w-0 items-center gap-1.5">
                     <PersonPicker
                       placeholder={t.choosePerson}
                       options={personOptions}
-                      value={selected?._id ?? null}
+                      value={knownSelected?._id ?? null}
                       onValueChange={(value) => {
                         if (value) {
                           setSelectedPersonId(value)
@@ -463,13 +492,15 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
         }
         contentClassName={cn(
           'max-w-3xl',
-          // Room for the string lights above the title.
-          christmas &&
-            'max-md:pt-[calc(env(safe-area-inset-top)+2.25rem)] md:pt-12',
+          // Room for the string lights above the title, from the season's
+          // class on <html>, as the loading placeholder has it.
+          !archived && 'christmas-headroom',
         )}
       >
         {archived ? (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            {/* The arrows lead, so the date's changing width never moves
+                them between taps. */}
             <div className="flex items-center gap-2">
               <Button
                 size="icon-sm"
@@ -479,12 +510,6 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
               >
                 <ChevronLeft />
               </Button>
-              <DatePicker
-                variant="chip"
-                value={date}
-                onChange={selectDay}
-                ariaLabel={t.day}
-              />
               <Button
                 size="icon-sm"
                 variant="outline"
@@ -493,6 +518,12 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
               >
                 <ChevronRight />
               </Button>
+              <DatePicker
+                variant="chip"
+                value={date}
+                onChange={selectDay}
+                ariaLabel={t.day}
+              />
               {date !== today ? (
                 <Button
                   variant="outline"
@@ -509,7 +540,7 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
                 placeholder={loadingPerson ? t.loadingPeople : t.choosePerson}
                 disabled={people.status === 'LoadingFirstPage'}
                 options={personOptions}
-                value={selected?._id ?? null}
+                value={knownSelected?._id ?? null}
                 onValueChange={(value) => {
                   if (value) {
                     setSelectedPersonId(value)
@@ -650,6 +681,7 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
                 openMeal={openMeal}
               />
             ) : null}
+            {!archived && loadingPerson ? <MacrosCardPlaceholder /> : null}
             {!archived && hasLoggedMeal && !loadingPerson ? (
               // Nothing logged means every goal is still ahead: the calorie card
               // already says so. Another person or day is a new card, so its
@@ -717,17 +749,19 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
             ) : null}
             <TodayHint
               today={today}
-              visible={
-                !archived &&
-                date === today &&
-                !loadingPerson &&
-                meals.status !== 'LoadingFirstPage' &&
-                Boolean(selected) &&
-                !editor &&
-                !draft &&
-                !discardDraft &&
-                !openMealId
+              free={
+                loadingPerson ||
+                meals.status === 'LoadingFirstPage' ||
+                !selected
+                  ? undefined
+                  : !archived &&
+                    date === today &&
+                    !editor &&
+                    !draft &&
+                    !discardDraft &&
+                    !openMealId
               }
+              shown={!archived && date === today}
             />
             {/* As tall as its button, so the meals stay put when an empty
                 day's row replaces it. */}
@@ -760,14 +794,14 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
                       : snowman > 0 && 'max-md:pr-12'),
                 )}
               >
-                {selected
+                {knownSelected
                   ? archived
-                    ? selected.linkedAccount === 'you'
+                    ? knownSelected.linkedAccount === 'you'
                       ? t.yourArchivedMeals
-                      : t.personArchivedMeals(selected.name)
-                    : selected.linkedAccount === 'you'
+                      : t.personArchivedMeals(knownSelected.name)
+                    : knownSelected.linkedAccount === 'you'
                       ? t.yourMeals
-                      : t.personMeals(selected.name)
+                      : t.personMeals(knownSelected.name)
                   : t.meals}
               </h2>
               {christmas && onMealsCard ? (
@@ -961,13 +995,31 @@ function MealDetails({ meal, onEdit }: { meal: Meal; onEdit: () => void }) {
     confirmPendingAction,
     pendingConfirmation,
   } = useConfirmableAction()
+  // A row per food, as tall as it will be (with or without its amount
+  // line), the meal's note, which the row already has, and room for the
+  // actions row, so the foods replace it in place and the meals below stay.
+  // A food's own note isn't known yet; those are rare enough to leave.
   if (detail === undefined)
     return (
-      <LoadingRows
-        label={t.loadingMealDetails}
-        rows={Math.min(3, Math.max(1, meal.itemCount))}
-        className={cn(foodGroupClass, 'pr-5.5 pl-4')}
-      />
+      <div className="pb-0.5">
+        <div
+          role="status"
+          aria-label={t.loadingMealDetails}
+          className={cn(foodGroupClass, 'divide-y pr-5.5 pl-4')}
+        >
+          <SkeletonRows rows={meal.amountLineCount} className="h-15.5" />
+          <SkeletonRows
+            rows={meal.itemCount - meal.amountLineCount}
+            className="h-10.5"
+          />
+        </div>
+        {meal.notes ? (
+          <p className="py-2.5 pr-4 pl-8 type-subhead whitespace-pre-wrap text-muted-foreground">
+            {meal.notes}
+          </p>
+        ) : null}
+        <div aria-hidden="true" className="h-15" />
+      </div>
     )
   if (!detail)
     return (

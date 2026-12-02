@@ -15,6 +15,8 @@ import { ConfirmDestructiveDialog } from '@/components/page/confirm-destructive-
 import { PageShell } from '@/components/page/page-shell'
 import { SettingsBreadcrumbs } from '@/components/page/settings-breadcrumbs'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { PendingLabel } from '@/components/ui/pending-label'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { useHousehold } from '@/features/households/household-context'
 import { PersonPicker } from '@/features/households/person-picker'
@@ -62,9 +64,15 @@ export function HomeScreenWidget() {
   } | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  // The list as it was when Create was pressed: the new widget reaches the
+  // list before the create call returns, and would flash in it for a moment.
+  const [beforeCreate, setBeforeCreate] = useState<typeof widgets>()
   // The widget being set up lives in its setup card until Done, so it never
   // shows twice or offers Remove above Copy.
-  const listed = widgets?.filter((widget) => widget.id !== created?.id)
+  const listed = (beforeCreate ?? widgets)?.filter(
+    (widget) => widget.id !== created?.id,
+  )
+  const loadingPeople = people.status === 'LoadingFirstPage'
   // The preview shows today as of opening the page, like the widget's own day.
   const [today] = useState(() => toLocalDateString(Date.now()))
   // The first person is chosen until another is picked, so the page opens on
@@ -112,17 +120,15 @@ export function HomeScreenWidget() {
       contentClassName="max-w-3xl"
     >
       <div className="mt-6 space-y-8">
-        {/* Nothing to manage yet: the page leads with adding one. */}
-        {listed === undefined || listed.length > 0 ? (
+        {/* Nothing to manage yet: the page leads with adding one. The list
+            holds no loading place, since most people arrive with none; the
+            form waits for it instead, so widgets never push it down. */}
+        {listed !== undefined && listed.length > 0 ? (
           <section aria-labelledby="widgets-title">
             <h2 id="widgets-title" className="group-label">
               {t.widgets}
             </h2>
-            <RecordList
-              label={t.widgets}
-              loading={listed === undefined}
-              empty={null}
-            >
+            <RecordList label={t.widgets} empty={null}>
               {listed?.map((widget) => (
                 <RecordRow
                   key={widget.id}
@@ -145,7 +151,11 @@ export function HomeScreenWidget() {
           </section>
         ) : null}
 
-        <section aria-labelledby="add-widget-title" className="space-y-3">
+        <section
+          aria-labelledby="add-widget-title"
+          className="space-y-3"
+          hidden={widgets === undefined}
+        >
           <h2 id="add-widget-title" className="group-label">
             {created ? t.setupTitle(created.person) : t.addTitle}
           </h2>
@@ -293,53 +303,71 @@ export function HomeScreenWidget() {
                 event.preventDefault()
                 const person = chosen
                 if (!person) return
+                setBeforeCreate(widgets)
                 void run(async () => {
-                  const result = await create({
-                    householdId,
-                    personId: person._id,
-                  })
-                  setCreated({
-                    id: result.id,
-                    householdId,
-                    personId: person._id,
-                    person: person.name,
-                    script: widgetScript({
-                      ...result,
-                      appUrl: `${window.location.origin}/`,
-                      text: t.script,
-                    }),
-                  })
+                  try {
+                    const result = await create({
+                      householdId,
+                      personId: person._id,
+                    })
+                    setCreated({
+                      id: result.id,
+                      householdId,
+                      personId: person._id,
+                      person: person.name,
+                      script: widgetScript({
+                        ...result,
+                        appUrl: `${window.location.origin}/`,
+                        text: t.script,
+                      }),
+                    })
+                  } finally {
+                    // In the same render as the setup card, which holds it.
+                    setBeforeCreate(undefined)
+                  }
                 })
               }}
             >
-              {chosen ? (
+              {chosen || loadingPeople ? (
                 // The tile sits on a recessed well, as a widget sits on the
                 // Home Screen, so it never reads as a card in a card.
                 <div className="flex items-center gap-4 rounded-xl bg-recessed p-3">
-                  <WidgetPreview
-                    person={chosen.name}
-                    consumed={previewDay?.consumedCalories}
-                    remaining={previewDay?.remainingCalories}
-                    goal={previewDay?.goalKcal}
-                    text={t.script}
-                    label={t.previewLabel(chosen.name)}
-                  />
+                  {chosen ? (
+                    <WidgetPreview
+                      person={chosen.name}
+                      consumed={previewDay?.consumedCalories}
+                      remaining={previewDay?.remainingCalories}
+                      goal={previewDay?.goalKcal}
+                      text={t.script}
+                      label={t.previewLabel(chosen.name)}
+                    />
+                  ) : (
+                    <Skeleton className="size-40 shrink-0" />
+                  )}
                   <p className="type-subhead text-muted-foreground text-pretty">
                     {t.previewDescription}
                   </p>
                 </div>
               ) : null}
               <div className="flex flex-wrap items-center gap-2">
-                <PersonPicker
-                  value={chosen?._id ?? null}
-                  placeholder={t.selectPerson}
-                  options={youFirst(people.results).map((person) => ({
-                    value: person._id,
-                    label: person.name,
-                    you: person.linkedAccount === 'you',
-                  }))}
-                  onValueChange={setPersonId}
-                />
+                {loadingPeople ? (
+                  <Skeleton
+                    className="h-10 w-28"
+                    role="status"
+                    aria-label={t.loadingPeople}
+                  />
+                ) : (
+                  <PersonPicker
+                    value={chosen?._id ?? null}
+                    placeholder={t.selectPerson}
+                    options={youFirst(people.results).map((person) => ({
+                      value: person._id,
+                      label: person.name,
+                      you: person.linkedAccount === 'you',
+                    }))}
+                    onValueChange={setPersonId}
+                  />
+                )}
                 {people.status === 'CanLoadMore' ||
                 people.status === 'LoadingMore' ? (
                   <Button
@@ -358,7 +386,9 @@ export function HomeScreenWidget() {
                   className="ml-auto"
                   disabled={pending || !chosen}
                 >
-                  {pending ? t.creating : t.create}
+                  <PendingLabel pending={pending} busy={t.creating}>
+                    {t.create}
+                  </PendingLabel>
                 </Button>
               </div>
               <p className="type-footnote text-muted-foreground">{t.addHint}</p>

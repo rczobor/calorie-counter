@@ -8,7 +8,7 @@ import {
   Weight,
   type LucideIcon,
 } from 'lucide-react'
-import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { api } from '../../../convex/_generated/api'
 import type { Hint } from '../../../convex/lib/hints'
 import { ShowArchivedButton } from '@/components/list/list-toolbar'
@@ -72,11 +72,17 @@ export function resetHintLaunch() {
  */
 export function TodayHint({
   today,
-  visible,
+  free,
+  shown,
 }: {
   today: string
-  /** False while something else holds Today's attention, such as an open meal. */
-  visible: boolean
+  /**
+   * Undefined while Today loads; then whether nothing else holds its
+   * attention, such as an open meal or the editor.
+   */
+  free: boolean | undefined
+  /** Whether a claimed card stays on screen: Today's own date, not archived. */
+  shown: boolean
 }) {
   const eligible = useQuery(api.hints.eligible, { today })
   const install = useInstall()
@@ -87,18 +93,27 @@ export function TodayHint({
       (hint) => hint !== 'widget' || install?.platform === 'ios',
     ) ?? (eligible && install?.suggest ? 'install' : null)
 
+  // The card sits above the meals, so it may only arrive with them: Today's
+  // first settled frame decides. A card that came later, once data arrived
+  // or a meal closed, would push the meals down under the user's finger; it
+  // waits for the next visit instead.
+  const [chance, setChance] = useState<'pending' | 'open' | 'missed'>('pending')
+  if (chance === 'pending' && free !== undefined)
+    setChance(free && candidate ? 'open' : 'missed')
+
   useEffect(() => {
-    if (!visible || launchSlot !== null || !candidate) return
+    if (chance !== 'open' || launchSlot !== null || !candidate) return
     setLaunchSlot(candidate)
     if (candidate !== 'install') markSeen(candidate)
-  }, [visible, candidate, markSeen])
+  }, [chance, candidate, markSeen])
 
   const finish = () => setLaunchSlot('done')
 
   if (slot === null || slot === 'done') return null
   if (slot === 'install')
-    return <InstallEntry variant="suggestion" eligible={visible} />
-  return visible ? <HintCard hint={slot} onFinish={finish} /> : null
+    return <InstallEntry variant="suggestion" eligible={shown} />
+  // Opening a meal keeps the card, so the meal stays under the finger.
+  return shown ? <HintCard hint={slot} onFinish={finish} /> : null
 }
 
 /**

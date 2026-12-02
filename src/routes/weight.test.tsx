@@ -7,8 +7,18 @@ import type { Id } from '../../convex/_generated/dataModel'
 import { shiftDate } from '@/features/weight/weight-format'
 import { toLocalDateString } from '@/lib/nutrition'
 
-const { queried, linkedPerson, weighIns, rangeEntries } = vi.hoisted(() => ({
+const {
+  queried,
+  linkedPerson,
+  weighIns,
+  rangeEntries,
+  checkIn,
+  latestLoading,
+} = vi.hoisted(() => ({
+  latestLoading: { current: false },
   queried: [] as Array<{ name: string; args: unknown }>,
+  // Null hides the check-in card; undefined is still loading.
+  checkIn: { current: null as null | undefined },
   linkedPerson: { current: null as unknown },
   weighIns: { current: [] as unknown[] },
   rangeEntries: { current: [] as unknown[] },
@@ -65,7 +75,10 @@ vi.mock('@/features/households/convex-hooks', () => ({
     if (name === 'people:get') return linkedPerson.current ?? undefined
     if (name === 'weight:listRange') return rangeEntries.current
     if (name === 'weight:latestOnOrBefore')
-      return rangeEntries.current.at(-1) ?? null
+      return latestLoading.current
+        ? undefined
+        : (rangeEntries.current.at(-1) ?? null)
+    if (name === 'energy:checkIn') return checkIn.current
     return undefined
   },
   usePaginatedQuery: (
@@ -96,7 +109,30 @@ describe('Weight page', () => {
     linkedPerson.current = null
     weighIns.current = []
     rangeEntries.current = []
+    checkIn.current = null
+    latestLoading.current = false
     window.history.replaceState(null, '', '/')
+  })
+
+  it('opens Record weight only once it knows whether today has a weigh-in', () => {
+    rangeEntries.current = [
+      {
+        _id: 'weight-1',
+        _creationTime: 1,
+        personId: alex._id,
+        measuredOn: '2026-10-31',
+        weightKg: 80,
+      },
+    ]
+    latestLoading.current = true
+    const view = render(<WeightPage />)
+    const record = () =>
+      screen.getByRole('button', { name: /Record weight/ }) as HTMLButtonElement
+    expect(record().disabled).toBe(true)
+
+    latestLoading.current = false
+    view.rerender(<WeightPage />)
+    expect(record().disabled).toBe(false)
   })
 
   it('reads the trend window before the range as well', () => {
@@ -154,6 +190,25 @@ describe('Weight page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Release' }))
     expect(text()).toContain('82.4')
     expect(text()).toContain('−2.5')
+  })
+
+  it('holds the weigh-ins until the check-in card above them has its height', () => {
+    weighIns.current = [
+      {
+        _id: 'weight-1',
+        _creationTime: 1,
+        personId: alex._id,
+        measuredOn: '2026-10-31',
+        weightKg: 80,
+      },
+    ]
+    checkIn.current = undefined
+    const view = render(<WeightPage />)
+    expect(screen.queryByRole('heading', { name: 'Weigh-ins' })).toBeNull()
+
+    checkIn.current = null
+    view.rerender(<WeightPage />)
+    expect(screen.getByRole('heading', { name: 'Weigh-ins' })).toBeTruthy()
   })
 
   it('lists the latest ten weigh-ins until older ones are asked for', () => {
