@@ -85,10 +85,9 @@ function pagingState(
   const controllers = includeArchived ? [active, archived] : [active]
   return {
     canLoadMore: controllers.some((page) => page.status === 'CanLoadMore'),
-    isLoadingMore: controllers.some(
-      (page) =>
-        page.status === 'LoadingMore' || page.status === 'LoadingFirstPage',
-    ),
+    // Only a requested page: counting the first one showed a "load more"
+    // button while a list opened, which then vanished and moved what followed.
+    isLoadingMore: controllers.some((page) => page.status === 'LoadingMore'),
     loadMore: () => {
       for (const page of controllers) {
         if (page.status === 'CanLoadMore') {

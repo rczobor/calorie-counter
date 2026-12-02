@@ -79,7 +79,7 @@ const item = createMealItemDoc('item-chili', meal._id, {
   nutritionProvenance: { source: 'Recipe estimate', assumptions: 'One bowl' },
 })
 // As meals:listForDay returns them: each with its count of estimated foods.
-let dayMeals = [{ ...meal, estimateCount: 0 }]
+let dayMeals = [{ ...meal, estimateCount: 0, amountLineCount: 1 }]
 let loaded = [alex, sam]
 let peopleLoading = false
 let personLookupLoading = false
@@ -103,7 +103,7 @@ beforeEach(() => {
   window.localStorage.clear()
   window.sessionStorage.clear()
   window.history.replaceState(null, '', '/')
-  dayMeals = [{ ...meal, estimateCount: 0 }]
+  dayMeals = [{ ...meal, estimateCount: 0, amountLineCount: 1 }]
   loaded = [alex, sam]
   peopleLoading = false
   personLookupLoading = false
@@ -239,11 +239,13 @@ describe('Today intake dashboard', () => {
           createdAt: new Date('2026-11-02T19:20:00').getTime(),
         }),
         estimateCount: 2,
+        amountLineCount: 1,
       },
       // Entered a day late: its time of day is not the meal's.
       {
         ...meal,
         estimateCount: 0,
+        amountLineCount: 1,
         createdAt: new Date('2026-11-03T09:00:00').getTime(),
       },
     ]

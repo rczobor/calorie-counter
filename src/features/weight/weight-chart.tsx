@@ -20,6 +20,7 @@ import {
 import { intlLocale, useLocale } from '@/i18n/locale'
 import { useMessages } from '@/i18n/messages'
 import { toTimestampFromDate } from '@/lib/nutrition'
+import { cn } from '@/lib/utils'
 import { trendWeightsByDay } from '../../../convex/lib/energy'
 import type { WeightEntry } from './record-weight-dialog'
 import { messages } from './weight-chart.messages'
@@ -149,7 +150,8 @@ export function WeightChart({
   )
   if (entries.length === 0)
     return (
-      <p className="flex h-44 items-center justify-center text-center type-subhead text-muted-foreground md:h-52">
+      // mb-6 stands in for the gap caption line, as tall as a chart's.
+      <p className="mb-6 flex h-44 items-center justify-center text-center type-subhead text-muted-foreground md:h-52">
         {t.empty}
       </p>
     )
@@ -416,15 +418,18 @@ export function WeightChart({
           ) : null}
         </ComposedChart>
       </ChartContainer>
-      {gaps.length > 0 ? (
-        <p
-          aria-hidden="true"
-          className="mt-1.5 flex items-center gap-1.5 type-footnote text-muted-foreground"
-        >
-          <span className="w-3 border-t-[1.5px] border-dashed border-muted-foreground/70" />
-          {t.gapCaption}
-        </p>
-      ) : null}
+      {/* Its line is kept when there are no gaps, so switching ranges never
+          moves the range buttons under the finger. */}
+      <p
+        aria-hidden="true"
+        className={cn(
+          'mt-1.5 flex items-center gap-1.5 type-footnote text-muted-foreground',
+          gaps.length === 0 && 'invisible',
+        )}
+      >
+        <span className="w-3 border-t-[1.5px] border-dashed border-muted-foreground/70" />
+        {t.gapCaption}
+      </p>
     </figure>
   )
 }

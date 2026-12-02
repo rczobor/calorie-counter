@@ -8,7 +8,10 @@ import {
 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 
-import { SkeletonRows } from '@/components/page/loading-content'
+import {
+  RECORD_ROW_HEIGHT,
+  SkeletonRows,
+} from '@/components/page/loading-content'
 import { buttonVariants, chipClass } from '@/components/ui/button'
 import {
   SEGMENT_CLASS,
@@ -22,6 +25,7 @@ import { messages as weightMessages } from '@/features/weight/weight-glance.mess
 import { useLocale } from '@/i18n/locale'
 import { useMessages } from '@/i18n/messages'
 import { linkedDate } from '@/lib/dates'
+import { MACROS_PLACEHOLDER_CLASS } from '@/features/meals/macros-memory'
 import { messages as historyMessages } from '@/routes/history.messages'
 import { toLocalDateString } from '@/lib/nutrition'
 import { cn } from '@/lib/utils'
@@ -29,6 +33,9 @@ import { messages } from './page-placeholder.messages'
 
 /** A meal row: its name and food count. */
 export const MEAL_ROW_HEIGHT = 'h-[4.125rem]'
+
+// The pages without a back link: the tabs, and the assistant's consent page.
+const TOP_LEVEL = new Set(['/', '/history', '/settings', '/connect'])
 
 /**
  * The one placeholder for waits before a page can render: the session, the
@@ -96,11 +103,15 @@ export function PagePlaceholderView({
     ) : pathname === '/history' ? (
       <HistoryPlaceholder />
     ) : (
+      // Only the back link and title, where the page puts them: what comes
+      // under a title differs from page to page, and rows in the wrong place
+      // would jump when the page replaced them. The page's own content and
+      // loading rows appear below instead.
       <>
+        {TOP_LEVEL.has(pathname) ? null : (
+          <div className="mb-1 h-11 md:mb-5 md:h-8" />
+        )}
         <TitleRow />
-        <div className="mt-6 inset-group inset-rows">
-          <SkeletonRows rows={3} inset />
-        </div>
       </>
     )
   return (
@@ -110,7 +121,10 @@ export function PagePlaceholderView({
         role="status"
         aria-label={label}
         data-page-placeholder=""
-        className="mx-auto w-full max-w-3xl loading-reveal px-4 pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-6 sm:px-6 md:pt-8"
+        className={cn(
+          'mx-auto w-full max-w-3xl loading-reveal px-4 pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-6 sm:px-6 md:pt-8',
+          pathname === '/' && 'christmas-headroom',
+        )}
         style={
           elapsed === null
             ? undefined
@@ -210,6 +224,7 @@ function TodayPlaceholder({ date }: { date: string | null }) {
           <div className="mt-5 inset-group p-4">
             <IntakeSkeleton />
           </div>
+          <MacrosCardPlaceholder />
           <WeightRowPlaceholder />
         </div>
         <div className="md:mt-5">
@@ -232,6 +247,32 @@ function TodayPlaceholder({ date }: { date: string | null }) {
         </div>
       </div>
     </>
+  )
+}
+
+/**
+ * Today's macros card while the day loads, if the last day shown had one: its
+ * three goals as labels over bars.
+ */
+export function MacrosCardPlaceholder() {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        'mt-3 h-19 inset-group py-3 pr-3 pl-4',
+        MACROS_PLACEHOLDER_CLASS,
+      )}
+    >
+      <div className="grid grid-cols-3 gap-6 pr-6">
+        {[0, 1, 2].map((key) => (
+          <div key={key}>
+            <Skeleton className="mt-0.5 h-3.5 w-12" />
+            <Skeleton className="mt-2 h-4 w-16" />
+            <div className="mt-2 h-1.5 rounded-full bg-track" />
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -283,10 +324,18 @@ function HistoryPlaceholder() {
 }
 
 /**
- * History's verdict and a week of days, with bars where the words and numbers
- * go, so a week's data replaces it in place. Longer ranges add their chart.
+ * History's verdict, the chart a longer range has, and its first days, with
+ * bars where the words and numbers go. Each line box is the height of the
+ * text it stands for, so the data replaces it in place.
  */
-export function HistorySkeleton({ label }: { label?: string }) {
+export function HistorySkeleton({
+  label,
+  chart = false,
+}: {
+  label?: string
+  /** A range long enough for the chart (CHART_MIN_DAYS). */
+  chart?: boolean
+}) {
   return (
     <div
       role={label ? 'status' : undefined}
@@ -294,11 +343,19 @@ export function HistorySkeleton({ label }: { label?: string }) {
       className="space-y-3"
     >
       <div aria-hidden="true">
-        <Skeleton className="h-6 w-56" />
-        <Skeleton className="mt-2 h-4 w-32" />
+        <div className="flex h-7 items-center">
+          <Skeleton className="h-6 w-56" />
+        </div>
+        <div className="mt-0.5 flex h-5 items-center">
+          <Skeleton className="h-4 w-32" />
+        </div>
       </div>
+      {chart ? (
+        // The chart card: its title line and the chart's own height.
+        <div aria-hidden="true" className="h-65 inset-group md:h-77" />
+      ) : null}
       <div aria-hidden="true" className="inset-group inset-rows">
-        <SkeletonRows rows={7} inset className="h-16" />
+        <SkeletonRows rows={7} inset className={RECORD_ROW_HEIGHT} />
       </div>
     </div>
   )

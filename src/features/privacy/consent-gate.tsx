@@ -14,6 +14,7 @@ import { PRIVACY_NOTICE_VERSION } from '../../../convex/lib/privacy'
 import { LIST_ROW_CLASS } from '@/components/page/list-row'
 import { PagePlaceholder } from '@/components/page/page-placeholder'
 import { Button } from '@/components/ui/button'
+import { PendingLabel } from '@/components/ui/pending-label'
 import { useLocale } from '@/i18n/locale'
 import { useMessages } from '@/i18n/messages'
 import { isClerkConfigured } from '@/integrations/clerk/config'
@@ -136,7 +137,9 @@ function ConsentScreen() {
               disabled={pending}
               onClick={() => void agree()}
             >
-              {pending ? t.saving : t.agree}
+              <PendingLabel pending={pending} busy={t.saving}>
+                {t.agree}
+              </PendingLabel>
             </Button>
             {isClerkConfigured && !isE2eMockMode ? (
               <SignOutButton>

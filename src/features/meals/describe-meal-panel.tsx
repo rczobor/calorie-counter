@@ -3,6 +3,7 @@ import { Camera, Sparkles, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '../../../convex/_generated/api'
 import { Button } from '@/components/ui/button'
+import { PendingLabel } from '@/components/ui/pending-label'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useAction } from '@/features/households/convex-hooks'
@@ -193,7 +194,9 @@ export function DescribeMealPanel({
             onClick={() => void submit()}
           >
             <Sparkles />
-            {pending ? t.suggesting : t.suggest}
+            <PendingLabel pending={pending} busy={t.suggesting}>
+              {t.suggest}
+            </PendingLabel>
           </Button>
         </div>
         {problem ? (

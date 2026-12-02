@@ -47,6 +47,7 @@ import {
   useStatusBarColors,
 } from '@/features/seasonal/seasonal'
 import { seasonScript } from '@/features/seasonal/season'
+import { macrosMemoryScript } from '@/features/meals/macros-memory'
 import { useLocale } from '@/i18n/locale'
 import { useMessages } from '@/i18n/messages'
 import { messages } from './__root.messages'
@@ -225,10 +226,12 @@ function RootDocument({ children }: { children: React.ReactNode }) {
           content={statusBar.dark}
           media="(prefers-color-scheme: dark)"
         />
-        {/* The season's classes and status bar colour before the first
-            paint, so they never flash in after hydration. It runs once and
-            removes itself, so there is nothing to hydrate. */}
+        {/* The season's classes and status bar colour, and Today's
+            remembered macros card, before the first paint, so they never
+            flash in after hydration. Each runs once and removes itself, so
+            there is nothing to hydrate. */}
         <ScriptOnce>{seasonScript}</ScriptOnce>
+        <ScriptOnce>{macrosMemoryScript}</ScriptOnce>
         <HeadContent />
       </head>
       <body>

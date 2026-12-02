@@ -7,7 +7,7 @@ import { RecordWeightDialog, type WeightEntry } from './record-weight-dialog'
 
 const { mutate, sameDay } = vi.hoisted(() => ({
   mutate: vi.fn(),
-  sameDay: { current: [] as WeightEntry[] },
+  sameDay: { current: [] as WeightEntry[] | undefined },
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/features/households/convex-hooks', () => ({
@@ -67,6 +67,14 @@ describe('RecordWeightDialog', () => {
       expectedEditRevision: 2,
     })
     await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
+  })
+
+  it('shows the replace notice from the first frame when the caller knows the day', () => {
+    sameDay.current = undefined
+    open({ kind: 'new', date: '2026-11-08', existing: recorded })
+    expect(
+      screen.getByText(/Replaces the 82.4 kg already recorded for this day./),
+    ).toBeTruthy()
   })
 
   it('saves an unchanged edit at its stored precision', () => {

@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 
 import { api } from '../../../convex/_generated/api'
 import { Button } from '@/components/ui/button'
+import { PendingLabel } from '@/components/ui/pending-label'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
@@ -606,11 +607,9 @@ export function CookedFoodEditor({
             }
             onClick={() => void save()}
           >
-            {saving
-              ? t.saving
-              : draft.persistedCookedFoodId
-                ? t.saveChanges
-                : t.saveRecovered}
+            <PendingLabel pending={saving} busy={t.saving}>
+              {draft.persistedCookedFoodId ? t.saveChanges : t.saveRecovered}
+            </PendingLabel>
           </Button>
         </div>
       </fieldset>

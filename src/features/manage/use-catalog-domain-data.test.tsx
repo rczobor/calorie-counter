@@ -8,6 +8,7 @@ import type { Id } from '../../../convex/_generated/dataModel'
 const activeIngredientLoadMore = vi.fn()
 const archivedIngredientLoadMore = vi.fn()
 const queryCalls: Array<{ name: string; args: unknown }> = []
+let foodGroupStatus: PaginationStatus = 'Exhausted'
 
 const activeIngredient = ingredient('ingredient-1', 'Oats', false)
 const archivedIngredient = ingredient('ingredient-2', 'Flour', true)
@@ -28,7 +29,7 @@ vi.mock('convex/react', () => ({
       )
     }
     if (name === 'catalog:listFoodGroups') {
-      return paginated(archived ? [] : [foodGroup], 'Exhausted', vi.fn())
+      return paginated(archived ? [] : [foodGroup], foodGroupStatus, vi.fn())
     }
     if (name === 'catalog:listRecipes') {
       return paginated(archived ? [] : [recipe], 'Exhausted', vi.fn())
@@ -55,6 +56,7 @@ import { useCatalogDomainData } from '@/features/manage/use-catalog-domain-data'
 beforeEach(() => {
   vi.clearAllMocks()
   queryCalls.length = 0
+  foodGroupStatus = 'Exhausted'
 })
 
 describe('useCatalogDomainData', () => {
@@ -85,6 +87,19 @@ describe('useCatalogDomainData', () => {
     act(() => result.current.paging.ingredients.loadMore())
     expect(archivedIngredientLoadMore).toHaveBeenCalledWith(20)
     expect(activeIngredientLoadMore).toHaveBeenCalledWith(20)
+  })
+
+  it("does not count a list's first page as loading more", () => {
+    foodGroupStatus = 'LoadingFirstPage'
+    const { result, rerender } = renderHook(
+      (props: HookProps) => useCatalogDomainData(props),
+      { initialProps: props() },
+    )
+    // The ingredient editor shows "load more groups" while this is true.
+    expect(result.current.paging.foodGroups.isLoadingMore).toBe(false)
+    foodGroupStatus = 'LoadingMore'
+    rerender(props())
+    expect(result.current.paging.foodGroups.isLoadingMore).toBe(true)
   })
 
   it('keeps recipe-ingredient load-more scoped to the active catalog', () => {

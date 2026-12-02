@@ -3,6 +3,9 @@ import { useMessages } from '@/i18n/messages'
 import { cn } from '@/lib/utils'
 import { messages } from './loading-content.messages'
 
+/** A list row with a title and a detail line (RecordRow, History's days). */
+export const RECORD_ROW_HEIGHT = 'h-[3.875rem]'
+
 export function LoadingRows({
   label,
   rows = 3,
@@ -57,12 +60,12 @@ export function SkeletonRows({
   ))
 }
 
-export function EditorSkeleton() {
+export function EditorSkeleton({ label }: { label?: string }) {
   const t = useMessages(messages)
   return (
     <div
       role="status"
-      aria-label={t.loadingEditor}
+      aria-label={label ?? t.loadingEditor}
       className="min-h-96 space-y-6 py-4"
     >
       <div className="grid gap-4 sm:grid-cols-2">

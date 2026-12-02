@@ -109,6 +109,9 @@ function SettingsPage() {
           <DeleteAccount />
         </div>
       </section>
+      <StartupTimings />
+      {/* Last, as it arrives with a check after the page draws: above the
+          timings, it pushed them down. */}
       {isSuperAdmin ? (
         <section aria-labelledby="settings-admin" className="mt-8">
           <h2 id="settings-admin" className="group-label">
@@ -119,7 +122,6 @@ function SettingsPage() {
           </div>
         </section>
       ) : null}
-      <StartupTimings />
     </main>
   )
 }

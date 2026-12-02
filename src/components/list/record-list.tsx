@@ -1,7 +1,10 @@
 import { ChevronRight } from 'lucide-react'
 import { Children, type MouseEvent, type ReactNode, type Ref } from 'react'
 
-import { LoadingRows } from '@/components/page/loading-content'
+import {
+  LoadingRows,
+  RECORD_ROW_HEIGHT,
+} from '@/components/page/loading-content'
 import { StatusBadge } from '@/components/page/status-badge'
 import { Value } from '@/components/nutrition/value'
 import { Button } from '@/components/ui/button'
@@ -35,6 +38,7 @@ export function RecordList({
       <LoadingRows
         label={t.loading(label)}
         className={cn('inset-group px-4', className)}
+        rowClassName={RECORD_ROW_HEIGHT}
       />
     )
   const rows = Children.toArray(children)

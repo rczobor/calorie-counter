@@ -26,9 +26,19 @@ export default function HeaderUser({ row = false }: { row?: boolean }) {
     return <p className="text-xs text-muted-foreground">{t.authSetup}</p>
   }
 
+  if (row)
+    return (
+      <Show when="signed-in">
+        <UserButton showName />
+      </Show>
+    )
+  // The avatar's 28px box, held while Clerk loads, so the theme button beside
+  // it doesn't slide left when the avatar appears.
   return (
-    <Show when="signed-in">
-      <UserButton showName={row} />
-    </Show>
+    <span className="flex size-7 shrink-0 items-center justify-center">
+      <Show when="signed-in">
+        <UserButton />
+      </Show>
+    </span>
   )
 }

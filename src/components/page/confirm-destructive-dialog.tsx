@@ -21,7 +21,7 @@ type ConfirmDestructiveDialogProps = {
   /** Phrasing content only: the description renders as a paragraph. */
   description?: ReactNode
   title?: string
-  confirmLabel?: string
+  confirmLabel?: ReactNode
   disabled?: boolean
 }
 

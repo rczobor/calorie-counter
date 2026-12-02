@@ -7,6 +7,7 @@ import { LoggingPreferences } from './logging-preferences'
 import { api } from '../../../convex/_generated/api'
 import { CopyButton } from '@/components/copy-button'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { PendingLabel } from '@/components/ui/pending-label'
 import { RecordList, RecordRow } from '@/components/list/record-list'
 import { PageShell } from '@/components/page/page-shell'
 import { SettingsBreadcrumbs } from '@/components/page/settings-breadcrumbs'
@@ -105,6 +106,8 @@ export function ConnectedAgents() {
                 label={t.loadingConnections}
                 rows={1}
                 className="inset-group px-4"
+                // A connection's row: its permissions line wraps on phones.
+                rowClassName="h-20 md:h-17"
               />
             ) : (
               <RecordList label={t.connections} empty={t.noConnections}>
@@ -143,9 +146,12 @@ export function ConnectedAgents() {
                         onClick={() => setDisconnecting(connection)}
                       >
                         <Unplug aria-hidden="true" />
-                        {pending === connection.id
-                          ? t.disconnecting
-                          : t.disconnect}
+                        <PendingLabel
+                          pending={pending === connection.id}
+                          busy={t.disconnecting}
+                        >
+                          {t.disconnect}
+                        </PendingLabel>
                       </Button>
                     }
                   />

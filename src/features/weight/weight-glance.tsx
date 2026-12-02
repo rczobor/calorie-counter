@@ -104,7 +104,8 @@ export function WeightGlance({
           personId={personId}
           personName={personName}
           today={today}
-          request={{ kind: 'new', date }}
+          // Recording is offered only for a day without a weight.
+          request={{ kind: 'new', date, existing: null }}
           onClose={() => setRecording(false)}
         />
       ) : null}

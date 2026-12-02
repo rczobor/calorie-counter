@@ -30,7 +30,17 @@ export type WeightEntry = FunctionReturnType<
 >[number]
 
 export type WeightDialogRequest =
-  { kind: 'new'; date: string } | { kind: 'edit'; entry: WeightEntry }
+  | {
+      kind: 'new'
+      date: string
+      /**
+       * That day's weigh-in, or null for none, when the caller already knows,
+       * so the replace notice is there from the first frame instead of
+       * growing the sheet when the check answers.
+       */
+      existing?: WeightEntry | null
+    }
+  | { kind: 'edit'; entry: WeightEntry }
 
 function weightError(text: string, locale: Locale) {
   const t = messages[locale]
@@ -76,7 +86,11 @@ export function RecordWeightDialog({
     api.weight.listRange,
     editing ? 'skip' : { personId, startDate: date, endDate: date },
   )
-  const existing = editing ?? sameDay?.[0]
+  const known =
+    request.kind === 'new' && date === request.date
+      ? (request.existing ?? undefined)
+      : undefined
+  const existing = editing ?? (sameDay ? sameDay[0] : known)
   const record = useMutation(api.weight.record)
   const remove = useMutation(api.weight.remove)
   const error = weightError(text, locale)
