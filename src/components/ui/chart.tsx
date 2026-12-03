@@ -1,6 +1,8 @@
 'use client'
 
 import * as React from 'react'
+import { formatAmount } from '@/i18n/format'
+import { useLocale } from '@/i18n/locale'
 import { cn } from '@/lib/utils'
 import * as RechartsPrimitive from 'recharts'
 import type { TooltipValueType } from 'recharts'
@@ -144,6 +146,7 @@ function ChartTooltipContent({
     'accessibilityLayer'
   >) {
   const { config } = useChart()
+  const locale = useLocale()
 
   const tooltipLabel = React.useMemo(() => {
     if (hideLabel || !payload?.length) {
@@ -254,7 +257,7 @@ function ChartTooltipContent({
                       {item.value != null && (
                         <span className="font-mono font-medium text-foreground tabular-nums">
                           {typeof item.value === 'number'
-                            ? item.value.toLocaleString()
+                            ? formatAmount(item.value, locale)
                             : String(item.value)}
                         </span>
                       )}

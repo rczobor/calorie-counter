@@ -1399,6 +1399,7 @@ function MealEditorContent({
                       type="number"
                       inputMode="decimal"
                       aria-label={t.customKcalPer100}
+                      // eslint-disable-next-line no-restricted-syntax -- a unit, the same in every language
                       placeholder="kcal/100 g"
                       autoFocus={Boolean(itemCustomName)}
                       value={itemCustomKcalPer100}

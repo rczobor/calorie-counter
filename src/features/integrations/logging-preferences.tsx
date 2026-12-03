@@ -197,6 +197,7 @@ export function LoggingPreferences() {
                 value={timeZone}
                 onChange={(event) => setTimeZone(event.target.value)}
                 required
+                // eslint-disable-next-line no-restricted-syntax -- an IANA zone name reads the same in every language
                 placeholder="Europe/Budapest"
               />
             </div>
