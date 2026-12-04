@@ -79,7 +79,7 @@ export default function DemoBackend({
         <div className="glass pointer-events-auto mx-auto flex max-w-xl items-center md:max-w-[45rem] gap-1 rounded-3xl py-1.5 pr-1.5 pl-4">
           <p
             aria-live="polite"
-            className="min-w-0 flex-1 text-sm leading-tight"
+            className="min-w-0 flex-1 text-footnote"
           >
             {loggedMeal ? t.mealNotKept : t.description}
           </p>

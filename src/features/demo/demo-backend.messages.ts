@@ -12,9 +12,9 @@ export const messages = defineMessages({
   hu: {
     householdName: 'Minta háztartás',
     label: 'Demó',
-    description: 'Demó · nem mentődik',
-    mealNotKept: 'Demó · nem marad meg',
-    // Shorter than Bejelentkezés, so the status fits one line beside it.
+    description: 'Demó · nem mentjük',
+    mealNotKept: 'Demó · ez elvész',
+    // Shorter than Bejelentkezés, so the status fits one line at 390px.
     signIn: 'Belépés',
     signUp: 'Regisztráció',
   },
