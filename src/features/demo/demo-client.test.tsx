@@ -208,3 +208,67 @@ it('keeps a cooked food’s edited ingredients and recounts its calories', () =>
     (food.totalCalories + 180) / 10,
   )
 })
+
+it('keeps a meal’s recorded calories when its cooked food changes later', () => {
+  const store = createFakeStore(createDemoState(now))
+  const { mealDetails, dashboard } = store.getSnapshot()
+  const detail = Object.values(mealDetails).find((d) =>
+    d.items.some((item) => item.sourceType === 'cookedFood'),
+  )
+  if (!detail) throw new Error('Sample data needs a meal with a cooked food.')
+  const item = detail.items.find((row) => row.sourceType === 'cookedFood')
+  if (item?.sourceType !== 'cookedFood') throw new Error('Unreachable.')
+  const food = dashboard.cookedFoods.find((f) => f._id === item.cookedFoodId)
+  if (!food) throw new Error('Sample data needs the cooked food.')
+  const [standIn] = (
+    readQuery(store.getSnapshot(), 'cooking:getCookedFoodDetail', {
+      cookedFoodId: food._id,
+    }) as {
+      ingredients: Array<{
+        _id: Id<'cookedFoodIngredients'>
+        ingredientId: Id<'ingredients'>
+        countedAmount: number
+      }>
+    }
+  ).ingredients
+
+  runMutation(store, 'nutrition:updateCookedFood', {
+    cookedFoodId: food._id,
+    expectedCookedFoodIngredientIds: [standIn._id],
+    expectedEditRevision: food.editRevision ?? 0,
+    cookSessionId: food.cookSessionId,
+    name: food.name,
+    finishedWeightGrams: food.finishedWeightGrams / 2,
+    ingredients: [
+      {
+        sourceType: 'ingredient',
+        existingCookedFoodIngredientId: standIn._id,
+        ingredientId: standIn.ingredientId,
+        referenceAmount: standIn.countedAmount,
+        referenceUnit: 'g',
+        countedAmount: standIn.countedAmount,
+      },
+    ],
+  })
+  runMutation(store, 'nutrition:updateMeal', {
+    mealId: detail.meal._id,
+    expectedEditRevision: detail.meal.editRevision ?? 0,
+    expectedMealItemIds: detail.items.map((row) => row._id),
+    personId: detail.meal.personId,
+    eatenOn: detail.meal.eatenOn,
+    name: 'Renamed',
+    items: [
+      {
+        sourceType: 'cookedFood',
+        existingMealItemId: item._id,
+        cookedFoodId: item.cookedFoodId,
+        consumedWeightGrams: item.consumedWeightGrams,
+      },
+    ],
+  })
+
+  const meal = store
+    .getSnapshot()
+    .dashboard.meals.find((m) => m._id === detail.meal._id)
+  expect(meal?.totalCalories).toBeCloseTo(item.caloriesSnapshot)
+})

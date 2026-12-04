@@ -1159,9 +1159,35 @@ export function runMutation(
     const input = args as FunctionArgs<typeof api.nutrition.updateMeal>
     const current = state.dashboard.meals.find((m) => m._id === input.mealId)
     if (!current) throw new Error('Meal not found.')
+    const recorded = new Map(
+      (state.mealDetails[input.mealId]?.items ?? []).map((item) => [
+        item._id,
+        item,
+      ]),
+    )
     const items = input.items.map((item, i) => {
       if (item.sourceType === 'historical')
         throw new Error('Historical repeats use MCP previews.')
+      const existing = item.existingMealItemId
+        ? recorded.get(item.existingMealItemId)
+        : undefined
+      // Like the server, a kept catalog item keeps its recorded calories and
+      // scales them with a new portion, whatever the catalog says now.
+      if (
+        (item.sourceType === 'ingredient' ||
+          item.sourceType === 'cookedFood') &&
+        existing?.sourceType === item.sourceType
+      )
+        return {
+          ...existing,
+          consumedWeightGrams: item.consumedWeightGrams,
+          caloriesSnapshot:
+            existing.consumedWeightGrams > 0
+              ? (existing.caloriesSnapshot * item.consumedWeightGrams) /
+                existing.consumedWeightGrams
+              : 0,
+          notes: item.notes ?? undefined,
+        }
       return createMealItemDocument(state, item, i, input.mealId, Date.now())
     })
     const meal = {
