@@ -1,5 +1,5 @@
-// A fuller synthetic data set for design reviews, selected with
-// VITE_E2E_SCENARIO=design in e2e mode. Its shape follows real use: an
+// A fuller synthetic data set for the signed-out demo and for design reviews
+// (VITE_E2E_SCENARIO=design in e2e mode). Its shape follows real use: an
 // assistant logs most meals, often with descriptive names; most meals hold one
 // or two foods, with the occasional six-item plate; batch-cooked dishes are
 // eaten over several days; most days end slightly over goal; nothing was
@@ -7,15 +7,23 @@
 // single-food entries. All names and numbers are invented.
 // Records depend only on `now`'s calendar day, so captures of two builds made
 // on the same day show identical data. Browser tests keep the default seed.
+// Text is written in English; Hungarian comes from sample-data.messages.ts.
 import type { Doc, Id } from '../../../convex/_generated/dataModel'
+import type { Locale } from '@/i18n/locale'
 import {
   createCookSessionDoc,
   createCookedFoodDoc,
   createIngredientDoc,
 } from '@/tests/factories'
-import type { MockState } from './convex-react-adapter'
+import type { FakeState } from './fake-backend'
+import { hungarianSampleText } from './sample-data.messages'
 
-type MockTemplate = MockState['templates'][number]
+type MockTemplate = FakeState['templates'][number]
+
+/** Sample text in the visitor's language; it is written in English. */
+export function sampleText(text: string, locale: Locale) {
+  return locale === 'hu' ? (hungarianSampleText[text] ?? text) : text
+}
 
 // Mirrors describeTemplate in convex/mcpFoodReuse.ts.
 export function withMacroStatus(
@@ -522,12 +530,13 @@ function dateKey(date: Date) {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
-export function createDesignData(
+export function createSampleData(
   now: number,
   ownerUserId: Id<'users'>,
   householdId: Id<'households'>,
+  locale: Locale = 'en',
 ): Pick<
-  MockState,
+  FakeState,
   'dashboard' | 'mealDetails' | 'templates' | 'savedFoodArchived' | 'weights'
 > {
   const today = new Date(now)
@@ -542,28 +551,35 @@ export function createDesignData(
     )
   }
   const owner = { ownerUserId, householdId }
+  const tr = (text: string) => sampleText(text, locale)
+  const trProvenance = (provenance: Provenance | undefined) =>
+    provenance && {
+      ...provenance,
+      source: tr(provenance.source),
+      assumptions: tr(provenance.assumptions),
+    }
 
   const ingredientDocs = (
     Object.keys(ingredients) as Array<keyof typeof ingredients>
   ).map((id) => {
     const [name, kcalPer100, unit] = ingredients[id]
     const macros = ingredientMacros[id]
-    return createIngredientDoc(`design-ingredient-${id}`, name, {
+    return createIngredientDoc(`design-ingredient-${id}`, tr(name), {
       ...owner,
       kcalPer100,
       kcalBasisUnit: unit ?? 'g',
       macros: macros && {
         ...macroGrams(macros),
-        nutritionProvenance: label('Per 100 g as printed.'),
+        nutritionProvenance: trProvenance(label('Per 100 g as printed.')),
       },
     })
   })
   const sessionDocs = Object.entries(cooked).map(([id, food]) => {
     const cookedAt = at(food.daysAgo, '17:30')
-    return createCookSessionDoc(`design-session-${id}`, food.name, {
+    return createCookSessionDoc(`design-session-${id}`, tr(food.name), {
       ...owner,
       cookedAt: cookedAt.getTime(),
-      searchText: `${dateKey(cookedAt)} ${food.name}`,
+      searchText: `${dateKey(cookedAt)} ${tr(food.name)}`,
       cookedByPersonId: alexId,
     })
   })
@@ -571,7 +587,7 @@ export function createDesignData(
     createCookedFoodDoc(
       `design-cooked-${id}`,
       `design-session-${id}`,
-      food.name,
+      tr(food.name),
       {
         ...owner,
         finishedWeightGrams: food.grams,
@@ -603,7 +619,7 @@ export function createDesignData(
         ...common,
         sourceType: 'ingredient',
         ingredientId: `design-ingredient-${spec.id}` as Id<'ingredients'>,
-        nameSnapshot: name,
+        nameSnapshot: tr(name),
         caloriesSnapshot: Math.round((spec.amount * kcalPer100) / 100),
         consumedWeightGrams: spec.amount,
         kcalPer100Snapshot: kcalPer100,
@@ -620,7 +636,7 @@ export function createDesignData(
         ...common,
         sourceType: 'cookedFood',
         cookedFoodId: `design-cooked-${spec.id}` as Id<'cookedFoods'>,
-        nameSnapshot: food.name,
+        nameSnapshot: tr(food.name),
         caloriesSnapshot: Math.round((spec.grams * kcalPer100) / 100),
         consumedWeightGrams: spec.grams,
         kcalPer100Snapshot: kcalPer100,
@@ -633,14 +649,14 @@ export function createDesignData(
       return {
         ...common,
         sourceType: 'customByWeight',
-        nameSnapshot: spec.name,
+        nameSnapshot: tr(spec.name),
         caloriesSnapshot: Math.round((spec.grams * spec.kcalPer100) / 100),
         consumedWeightGrams: spec.grams,
         kcalPer100Snapshot: spec.kcalPer100,
         kcalBasisUnitSnapshot: 'g',
         ignoreCaloriesSnapshot: false,
         macrosSnapshot: spec.macros,
-        nutritionProvenance: spec.provenance,
+        nutritionProvenance: trProvenance(spec.provenance),
         foodIdentity: spec.brand
           ? { basis: 'g', brand: spec.brand }
           : undefined,
@@ -650,24 +666,24 @@ export function createDesignData(
       spec.servingLabel || spec.brand
         ? {
             basis: 'serving',
-            servingLabel: spec.servingLabel,
+            servingLabel: spec.servingLabel && tr(spec.servingLabel),
             brand: spec.brand,
           }
         : undefined
     return {
       ...common,
       sourceType: 'fixedCalories',
-      nameSnapshot: spec.name,
+      nameSnapshot: tr(spec.name),
       caloriesSnapshot: spec.calories,
       macrosSnapshot: spec.macros,
       servingCount: spec.servings,
-      nutritionProvenance: spec.provenance,
+      nutritionProvenance: trProvenance(spec.provenance),
       foodIdentity,
     } satisfies Doc<'mealItems'>
   }
 
   const mealDocs: Array<Doc<'meals'>> = []
-  const mealDetails: MockState['mealDetails'] = {}
+  const mealDetails: FakeState['mealDetails'] = {}
   function addMeal(
     personId: Id<'people'>,
     daysAgo: number,
@@ -687,7 +703,7 @@ export function createDesignData(
       ownerUserId,
       householdId,
       personId,
-      name: spec.name,
+      name: tr(spec.name),
       eatenOn: dateKey(at(daysAgo)),
       archived,
       totalCalories: items.reduce(
@@ -825,7 +841,7 @@ export function createDesignData(
       withMacroStatus({
         _id: 'design-template-oats' as Id<'mealTemplates'>,
         _creationTime: 1,
-        name: 'Workday overnight oats',
+        name: tr('Workday overnight oats'),
         sourceMealId: 'design-meal-a-3-oats' as Id<'meals'>,
         sourceItemIds: [],
         ingredientIds: [],
@@ -836,7 +852,7 @@ export function createDesignData(
         items: [
           {
             sourceType: 'customByWeight',
-            name: 'Rolled oats',
+            name: tr('Rolled oats'),
             kcalPer100: 379,
             ignoreCalories: false,
             consumedWeightGrams: 60,
@@ -844,7 +860,7 @@ export function createDesignData(
           },
           {
             sourceType: 'customByWeight',
-            name: 'Banana',
+            name: tr('Banana'),
             kcalPer100: 89,
             ignoreCalories: false,
             consumedWeightGrams: 100,
@@ -856,7 +872,7 @@ export function createDesignData(
       withMacroStatus({
         _id: 'design-template-cafe' as Id<'mealTemplates'>,
         _creationTime: 1,
-        name: 'Corner Café breakfast',
+        name: tr('Corner Café breakfast'),
         sourceMealId: 'design-meal-a-1-cafeBreakfast' as Id<'meals'>,
         sourceItemIds: [],
         ingredientIds: [],
@@ -867,10 +883,14 @@ export function createDesignData(
         items: [
           {
             sourceType: 'fixedCalories',
-            name: 'Granola bowl with yogurt and berries',
+            name: tr('Granola bowl with yogurt and berries'),
             calories: 420,
           },
-          { sourceType: 'fixedCalories', name: 'Flat white', calories: 130 },
+          {
+            sourceType: 'fixedCalories',
+            name: tr('Flat white'),
+            calories: 130,
+          },
         ],
       }),
     ],

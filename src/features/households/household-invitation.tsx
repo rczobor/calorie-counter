@@ -10,7 +10,8 @@ import { useLocale } from '@/i18n/locale'
 import { useMessages } from '@/i18n/messages'
 import { messages } from './household-invitation.messages'
 
-function readInvitationToken() {
+/** The `#invite=` token of a household invitation link, if this is one. */
+export function readInvitationToken() {
   return typeof window === 'undefined'
     ? ''
     : (new URLSearchParams(window.location.hash.slice(1)).get('invite') ?? '')
