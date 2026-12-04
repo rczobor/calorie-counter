@@ -478,3 +478,28 @@ it('saves a custom food even when the catalog has one with that name', () => {
     ).map((row) => row.kcalPer100),
   ).toContain(120)
 })
+
+it('drops recorded macros when a meal’s calories are corrected', () => {
+  const store = createFakeStore(createDemoState(now))
+  const shake = Object.values(store.getSnapshot().mealDetails).find(
+    ({ meal }) => meal.name === 'Protein shake',
+  )
+  if (!shake) throw new Error('Sample data needs the protein shake.')
+  runMutation(store, 'nutrition:updateMeal', {
+    mealId: shake.meal._id,
+    expectedEditRevision: shake.meal.editRevision ?? 0,
+    expectedMealItemIds: shake.items.map((item) => item._id),
+    personId: shake.meal.personId,
+    eatenOn: shake.meal.eatenOn,
+    name: shake.meal.name,
+    items: shake.items.map((item) => ({
+      sourceType: 'fixedCalories',
+      existingMealItemId: item._id,
+      name: item.nameSnapshot,
+      calories: item.caloriesSnapshot / 2,
+    })),
+  })
+  expect(
+    store.getSnapshot().mealDetails[shake.meal._id].meal.macros,
+  ).toBeUndefined()
+})

@@ -16,6 +16,7 @@ import {
 import type { Locale } from '@/i18n/locale'
 import {
   combineMacroTotals,
+  resolveInputMacros,
   scaleMacros,
   settleMacroTotals,
 } from '../../../convex/lib/macros'
@@ -1335,13 +1336,37 @@ export function runMutation(
         input.mealId,
         Date.now(),
       )
-      // Omitted macros on a kept custom item keep the recorded ones.
-      return (item.sourceType === 'customByWeight' ||
-        item.sourceType === 'fixedCalories') &&
-        existing?.sourceType === item.sourceType &&
-        item.macros === undefined
-        ? { ...created, macrosSnapshot: existing.macrosSnapshot }
-        : created
+      // As the server: omitted macros on a kept custom item stay only while
+      // its calories (fixed) or calorie density (by weight) are unchanged.
+      if (item.sourceType === 'customByWeight')
+        return {
+          ...created,
+          macrosSnapshot: resolveInputMacros(item.macros, {
+            per100Grams: true,
+            ignoreCalories: item.ignoreCalories,
+            existing:
+              existing?.sourceType === 'customByWeight'
+                ? {
+                    macros: existing.macrosSnapshot,
+                    caloriesUnchanged:
+                      existing.kcalPer100Snapshot === item.kcalPer100,
+                  }
+                : undefined,
+          }),
+        }
+      if (item.sourceType === 'fixedCalories')
+        return {
+          ...created,
+          macrosSnapshot: resolveInputMacros(item.macros, {
+            per100Grams: false,
+            ignoreCalories: false,
+            existing: existing && {
+              macros: existing.macrosSnapshot,
+              caloriesUnchanged: existing.caloriesSnapshot === item.calories,
+            },
+          }),
+        }
+      return created
     })
     const meal = {
       ...current,
