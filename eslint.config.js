@@ -59,7 +59,7 @@ export default [
     ...reactHooksPlugin.configs.flat['recommended-latest'],
   },
   // Interface text follows the chosen language: words belong in a sibling
-  // *.messages.ts (see src/i18n/README.md). Symbols, units and product names
+  // *.messages.ts (see AGENTS.md). Symbols, units and product names
   // read the same in every language.
   {
     files: ['src/**/*.tsx'],
