@@ -77,18 +77,24 @@ export default function DemoBackend({
         aria-label={t.label}
         className="pointer-events-none fixed inset-x-0 bottom-[calc(3.625rem+max(0.75rem,env(safe-area-inset-bottom)_-_0.5rem))] z-40 px-4 before:absolute before:inset-x-0 before:-bottom-2 before:h-3 before:backdrop-blur-md md:bottom-6 md:before:hidden [@media(prefers-reduced-transparency:reduce)]:before:backdrop-blur-none"
       >
-        <div className="glass pointer-events-auto mx-auto flex max-w-xl items-center gap-1 md:w-fit md:gap-3 rounded-3xl py-1.5 pr-1.5 pl-4">
+        <div className="glass pointer-events-auto mx-auto flex max-w-xl items-center gap-1 md:w-fit md:gap-3 rounded-3xl py-1.5 pr-1.5 pl-3.5">
           <p aria-live="polite" className="min-w-0 flex-1 text-footnote">
             <span className="font-semibold">{t.label}</span> ·{' '}
-            {loggedMeal ? t.mealNotKept : t.description}
+            {loggedMeal ? t.mealNotSaved : t.description}
           </p>
-          <Button size="xs" variant="outline" onClick={onSignIn}>
+          {/* Slim side padding keeps the status on one line at 390px. */}
+          <Button
+            size="xs"
+            variant="outline"
+            className="px-2.5"
+            onClick={onSignIn}
+          >
             {t.signIn}
           </Button>
           {/* Neutral ink: the brand colour belongs to Log meal and Save. */}
           <Button
             size="xs"
-            className="bg-foreground text-background hover:bg-foreground/90"
+            className="bg-foreground px-2.5 text-background hover:bg-foreground/90"
             onClick={onSignUp}
           >
             {t.signUp}

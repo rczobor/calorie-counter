@@ -53,6 +53,6 @@ it('invites signing up, and says so again once a meal would be lost', async () =
 
   fireEvent.click(screen.getByRole('button', { name: 'Log in demo' }))
   await waitFor(() =>
-    expect(bar.textContent).toContain('Demo · your meal isn’t kept'),
+    expect(bar.textContent).toContain('Demo · your meal isn’t saved'),
   )
 })
