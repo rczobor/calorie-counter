@@ -47,7 +47,7 @@ export const messages = defineMessages({
     account: 'Fiók',
     signedIn: 'Bejelentkezve',
     notSignedIn: 'Nem vagy bejelentkezve',
-    signIn: 'Bejelentkezés',
+    signIn: 'Belépés',
     setup: 'Általános',
     people: 'Személyek és célok',
     weight: 'Testsúly',

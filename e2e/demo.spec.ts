@@ -32,7 +32,7 @@ test('signed-out visitors try the app on sample data, without AI', async ({
   await page
     .getByRole('button', { name: 'Save meal (1 food)', exact: true })
     .click()
-  await expect(banner).toContainText('Demo · meals aren’t kept')
+  await expect(banner).toContainText('Demo · your meal isn’t kept')
   await expect(page.getByRole('button', { name: /Demo snack/ })).toBeVisible()
 
   await page.goto('/history')

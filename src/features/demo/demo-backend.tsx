@@ -81,9 +81,9 @@ export default function DemoBackend({
             aria-live="polite"
             className="min-w-0 flex-1 text-sm leading-tight"
           >
-            {loggedMeal ? t.mealsNotKept : t.description}
+            {loggedMeal ? t.mealNotKept : t.description}
           </p>
-          <Button size="xs" variant="ghost" onClick={onSignIn}>
+          <Button size="xs" variant="outline" onClick={onSignIn}>
             {t.signIn}
           </Button>
           {/* Neutral ink: the brand colour belongs to Log meal and Save. */}

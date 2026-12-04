@@ -5,7 +5,7 @@ export const messages = defineMessages({
     householdName: 'Sample household',
     label: 'Demo',
     description: 'Demo · nothing is saved',
-    mealsNotKept: 'Demo · meals aren’t kept',
+    mealNotKept: 'Demo · your meal isn’t kept',
     signIn: 'Sign in',
     signUp: 'Sign up',
   },
@@ -13,8 +13,9 @@ export const messages = defineMessages({
     householdName: 'Minta háztartás',
     label: 'Demó',
     description: 'Demó · nem mentődik',
-    mealsNotKept: 'Demó · az étkezés nem marad meg',
-    signIn: 'Bejelentkezés',
+    mealNotKept: 'Demó · nem marad meg',
+    // Shorter than Bejelentkezés, so the status fits one line beside it.
+    signIn: 'Belépés',
     signUp: 'Regisztráció',
   },
 })
