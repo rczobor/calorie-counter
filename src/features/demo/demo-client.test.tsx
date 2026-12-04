@@ -14,7 +14,12 @@ import { api } from '../../../convex/_generated/api'
 import type { Id } from '../../../convex/_generated/dataModel'
 import { createDemoState } from './demo-backend'
 import { createDemoClient } from './demo-client'
-import { createFakeStore, readPage } from './fake-backend'
+import {
+  createFakeStore,
+  readPage,
+  readQuery,
+  runMutation,
+} from './fake-backend'
 
 const now = new Date(2026, 10, 7, 18, 0).getTime()
 const today = '2026-11-07'
@@ -146,4 +151,60 @@ it('writes the demo’s goal history in the visitor’s language', () => {
     'Kalkulátor: heti 1% fogyás',
     'Kezdő cél',
   ])
+})
+
+it('keeps a cooked food’s edited ingredients and recounts its calories', () => {
+  const store = createFakeStore(createDemoState(now))
+  const food = store.getSnapshot().dashboard.cookedFoods[0]
+  const detail = () =>
+    readQuery(store.getSnapshot(), 'cooking:getCookedFoodDetail', {
+      cookedFoodId: food._id,
+    }) as {
+      cookedFood: { kcalPer100: number; totalCalories: number }
+      ingredients: Array<{
+        _id: Id<'cookedFoodIngredients'>
+        ingredientId: Id<'ingredients'>
+        ingredientNameSnapshot: string
+        countedAmount: number
+      }>
+    }
+  const [standIn] = detail().ingredients
+
+  runMutation(store, 'nutrition:updateCookedFood', {
+    cookedFoodId: food._id,
+    expectedCookedFoodIngredientIds: [standIn._id],
+    expectedEditRevision: food.editRevision ?? 0,
+    cookSessionId: food.cookSessionId,
+    name: food.name,
+    finishedWeightGrams: 1000,
+    ingredients: [
+      {
+        sourceType: 'ingredient',
+        existingCookedFoodIngredientId: standIn._id,
+        ingredientId: standIn.ingredientId,
+        referenceAmount: standIn.countedAmount,
+        referenceUnit: 'g',
+        countedAmount: standIn.countedAmount,
+      },
+      {
+        sourceType: 'custom',
+        name: 'Olive oil',
+        kcalPer100: 900,
+        ignoreCalories: false,
+        referenceAmount: 20,
+        referenceUnit: 'g',
+        countedAmount: 20,
+      },
+    ],
+  })
+
+  const saved = detail()
+  expect(saved.ingredients.map((row) => row.ingredientNameSnapshot)).toEqual([
+    'Beans',
+    'Olive oil',
+  ])
+  expect(saved.cookedFood.totalCalories).toBeCloseTo(food.totalCalories + 180)
+  expect(saved.cookedFood.kcalPer100).toBeCloseTo(
+    (food.totalCalories + 180) / 10,
+  )
 })

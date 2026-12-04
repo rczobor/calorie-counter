@@ -10,6 +10,7 @@ import type { Doc, Id } from '../../../convex/_generated/dataModel'
 import type { api } from '../../../convex/_generated/api'
 import { createCookedFoodIngredientDoc } from '@/tests/factories'
 import type { Locale } from '@/i18n/locale'
+import { scaleMacros } from '../../../convex/lib/macros'
 import { sampleText, withMacroStatus } from './sample-data'
 import {
   buildCheckIn,
@@ -92,6 +93,91 @@ export type FakeState = {
   superAdmin: boolean
   /** Meals logged since the data was seeded. */
   loggedMeals: number
+  /** Ingredient lines saved for a cooked food; others show a stand-in line. */
+  cookedFoodLines?: Record<string, Array<Doc<'cookedFoodIngredients'>>>
+}
+
+type CookedFood = DashboardData['cookedFoods'][number]
+
+/**
+ * A cooked food's ingredient lines. Sample foods have no recorded lines, so
+ * one stand-in line carries the food's whole raw weight and calories.
+ */
+function cookedFoodLines(state: FakeState, food: CookedFood) {
+  const saved = state.cookedFoodLines?.[food._id]
+  if (saved) return saved
+  const grams = food.totalRawWeightGrams || food.finishedWeightGrams
+  return [
+    createCookedFoodIngredientDoc('e2e-cooking-line', food._id, {
+      ingredientId,
+      ingredientNameSnapshot: sampleText('Beans', state.sampleLocale),
+      ingredientKcalPer100Snapshot: (food.totalCalories / grams) * 100,
+      ingredientKcalBasisUnitSnapshot: 'g',
+      referenceAmount: grams,
+      referenceUnit: 'g',
+      countedAmount: grams,
+      ingredientCaloriesSnapshot: food.totalCalories,
+    }),
+  ]
+}
+
+function replaceCookedFoodLines(
+  state: FakeState,
+  food: CookedFood,
+  lines: FunctionArgs<typeof api.nutrition.updateCookedFood>['ingredients'],
+) {
+  const existing = new Map(
+    cookedFoodLines(state, food).map((line) => [line._id, line]),
+  )
+  return lines.map((line, index) => {
+    const id =
+      line.existingCookedFoodIngredientId ??
+      `e2e-cooking-line-${state.nextId}-${index}`
+    const prior = line.existingCookedFoodIngredientId
+      ? existing.get(line.existingCookedFoodIngredientId)
+      : undefined
+    const amounts = {
+      referenceAmount: line.referenceAmount,
+      referenceUnit: line.referenceUnit,
+      countedAmount: line.countedAmount,
+    }
+    const calories = (kcalPer100: number, ignore: boolean) =>
+      ignore || line.countedAmount === undefined
+        ? 0
+        : (line.countedAmount * kcalPer100) / 100
+    if (line.sourceType === 'custom') {
+      return createCookedFoodIngredientDoc(id, food._id, {
+        sourceType: 'custom',
+        ingredientNameSnapshot: line.name,
+        ingredientKcalPer100Snapshot: line.kcalPer100,
+        ingredientKcalBasisUnitSnapshot: line.kcalBasisUnit ?? 'g',
+        ignoreCaloriesSnapshot: line.ignoreCalories,
+        ingredientCaloriesSnapshot: calories(
+          line.kcalPer100,
+          line.ignoreCalories,
+        ),
+        ...amounts,
+      })
+    }
+    const catalog = state.dashboard.ingredients.find(
+      (candidate) => candidate._id === line.ingredientId,
+    )
+    const kcalPer100 =
+      prior?.ingredientKcalPer100Snapshot ?? catalog?.kcalPer100 ?? 0
+    const ignore =
+      prior?.ignoreCaloriesSnapshot ?? catalog?.ignoreCalories ?? false
+    return createCookedFoodIngredientDoc(id, food._id, {
+      ingredientId: line.ingredientId,
+      ingredientNameSnapshot:
+        prior?.ingredientNameSnapshot ?? catalog?.name ?? 'Ingredient',
+      ingredientKcalPer100Snapshot: kcalPer100,
+      ingredientKcalBasisUnitSnapshot:
+        prior?.ingredientKcalBasisUnitSnapshot ?? catalog?.kcalBasisUnit ?? 'g',
+      ignoreCaloriesSnapshot: ignore,
+      ingredientCaloriesSnapshot: calories(kcalPer100, ignore),
+      ...amounts,
+    })
+  })
 }
 
 /** A write the stand-in has no answer for. */
@@ -630,23 +716,7 @@ export function readQuery(
               (session) => session._id === food.cookSessionId,
             ) ?? snapshot.dashboard.cookSessions[0],
           ),
-          ingredients: [
-            withoutOwner(
-              createCookedFoodIngredientDoc('e2e-cooking-line', food._id, {
-                ingredientId,
-                ingredientNameSnapshot: sampleText(
-                  'Beans',
-                  snapshot.sampleLocale,
-                ),
-                ingredientKcalPer100Snapshot: 100,
-                ingredientKcalBasisUnitSnapshot: 'g',
-                referenceAmount: 1200,
-                referenceUnit: 'g',
-                countedAmount: 1200,
-                ingredientCaloriesSnapshot: 1200,
-              }),
-            ),
-          ],
+          ingredients: cookedFoodLines(snapshot, food).map(withoutOwner),
           group: null,
           linkedRecipe: null,
         }
@@ -1035,25 +1105,54 @@ export function runMutation(
   }
   if (functionName === 'nutrition:updateCookedFood') {
     const input = args as FunctionArgs<typeof api.nutrition.updateCookedFood>
-    const foods = state.dashboard.cookedFoods.map((f) =>
-      f._id === input.cookedFoodId
-        ? {
-            ...f,
-            name: input.name,
-            finishedWeightGrams: input.finishedWeightGrams,
-            kcalPer100: (f.totalCalories / input.finishedWeightGrams) * 100,
-            editRevision: (f.editRevision ?? 0) + 1,
-          }
-        : f,
+    const food = state.dashboard.cookedFoods.find(
+      (f) => f._id === input.cookedFoodId,
     )
+    if (!food) throw new Error('Cooked food not found.')
+    const lines = replaceCookedFoodLines(state, food, input.ingredients)
+    const totalCalories = lines.reduce(
+      (sum, line) => sum + line.ingredientCaloriesSnapshot,
+      0,
+    )
+    const editRevision = (food.editRevision ?? 0) + 1
+    const updated = {
+      ...food,
+      name: input.name,
+      finishedWeightGrams: input.finishedWeightGrams,
+      totalCalories,
+      totalRawWeightGrams: lines.reduce(
+        (sum, line) =>
+          line.ingredientKcalBasisUnitSnapshot === 'g'
+            ? sum + (line.countedAmount ?? 0)
+            : sum,
+        0,
+      ),
+      kcalPer100: (totalCalories / input.finishedWeightGrams) * 100,
+      // Macros per 100 g follow the weight; changed lines have no macros here.
+      macros:
+        food.macros && totalCalories === food.totalCalories
+          ? scaleMacros(
+              food.macros,
+              food.finishedWeightGrams / input.finishedWeightGrams,
+            )
+          : undefined,
+      editRevision,
+    }
     publish({
       ...state,
-      dashboard: { ...state.dashboard, cookedFoods: foods },
+      nextId: state.nextId + 1,
+      cookedFoodLines: { ...state.cookedFoodLines, [food._id]: lines },
+      dashboard: {
+        ...state.dashboard,
+        cookedFoods: state.dashboard.cookedFoods.map((f) =>
+          f._id === food._id ? updated : f,
+        ),
+      },
     })
     return {
-      cookedFoodId: input.cookedFoodId,
-      cookedFoodIngredientIds: ['e2e-cooking-line'],
-      editRevision: 1,
+      cookedFoodId: food._id,
+      cookedFoodIngredientIds: lines.map((line) => line._id),
+      editRevision,
     }
   }
   if (functionName === 'nutrition:updateMeal') {
