@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useMutation } from 'convex/react'
 import { expect, it, vi } from 'vitest'
 
@@ -52,5 +52,7 @@ it('invites signing up, and says so again once a meal would be lost', async () =
   expect(openSignIn).toHaveBeenCalledOnce()
 
   fireEvent.click(screen.getByRole('button', { name: 'Log in demo' }))
-  expect(await screen.findByText('Demo · your meal isn’t kept')).toBeTruthy()
+  await waitFor(() =>
+    expect(bar.textContent).toContain('Demo · your meal isn’t kept'),
+  )
 })
