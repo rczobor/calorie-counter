@@ -241,6 +241,8 @@ function createInitialState(): FakeState {
     widgets: [],
     weights: [],
     locale: readAccountLocale(),
+    // Design reviews compare builds on English sample text.
+    sampleLocale: 'en',
     privacyAccepted: readPrivacyAccepted(),
     hasSavedFood: true,
     hints: readHints(),

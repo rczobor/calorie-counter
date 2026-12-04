@@ -9,7 +9,8 @@ import { type FunctionArgs, type FunctionReturnType } from 'convex/server'
 import type { Doc, Id } from '../../../convex/_generated/dataModel'
 import type { api } from '../../../convex/_generated/api'
 import { createCookedFoodIngredientDoc } from '@/tests/factories'
-import { withMacroStatus } from './sample-data'
+import type { Locale } from '@/i18n/locale'
+import { sampleText, withMacroStatus } from './sample-data'
 import {
   buildCheckIn,
   CHECK_IN_LOOKBACK_DAYS,
@@ -78,6 +79,8 @@ export type FakeState = {
   widgets: Array<{ id: string; person: string; createdAt: number }>
   weights: Array<Doc<'weightEntries'>>
   locale: FunctionReturnType<typeof api.userPreferences.getLocale>
+  /** The language of the sample household's text. */
+  sampleLocale: Locale
   privacyAccepted: boolean
   hasSavedFood: boolean
   /** Hints the account qualifies for; the server derives these from usage. */
@@ -461,14 +464,14 @@ export function readPage(
         '2026-02-01',
         goalKcal + 20,
         '2026-02-01T08:40',
-        'Calculator: lose 1% a week',
+        sampleText('Calculator: lose 1% a week', snapshot.sampleLocale),
       ),
       goal(
         'goal-initial',
         '2026-01-01',
         goalKcal,
         '2026-01-01T10:00',
-        'Initial goal',
+        sampleText('Initial goal', snapshot.sampleLocale),
       ),
     ]
   } else if (functionName === 'people:list') {
@@ -631,7 +634,10 @@ export function readQuery(
             withoutOwner(
               createCookedFoodIngredientDoc('e2e-cooking-line', food._id, {
                 ingredientId,
-                ingredientNameSnapshot: 'Beans',
+                ingredientNameSnapshot: sampleText(
+                  'Beans',
+                  snapshot.sampleLocale,
+                ),
                 ingredientKcalPer100Snapshot: 100,
                 ingredientKcalBasisUnitSnapshot: 'g',
                 referenceAmount: 1200,

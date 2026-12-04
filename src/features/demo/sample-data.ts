@@ -20,6 +20,11 @@ import { hungarianSampleText } from './sample-data.messages'
 
 type MockTemplate = FakeState['templates'][number]
 
+/** Sample text in the visitor's language; it is written in English. */
+export function sampleText(text: string, locale: Locale) {
+  return locale === 'hu' ? (hungarianSampleText[text] ?? text) : text
+}
+
 // Mirrors describeTemplate in convex/mcpFoodReuse.ts.
 export function withMacroStatus(
   template: Omit<MockTemplate, 'missingMacros' | 'itemMacroStatus'>,
@@ -546,8 +551,7 @@ export function createSampleData(
     )
   }
   const owner = { ownerUserId, householdId }
-  const tr = (text: string) =>
-    locale === 'hu' ? (hungarianSampleText[text] ?? text) : text
+  const tr = (text: string) => sampleText(text, locale)
   const trProvenance = (provenance: Provenance | undefined) =>
     provenance && {
       ...provenance,

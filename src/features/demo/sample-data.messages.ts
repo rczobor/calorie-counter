@@ -79,6 +79,10 @@ export const hungarianSampleText: Record<string, string> = {
   // Serving names, after a count ("2 kocka")
   bottle: 'palack',
   squares: 'kocka',
+  // Goal history notes, and the cooked-food detail's stand-in ingredient
+  'Calculator: lose 1% a week': 'Kalkulátor: heti 1% fogyás',
+  'Initial goal': 'Kezdő cél',
+  Beans: 'Bab',
   // Nutrition sources and their notes
   'Assistant estimate': 'Asszisztens becslése',
   'Packaging label': 'Csomagolás címkéje',

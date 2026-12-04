@@ -14,7 +14,7 @@ import { api } from '../../../convex/_generated/api'
 import type { Id } from '../../../convex/_generated/dataModel'
 import { createDemoState } from './demo-backend'
 import { createDemoClient } from './demo-client'
-import { createFakeStore } from './fake-backend'
+import { createFakeStore, readPage } from './fake-backend'
 
 const now = new Date(2026, 10, 7, 18, 0).getTime()
 const today = '2026-11-07'
@@ -135,4 +135,15 @@ it('searches sample foods and drops macros an edit replaces', async () => {
       proteinBefore - (meal.macros?.proteinG ?? 0),
     ),
   )
+})
+
+it('writes the demo’s goal history in the visitor’s language', () => {
+  const goals = readPage(createDemoState(now, 'hu'), 'people:listGoalHistory', {
+    personId: alex,
+  }) as Array<{ reason?: string }>
+  expect(goals.map((goal) => goal.reason)).toEqual([
+    undefined,
+    'Kalkulátor: heti 1% fogyás',
+    'Kezdő cél',
+  ])
 })

@@ -29,6 +29,7 @@ export function createDemoState(
     connected: false,
     widgets: [],
     locale: null,
+    sampleLocale: locale,
     privacyAccepted: true,
     hasSavedFood: false,
     hints: [],
