@@ -503,3 +503,65 @@ it('drops recorded macros when a meal’s calories are corrected', () => {
     store.getSnapshot().mealDetails[shake.meal._id].meal.macros,
   ).toBeUndefined()
 })
+
+it('keeps an item’s serving when only the meal’s name changes', () => {
+  const store = createFakeStore(createDemoState(now))
+  const detail = Object.values(store.getSnapshot().mealDetails).find(
+    ({ items }) =>
+      items.some(
+        (item) =>
+          item.sourceType === 'fixedCalories' &&
+          item.foodIdentity?.servingLabel &&
+          item.servingCount,
+      ),
+  )
+  if (!detail) throw new Error('Sample data needs a served fixed item.')
+  runMutation(store, 'nutrition:updateMeal', {
+    mealId: detail.meal._id,
+    expectedEditRevision: detail.meal.editRevision ?? 0,
+    expectedMealItemIds: detail.items.map((item) => item._id),
+    personId: detail.meal.personId,
+    eatenOn: detail.meal.eatenOn,
+    name: 'Renamed',
+    items: detail.items.map((item) =>
+      item.sourceType === 'fixedCalories'
+        ? {
+            sourceType: 'fixedCalories',
+            existingMealItemId: item._id,
+            name: item.nameSnapshot,
+            calories: item.caloriesSnapshot,
+          }
+        : item.sourceType === 'customByWeight'
+          ? {
+              sourceType: 'customByWeight',
+              existingMealItemId: item._id,
+              name: item.nameSnapshot,
+              kcalPer100: item.kcalPer100Snapshot,
+              ignoreCalories: item.ignoreCaloriesSnapshot,
+              consumedWeightGrams: item.consumedWeightGrams,
+            }
+          : item.sourceType === 'ingredient'
+            ? {
+                sourceType: 'ingredient',
+                existingMealItemId: item._id,
+                ingredientId: item.ingredientId,
+                consumedWeightGrams: item.consumedWeightGrams,
+              }
+            : {
+                sourceType: 'cookedFood',
+                existingMealItemId: item._id,
+                cookedFoodId: item.cookedFoodId,
+                consumedWeightGrams: item.consumedWeightGrams,
+              },
+    ),
+  })
+  const saved = store.getSnapshot().mealDetails[detail.meal._id].items
+  expect(
+    saved.map((item) => [item.foodIdentity?.servingLabel, item.servingCount]),
+  ).toEqual(
+    detail.items.map((item) => [
+      item.foodIdentity?.servingLabel,
+      item.servingCount,
+    ]),
+  )
+})

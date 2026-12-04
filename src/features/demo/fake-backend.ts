@@ -1306,12 +1306,39 @@ export function runMutation(
         item,
       ]),
     )
-    const items = input.items.map((item, i) => {
+    const items = input.items.map((item, i): Doc<'mealItems'> => {
       if (item.sourceType === 'historical')
         throw new Error('Historical repeats use MCP previews.')
       const existing = item.existingMealItemId
         ? recorded.get(item.existingMealItemId)
         : undefined
+      const built = buildItem(item, existing, i)
+      // As the server: a kept item keeps its food identity and servings,
+      // scaling servings by weight; a catalog food's identity can't change.
+      return {
+        ...built,
+        foodIdentity:
+          item.sourceType === 'ingredient'
+            ? (existing?.foodIdentity ?? built.foodIdentity)
+            : (item.foodIdentity ??
+              existing?.foodIdentity ??
+              built.foodIdentity),
+        servingCount:
+          item.servingCount ??
+          (existing?.servingCount !== undefined &&
+          existing.sourceType !== 'fixedCalories' &&
+          built.sourceType !== 'fixedCalories' &&
+          existing.consumedWeightGrams > 0
+            ? existing.servingCount *
+              (built.consumedWeightGrams / existing.consumedWeightGrams)
+            : existing?.servingCount),
+      }
+    })
+    function buildItem(
+      item: Exclude<(typeof input.items)[number], { sourceType: 'historical' }>,
+      existing: Doc<'mealItems'> | undefined,
+      i: number,
+    ): Doc<'mealItems'> {
       // Like the server, a kept catalog item keeps its recorded calories and
       // scales them with a new portion, whatever the catalog says now.
       if (
@@ -1367,7 +1394,7 @@ export function runMutation(
           }),
         }
       return created
-    })
+    }
     const meal = {
       ...current,
       name: input.name,
