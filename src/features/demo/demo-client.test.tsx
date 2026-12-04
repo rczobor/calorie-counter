@@ -93,6 +93,10 @@ it('searches sample foods and drops macros an edit replaces', async () => {
         archived: false,
         search: 'chili',
       }),
+      sessions: useQuery(api.cooking.searchSessions, {
+        archived: false,
+        search: 'chili',
+      }),
       day: useQuery(api.meals.getDayNutrition, {
         personId: alex,
         eatenOn: meal.eatenOn,
@@ -109,6 +113,9 @@ it('searches sample foods and drops macros an edit replaces', async () => {
   )
 
   expect(result.current.found?.map((food) => food.name)).toEqual([
+    'Chili con carne',
+  ])
+  expect(result.current.sessions?.map((session) => session.label)).toEqual([
     'Chili con carne',
   ])
   const proteinBefore = result.current.day?.macros?.proteinG ?? 0

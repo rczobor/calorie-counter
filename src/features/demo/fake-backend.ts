@@ -538,7 +538,7 @@ export function readPage(
   return []
 }
 
-// Each search answers from the list it filters by name.
+// Each search answers from the list it filters by name (a session's label).
 const searchedLists: Partial<Record<string, string>> = {
   'catalog:searchFoodGroups': 'catalog:listFoodGroups',
   'catalog:searchIngredients': 'catalog:listIngredients',
@@ -558,9 +558,10 @@ export function readQuery(
   if (listName) {
     const { search, ...listArgs } = args as { search: string }
     const term = search.toLowerCase()
-    return readPage(snapshot, listName, listArgs).filter((row) =>
-      (row as { name: string }).name.toLowerCase().includes(term),
-    )
+    return readPage(snapshot, listName, listArgs).filter((row) => {
+      const { name, label } = row as { name?: string; label?: string }
+      return (name ?? label ?? '').toLowerCase().includes(term)
+    })
   }
   if (functionName === 'households:list') return snapshot.households
   if (functionName === 'households:members')

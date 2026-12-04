@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { Id } from '../../../convex/_generated/dataModel'
 import { createSampleData } from './sample-data'
+import { hungarianSampleText } from './sample-data.messages'
 
 const now = new Date(2026, 10, 7, 18, 0).getTime()
 const data = createSampleData(
@@ -62,4 +63,39 @@ describe('design scenario', () => {
       Math.max(...data.dashboard.meals.map((m) => m.name?.length ?? 0)),
     ).toBeGreaterThan(70)
   })
+})
+
+/** Every food, meal, saved meal and nutrition note a visitor can read. */
+function visibleText(sample: typeof data) {
+  const { dashboard, mealDetails, templates } = sample
+  const items = Object.values(mealDetails).flatMap((detail) => detail.items)
+  return [
+    ...dashboard.meals.map((meal) => meal.name),
+    ...dashboard.ingredients.map((ingredient) => ingredient.name),
+    ...dashboard.cookSessions.map((session) => session.label),
+    ...dashboard.cookedFoods.map((food) => food.name),
+    ...items.flatMap((item) => [
+      item.nameSnapshot,
+      item.nutritionProvenance?.source,
+      item.nutritionProvenance?.assumptions,
+      item.foodIdentity?.servingLabel,
+    ]),
+    ...templates.flatMap((template) => [
+      template.name,
+      ...template.items.map((item) => ('name' in item ? item.name : '')),
+    ]),
+  ].filter((text): text is string => Boolean(text))
+}
+
+it('translates every sample text a Hungarian visitor reads', () => {
+  const hungarian = createSampleData(
+    now,
+    'owner' as Id<'users'>,
+    'household' as Id<'households'>,
+    'hu',
+  )
+  const english = new Set(visibleText(data))
+  const missing = [...english].filter((text) => !(text in hungarianSampleText))
+  expect(missing).toEqual([])
+  expect(visibleText(hungarian)).toContain('Chili con carne rizzsel')
 })

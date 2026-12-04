@@ -14,10 +14,16 @@ import {
 import { createSampleData } from './sample-data'
 import { messages } from './demo-backend.messages'
 
-/** A household two weeks into using the app, without an assistant or AI. */
-export function createDemoState(now = Date.now()): FakeState {
+/**
+ * A household two weeks into using the app, without an assistant or AI, in
+ * the language the visitor starts in.
+ */
+export function createDemoState(
+  now = Date.now(),
+  locale = getLocale(),
+): FakeState {
   return {
-    ...createSampleData(now, ownerUserId, householdId),
+    ...createSampleData(now, ownerUserId, householdId, locale),
     nextId: 1,
     preferences: null,
     connected: false,
@@ -30,7 +36,7 @@ export function createDemoState(now = Date.now()): FakeState {
     households: [
       {
         _id: householdId,
-        name: messages[getLocale()].householdName,
+        name: messages[locale].householdName,
         role: 'admin',
       },
     ],

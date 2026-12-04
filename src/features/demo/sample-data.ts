@@ -7,13 +7,16 @@
 // single-food entries. All names and numbers are invented.
 // Records depend only on `now`'s calendar day, so captures of two builds made
 // on the same day show identical data. Browser tests keep the default seed.
+// Text is written in English; Hungarian comes from sample-data.messages.ts.
 import type { Doc, Id } from '../../../convex/_generated/dataModel'
+import type { Locale } from '@/i18n/locale'
 import {
   createCookSessionDoc,
   createCookedFoodDoc,
   createIngredientDoc,
 } from '@/tests/factories'
 import type { FakeState } from './fake-backend'
+import { hungarianSampleText } from './sample-data.messages'
 
 type MockTemplate = FakeState['templates'][number]
 
@@ -526,6 +529,7 @@ export function createSampleData(
   now: number,
   ownerUserId: Id<'users'>,
   householdId: Id<'households'>,
+  locale: Locale = 'en',
 ): Pick<
   FakeState,
   'dashboard' | 'mealDetails' | 'templates' | 'savedFoodArchived' | 'weights'
@@ -542,28 +546,36 @@ export function createSampleData(
     )
   }
   const owner = { ownerUserId, householdId }
+  const tr = (text: string) =>
+    locale === 'hu' ? (hungarianSampleText[text] ?? text) : text
+  const trProvenance = (provenance: Provenance | undefined) =>
+    provenance && {
+      ...provenance,
+      source: tr(provenance.source),
+      assumptions: tr(provenance.assumptions),
+    }
 
   const ingredientDocs = (
     Object.keys(ingredients) as Array<keyof typeof ingredients>
   ).map((id) => {
     const [name, kcalPer100, unit] = ingredients[id]
     const macros = ingredientMacros[id]
-    return createIngredientDoc(`design-ingredient-${id}`, name, {
+    return createIngredientDoc(`design-ingredient-${id}`, tr(name), {
       ...owner,
       kcalPer100,
       kcalBasisUnit: unit ?? 'g',
       macros: macros && {
         ...macroGrams(macros),
-        nutritionProvenance: label('Per 100 g as printed.'),
+        nutritionProvenance: trProvenance(label('Per 100 g as printed.')),
       },
     })
   })
   const sessionDocs = Object.entries(cooked).map(([id, food]) => {
     const cookedAt = at(food.daysAgo, '17:30')
-    return createCookSessionDoc(`design-session-${id}`, food.name, {
+    return createCookSessionDoc(`design-session-${id}`, tr(food.name), {
       ...owner,
       cookedAt: cookedAt.getTime(),
-      searchText: `${dateKey(cookedAt)} ${food.name}`,
+      searchText: `${dateKey(cookedAt)} ${tr(food.name)}`,
       cookedByPersonId: alexId,
     })
   })
@@ -571,7 +583,7 @@ export function createSampleData(
     createCookedFoodDoc(
       `design-cooked-${id}`,
       `design-session-${id}`,
-      food.name,
+      tr(food.name),
       {
         ...owner,
         finishedWeightGrams: food.grams,
@@ -603,7 +615,7 @@ export function createSampleData(
         ...common,
         sourceType: 'ingredient',
         ingredientId: `design-ingredient-${spec.id}` as Id<'ingredients'>,
-        nameSnapshot: name,
+        nameSnapshot: tr(name),
         caloriesSnapshot: Math.round((spec.amount * kcalPer100) / 100),
         consumedWeightGrams: spec.amount,
         kcalPer100Snapshot: kcalPer100,
@@ -620,7 +632,7 @@ export function createSampleData(
         ...common,
         sourceType: 'cookedFood',
         cookedFoodId: `design-cooked-${spec.id}` as Id<'cookedFoods'>,
-        nameSnapshot: food.name,
+        nameSnapshot: tr(food.name),
         caloriesSnapshot: Math.round((spec.grams * kcalPer100) / 100),
         consumedWeightGrams: spec.grams,
         kcalPer100Snapshot: kcalPer100,
@@ -633,14 +645,14 @@ export function createSampleData(
       return {
         ...common,
         sourceType: 'customByWeight',
-        nameSnapshot: spec.name,
+        nameSnapshot: tr(spec.name),
         caloriesSnapshot: Math.round((spec.grams * spec.kcalPer100) / 100),
         consumedWeightGrams: spec.grams,
         kcalPer100Snapshot: spec.kcalPer100,
         kcalBasisUnitSnapshot: 'g',
         ignoreCaloriesSnapshot: false,
         macrosSnapshot: spec.macros,
-        nutritionProvenance: spec.provenance,
+        nutritionProvenance: trProvenance(spec.provenance),
         foodIdentity: spec.brand
           ? { basis: 'g', brand: spec.brand }
           : undefined,
@@ -650,18 +662,18 @@ export function createSampleData(
       spec.servingLabel || spec.brand
         ? {
             basis: 'serving',
-            servingLabel: spec.servingLabel,
+            servingLabel: spec.servingLabel && tr(spec.servingLabel),
             brand: spec.brand,
           }
         : undefined
     return {
       ...common,
       sourceType: 'fixedCalories',
-      nameSnapshot: spec.name,
+      nameSnapshot: tr(spec.name),
       caloriesSnapshot: spec.calories,
       macrosSnapshot: spec.macros,
       servingCount: spec.servings,
-      nutritionProvenance: spec.provenance,
+      nutritionProvenance: trProvenance(spec.provenance),
       foodIdentity,
     } satisfies Doc<'mealItems'>
   }
@@ -687,7 +699,7 @@ export function createSampleData(
       ownerUserId,
       householdId,
       personId,
-      name: spec.name,
+      name: tr(spec.name),
       eatenOn: dateKey(at(daysAgo)),
       archived,
       totalCalories: items.reduce(
@@ -825,7 +837,7 @@ export function createSampleData(
       withMacroStatus({
         _id: 'design-template-oats' as Id<'mealTemplates'>,
         _creationTime: 1,
-        name: 'Workday overnight oats',
+        name: tr('Workday overnight oats'),
         sourceMealId: 'design-meal-a-3-oats' as Id<'meals'>,
         sourceItemIds: [],
         ingredientIds: [],
@@ -836,7 +848,7 @@ export function createSampleData(
         items: [
           {
             sourceType: 'customByWeight',
-            name: 'Rolled oats',
+            name: tr('Rolled oats'),
             kcalPer100: 379,
             ignoreCalories: false,
             consumedWeightGrams: 60,
@@ -844,7 +856,7 @@ export function createSampleData(
           },
           {
             sourceType: 'customByWeight',
-            name: 'Banana',
+            name: tr('Banana'),
             kcalPer100: 89,
             ignoreCalories: false,
             consumedWeightGrams: 100,
@@ -856,7 +868,7 @@ export function createSampleData(
       withMacroStatus({
         _id: 'design-template-cafe' as Id<'mealTemplates'>,
         _creationTime: 1,
-        name: 'Corner Café breakfast',
+        name: tr('Corner Café breakfast'),
         sourceMealId: 'design-meal-a-1-cafeBreakfast' as Id<'meals'>,
         sourceItemIds: [],
         ingredientIds: [],
@@ -867,10 +879,14 @@ export function createSampleData(
         items: [
           {
             sourceType: 'fixedCalories',
-            name: 'Granola bowl with yogurt and berries',
+            name: tr('Granola bowl with yogurt and berries'),
             calories: 420,
           },
-          { sourceType: 'fixedCalories', name: 'Flat white', calories: 130 },
+          {
+            sourceType: 'fixedCalories',
+            name: tr('Flat white'),
+            calories: 130,
+          },
         ],
       }),
     ],
