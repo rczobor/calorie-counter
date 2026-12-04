@@ -160,11 +160,12 @@ it('keeps a cooked food’s edited ingredients and recounts its calories', () =>
     readQuery(store.getSnapshot(), 'cooking:getCookedFoodDetail', {
       cookedFoodId: food._id,
     }) as {
-      cookedFood: { kcalPer100: number; totalCalories: number }
+      cookedFood: { kcalPer100: number; totalCalories: number; notes?: string }
       ingredients: Array<{
         _id: Id<'cookedFoodIngredients'>
         ingredientId: Id<'ingredients'>
         ingredientNameSnapshot: string
+        notes?: string
         countedAmount: number
       }>
     }
@@ -176,6 +177,7 @@ it('keeps a cooked food’s edited ingredients and recounts its calories', () =>
     expectedEditRevision: food.editRevision ?? 0,
     cookSessionId: food.cookSessionId,
     name: food.name,
+    notes: 'Less salt next time',
     finishedWeightGrams: 1000,
     ingredients: [
       {
@@ -185,6 +187,7 @@ it('keeps a cooked food’s edited ingredients and recounts its calories', () =>
         referenceAmount: standIn.countedAmount,
         referenceUnit: 'g',
         countedAmount: standIn.countedAmount,
+        notes: 'Soaked overnight',
       },
       {
         sourceType: 'custom',
@@ -203,6 +206,8 @@ it('keeps a cooked food’s edited ingredients and recounts its calories', () =>
     'Beans',
     'Olive oil',
   ])
+  expect(saved.cookedFood.notes).toBe('Less salt next time')
+  expect(saved.ingredients[0].notes).toBe('Soaked overnight')
   expect(saved.cookedFood.totalCalories).toBeCloseTo(food.totalCalories + 180)
   expect(saved.cookedFood.kcalPer100).toBeCloseTo(
     (food.totalCalories + 180) / 10,
@@ -271,4 +276,134 @@ it('keeps a meal’s recorded calories when its cooked food changes later', () =
     .getSnapshot()
     .dashboard.meals.find((m) => m._id === detail.meal._id)
   expect(meal?.totalCalories).toBeCloseTo(item.caloriesSnapshot)
+})
+
+it('saves a custom food to the catalog when the meal asks', () => {
+  const store = createFakeStore(createDemoState(now))
+  runMutation(store, 'nutrition:createMeal', {
+    personId: alex,
+    eatenOn: today,
+    items: [
+      {
+        sourceType: 'customByWeight',
+        name: 'Buckwheat',
+        kcalPer100: 100,
+        ignoreCalories: false,
+        consumedWeightGrams: 50,
+        saveToCatalog: true,
+      },
+    ],
+  })
+  expect(
+    readQuery(store.getSnapshot(), 'catalog:searchIngredients', {
+      search: 'buckwheat',
+      archived: false,
+    }),
+  ).toMatchObject([{ name: 'Buckwheat', kcalPer100: 100 }])
+})
+
+it('starts a new goal on its date and keeps earlier days and history', () => {
+  const store = createFakeStore(createDemoState(now))
+  const person = store
+    .getSnapshot()
+    .dashboard.people.find((candidate) => candidate._id === alex)
+  if (!person) throw new Error('Sample data needs Alex.')
+  const goalOn = (eatenOn: string) =>
+    (
+      readQuery(store.getSnapshot(), 'meals:getDayNutrition', {
+        personId: alex,
+        eatenOn,
+      }) as { goalKcal: number }
+    ).goalKcal
+  const before = goalOn('2026-11-06')
+
+  runMutation(store, 'nutrition:updatePerson', {
+    personId: alex,
+    expectedEditRevision: person.editRevision ?? 0,
+    name: person.name,
+    goalKcal: before + 250,
+    effectiveDate: today,
+    reason: 'More running',
+  })
+
+  expect(goalOn('2026-11-06')).toBe(before)
+  expect(goalOn(today)).toBe(before + 250)
+  const history = readPage(store.getSnapshot(), 'people:listGoalHistory', {
+    personId: alex,
+  }) as Array<{ goalKcal: number; reason?: string }>
+  expect(history[0]).toMatchObject({
+    goalKcal: before + 250,
+    reason: 'More running',
+  })
+  expect(history.slice(1).map((row) => row.goalKcal)).toEqual([
+    before,
+    before + 20,
+    before,
+  ])
+})
+
+it('keeps a meal’s macros when only its name changes', () => {
+  const store = createFakeStore(createDemoState(now))
+  const detail = Object.values(store.getSnapshot().mealDetails).find(
+    ({ meal, items }) =>
+      meal.macros &&
+      items.every(
+        (item) =>
+          item.sourceType === 'ingredient' || item.sourceType === 'cookedFood',
+      ),
+  )
+  if (!detail) throw new Error('Sample data needs a catalog meal with macros.')
+  runMutation(store, 'nutrition:updateMeal', {
+    mealId: detail.meal._id,
+    expectedEditRevision: detail.meal.editRevision ?? 0,
+    expectedMealItemIds: detail.items.map((item) => item._id),
+    personId: detail.meal.personId,
+    eatenOn: detail.meal.eatenOn,
+    name: 'Renamed',
+    items: detail.items.map((item) =>
+      item.sourceType === 'ingredient'
+        ? {
+            sourceType: 'ingredient',
+            existingMealItemId: item._id,
+            ingredientId: item.ingredientId,
+            consumedWeightGrams: item.consumedWeightGrams,
+          }
+        : item.sourceType === 'cookedFood'
+          ? {
+              sourceType: 'cookedFood',
+              existingMealItemId: item._id,
+              cookedFoodId: item.cookedFoodId,
+              consumedWeightGrams: item.consumedWeightGrams,
+            }
+          : undefined,
+    ),
+  })
+  const meal = store
+    .getSnapshot()
+    .dashboard.meals.find((m) => m._id === detail.meal._id)
+  expect(meal?.macros?.proteinG).toBeCloseTo(detail.meal.macros?.proteinG ?? 0)
+  expect(meal?.macros?.coveredCalories).toBeCloseTo(
+    detail.meal.macros?.coveredCalories ?? 0,
+  )
+})
+
+it('applies a name change and “This is me” together', () => {
+  const store = createFakeStore(createDemoState(now))
+  const other = store
+    .getSnapshot()
+    .dashboard.people.find((person) => !person.userId)
+  if (!other) throw new Error('Sample data needs an unlinked person.')
+  runMutation(store, 'nutrition:updatePerson', {
+    personId: other._id,
+    expectedEditRevision: other.editRevision ?? 0,
+    name: 'Renamed',
+    effectiveDate: today,
+    linkedToMe: true,
+  })
+  expect(readQuery(store.getSnapshot(), 'people:linkedToMe', {})).toBe(
+    other._id,
+  )
+  expect(
+    store.getSnapshot().dashboard.people.find((p) => p._id === other._id)?.name,
+  ).toBe('Renamed')
 })

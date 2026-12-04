@@ -8,9 +8,17 @@ import { type FunctionArgs, type FunctionReturnType } from 'convex/server'
 
 import type { Doc, Id } from '../../../convex/_generated/dataModel'
 import type { api } from '../../../convex/_generated/api'
-import { createCookedFoodIngredientDoc } from '@/tests/factories'
+import {
+  createCookedFoodIngredientDoc,
+  createIngredientDoc,
+  createPersonGoalHistoryDoc,
+} from '@/tests/factories'
 import type { Locale } from '@/i18n/locale'
-import { scaleMacros } from '../../../convex/lib/macros'
+import {
+  combineMacroTotals,
+  scaleMacros,
+  settleMacroTotals,
+} from '../../../convex/lib/macros'
 import { sampleText, withMacroStatus } from './sample-data'
 import {
   buildCheckIn,
@@ -95,6 +103,8 @@ export type FakeState = {
   loggedMeals: number
   /** Ingredient lines saved for a cooked food; others show a stand-in line. */
   cookedFoodLines?: Record<string, Array<Doc<'cookedFoodIngredients'>>>
+  /** Goal history per person once a goal changes; before that, seeded rows. */
+  goalHistory?: Record<string, Array<Doc<'personGoalHistory'>>>
 }
 
 type CookedFood = DashboardData['cookedFoods'][number]
@@ -140,6 +150,7 @@ function replaceCookedFoodLines(
       referenceAmount: line.referenceAmount,
       referenceUnit: line.referenceUnit,
       countedAmount: line.countedAmount,
+      notes: line.notes ?? undefined,
     }
     const calories = (kcalPer100: number, ignore: boolean) =>
       ignore || line.countedAmount === undefined
@@ -310,6 +321,54 @@ function createMealItemDocument(
   }
 }
 
+/** A meal's macros from its items, as the server sums them. */
+function mealMacros(items: Array<Doc<'mealItems'>>) {
+  return settleMacroTotals(
+    items.reduce<ReturnType<typeof combineMacroTotals>>((total, item) => {
+      if (!item.macrosSnapshot) return total
+      const grams =
+        item.sourceType === 'fixedCalories'
+          ? item.macrosSnapshot
+          : scaleMacros(item.macrosSnapshot, item.consumedWeightGrams / 100)
+      return combineMacroTotals(total, {
+        ...grams,
+        coveredCalories: item.caloriesSnapshot,
+      })
+    }, undefined),
+  )
+}
+
+/** The catalog with the custom foods a meal asked to save added to it. */
+function withSavedIngredients(
+  state: FakeState,
+  items: readonly CreateMealItem[],
+  createdAt: number,
+) {
+  const ingredients = [...state.dashboard.ingredients]
+  items.forEach((item, index) => {
+    if (item.sourceType !== 'customByWeight' || !item.saveToCatalog) return
+    const name = item.name.trim()
+    if (
+      ingredients.some(
+        (ingredient) =>
+          !ingredient.archived &&
+          ingredient.name.toLowerCase() === name.toLowerCase(),
+      )
+    )
+      return
+    ingredients.push(
+      createIngredientDoc(`e2e-ingredient-${state.nextId}-${index}`, name, {
+        ownerUserId,
+        householdId,
+        kcalPer100: item.kcalPer100,
+        ignoreCalories: item.ignoreCalories,
+        createdAt,
+      }),
+    )
+  })
+  return ingredients
+}
+
 function createMeal(store: FakeStore, args: CreateMealArgs) {
   const state = store.getSnapshot()
   const person = state.dashboard.people.find(
@@ -341,6 +400,7 @@ function createMeal(store: FakeStore, args: CreateMealArgs) {
       0,
     ),
     itemCount: items.length,
+    macros: mealMacros(items),
     editRevision: 0,
     createdAt,
   }
@@ -349,6 +409,7 @@ function createMeal(store: FakeStore, args: CreateMealArgs) {
     ...state,
     dashboard: {
       ...state.dashboard,
+      ingredients: withSavedIngredients(state, args.items, createdAt),
       meals: [meal, ...state.dashboard.meals],
     },
     mealDetails: {
@@ -393,6 +454,49 @@ function personView({ userId, ...person }: Doc<'people'>) {
   }
 }
 
+/** A person's goal history, newest first, as the server orders it. */
+function goalRows(snapshot: FakeState, personId: Id<'people'>) {
+  const saved = snapshot.goalHistory?.[personId]
+  if (saved) return saved
+  const goalKcal =
+    snapshot.dashboard.people.find((p) => p._id === personId)
+      ?.currentDailyGoalKcal ?? 2100
+  const goal = (
+    id: string,
+    effectiveDate: string,
+    kcal: number,
+    createdAt: string,
+    reason?: string,
+  ) =>
+    createPersonGoalHistoryDoc(id, personId, {
+      ownerUserId,
+      householdId,
+      _creationTime: Date.parse(createdAt),
+      effectiveDate,
+      goalKcal: kcal,
+      reason,
+      createdAt: Date.parse(createdAt),
+    })
+  // The second goal was replaced the same day.
+  return [
+    goal('goal-current', '2026-02-01', goalKcal, '2026-02-01T18:05'),
+    goal(
+      'goal-replaced',
+      '2026-02-01',
+      goalKcal + 20,
+      '2026-02-01T08:40',
+      sampleText('Calculator: lose 1% a week', snapshot.sampleLocale),
+    ),
+    goal(
+      'goal-initial',
+      '2026-01-01',
+      goalKcal,
+      '2026-01-01T10:00',
+      sampleText('Initial goal', snapshot.sampleLocale),
+    ),
+  ]
+}
+
 function dayNutrition(
   snapshot: FakeState,
   personId: Id<'people'>,
@@ -407,7 +511,11 @@ function dayNutrition(
     (sum, meal) => sum + meal.totalCalories,
     0,
   )
-  const goalKcal = person?.currentDailyGoalKcal ?? 0
+  const goalKcal =
+    goalRows(snapshot, personId).find((row) => row.effectiveDate <= eatenOn)
+      ?.goalKcal ??
+    person?.currentDailyGoalKcal ??
+    0
   const covered = meals.flatMap((meal) => (meal.macros ? [meal.macros] : []))
   const macros = covered.length
     ? {
@@ -524,42 +632,7 @@ export function readPage(
       .map(withoutOwner)
   } else if (functionName === 'people:listGoalHistory') {
     const input = args as { personId: Id<'people'> }
-    const goalKcal =
-      snapshot.dashboard.people.find((p) => p._id === input.personId)
-        ?.currentDailyGoalKcal ?? 2100
-    const goal = (
-      id: string,
-      effectiveDate: string,
-      kcal: number,
-      createdAt: string,
-      reason?: string,
-    ) => ({
-      _id: id,
-      _creationTime: Date.parse(createdAt),
-      personId: input.personId,
-      effectiveDate,
-      goalKcal: kcal,
-      reason,
-      createdAt: Date.parse(createdAt),
-    })
-    // Server order; the second goal was replaced the same day.
-    return [
-      goal('goal-current', '2026-02-01', goalKcal, '2026-02-01T18:05'),
-      goal(
-        'goal-replaced',
-        '2026-02-01',
-        goalKcal + 20,
-        '2026-02-01T08:40',
-        sampleText('Calculator: lose 1% a week', snapshot.sampleLocale),
-      ),
-      goal(
-        'goal-initial',
-        '2026-01-01',
-        goalKcal,
-        '2026-01-01T10:00',
-        sampleText('Initial goal', snapshot.sampleLocale),
-      ),
-    ]
+    return goalRows(snapshot, input.personId).map(withoutOwner)
   } else if (functionName === 'people:list') {
     const archived = (args as { archived: boolean }).archived
     return snapshot.dashboard.people
@@ -689,20 +762,21 @@ export function readQuery(
     return dayNutrition(snapshot, input.personId, input.eatenOn)
   }
   if (functionName === 'history:goalsForRange') {
-    const input = args as { personId: Id<'people'> }
+    const { personId, startDate, endDate } = args as {
+      personId: Id<'people'>
+      startDate: string
+      endDate: string
+    }
+    const rows = goalRows(snapshot, personId)
+    const preceding = rows.find((row) => row.effectiveDate < startDate)
     return [
-      {
-        _id: 'e2e-goal',
-        _creationTime: 1,
-        personId: input.personId,
-        effectiveDate: '2026-01-01',
-        goalKcal:
-          snapshot.dashboard.people.find((p) => p._id === input.personId)
-            ?.currentDailyGoalKcal ?? 2100,
-        createdAt: 1,
-      },
-    ]
+      ...rows.filter(
+        (row) => row.effectiveDate >= startDate && row.effectiveDate <= endDate,
+      ),
+      ...(preceding ? [preceding] : []),
+    ].map(withoutOwner)
   }
+
   if (functionName === 'cooking:getCookedFoodDetail') {
     const input = args as { cookedFoodId: Id<'cookedFoods'> }
     const food = snapshot.dashboard.cookedFoods.find(
@@ -770,8 +844,7 @@ export function readQuery(
         .map((entry) => ({ date: entry.measuredOn, kg: entry.weightKg })),
       latestWeightKg: weights.at(-1)?.weightKg ?? null,
       goalKcal: person?.currentDailyGoalKcal ?? 2100,
-      // As in the seeded goal history.
-      goalChangedOn: '2026-02-01',
+      goalChangedOn: goalRows(snapshot, personId)[0]?.effectiveDate ?? null,
       profile: person?.energyProfile,
       plan: person?.goalPlan,
     })
@@ -941,9 +1014,14 @@ export function runMutation(
     if (!person) throw new Error('Person not found.')
     if ((person.editRevision ?? 0) !== input.expectedEditRevision)
       throw new Error('Person changed since it was read.')
+    const goalChanged =
+      input.goalKcal !== undefined &&
+      input.goalKcal !== person.currentDailyGoalKcal
     const next: Doc<'people'> = {
       ...person,
       name: input.name?.trim() ?? person.name,
+      notes:
+        input.notes === undefined ? person.notes : (input.notes ?? undefined),
       currentDailyGoalKcal: input.goalKcal ?? person.currentDailyGoalKcal,
       energyProfile: input.energyProfile ?? person.energyProfile,
       goalPlan:
@@ -956,13 +1034,54 @@ export function runMutation(
           : (input.macroGoals ?? undefined),
       editRevision: (person.editRevision ?? 0) + 1,
     }
+    const now = Date.now()
+    const goalHistory =
+      goalChanged && input.goalKcal !== undefined
+        ? {
+            ...state.goalHistory,
+            [person._id]: [
+              createPersonGoalHistoryDoc(
+                `e2e-goal-${state.nextId}`,
+                person._id,
+                {
+                  ownerUserId,
+                  householdId,
+                  _creationTime: now,
+                  effectiveDate: input.effectiveDate,
+                  goalKcal: input.goalKcal,
+                  reason: input.reason?.trim() || undefined,
+                  createdAt: now,
+                },
+              ),
+              ...goalRows(state, person._id),
+            ].sort(
+              (a, b) =>
+                b.effectiveDate.localeCompare(a.effectiveDate) ||
+                b.createdAt - a.createdAt,
+            ),
+          }
+        : state.goalHistory
+    // As setPersonLinkedToMe: linking moves the account off anyone else.
+    const linked = (candidate: Doc<'people'>) =>
+      input.linkedToMe === undefined
+        ? candidate.userId
+        : candidate._id === person._id
+          ? input.linkedToMe
+            ? ownerUserId
+            : undefined
+          : input.linkedToMe && candidate.userId === ownerUserId
+            ? undefined
+            : candidate.userId
     publish({
       ...state,
+      nextId: state.nextId + 1,
+      goalHistory,
       dashboard: {
         ...state.dashboard,
-        people: state.dashboard.people.map((candidate) =>
-          candidate._id === person._id ? next : candidate,
-        ),
+        people: state.dashboard.people.map((candidate) => ({
+          ...(candidate._id === person._id ? next : candidate),
+          userId: linked(candidate),
+        })),
       },
     })
     return null
@@ -1119,6 +1238,7 @@ export function runMutation(
       ...food,
       name: input.name,
       finishedWeightGrams: input.finishedWeightGrams,
+      notes: input.notes,
       totalCalories,
       totalRawWeightGrams: lines.reduce(
         (sum, line) =>
@@ -1200,14 +1320,20 @@ export function runMutation(
         0,
       ),
       itemCount: items.length,
-      // Demo items carry no macros, so the seeded total no longer applies.
-      macros: undefined,
+      macros: mealMacros(items),
       editRevision: (current.editRevision ?? 0) + 1,
     }
     publish({
       ...state,
       dashboard: {
         ...state.dashboard,
+        ingredients: withSavedIngredients(
+          state,
+          input.items.flatMap((item) =>
+            item.sourceType === 'historical' ? [] : [item],
+          ),
+          Date.now(),
+        ),
         meals: state.dashboard.meals.map((m) =>
           m._id === meal._id ? meal : m,
         ),
