@@ -53,7 +53,8 @@ function getSavedLocale() {
   return savedLocale
 }
 
-function getLocale(): Locale {
+/** The language shown now, for code that runs outside a render. */
+export function getLocale(): Locale {
   return getSavedLocale() ?? detectBrowserLocale(navigator.languages)
 }
 

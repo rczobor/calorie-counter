@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Id } from '../../../convex/_generated/dataModel'
-import { createDesignData } from './design-scenario'
+import { createSampleData } from './sample-data'
 
 const now = new Date(2026, 10, 7, 18, 0).getTime()
-const data = createDesignData(
+const data = createSampleData(
   now,
   'owner' as Id<'users'>,
   'household' as Id<'households'>,

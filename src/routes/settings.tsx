@@ -12,6 +12,8 @@ import { InstallEntry } from '@/features/install/install-entry'
 import { LanguageSetting } from '@/features/language/language-setting'
 import { SeasonalSetting } from '@/features/seasonal/seasonal'
 import { DeleteAccount } from '@/features/privacy/delete-account'
+import { useDemo } from '@/features/demo/demo-mode'
+import { Button } from '@/components/ui/button'
 import { intlLocale, useLocale, type Locale } from '@/i18n/locale'
 import { useMessages } from '@/i18n/messages'
 import ThemeSelector from '@/components/theme-selector'
@@ -34,6 +36,7 @@ function SettingsPage() {
   })
   const isSuperAdmin = useQuery(api.admin.isSuperAdmin, {})
   const widgetCount = useQuery(api.widgets.count, {})
+  const demo = useDemo()
   if (pathname.replace(/\/$/, '') !== '/settings') return <Outlet />
   return (
     <main className="mx-auto w-full max-w-3xl px-4 pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-6 sm:px-6 md:pt-8">
@@ -45,8 +48,14 @@ function SettingsPage() {
         </h2>
         <div className="inset-group inset-rows">
           <div className="flex min-h-12 items-center justify-between gap-3 px-4 py-2">
-            <span>{t.signedIn}</span>
-            <HeaderUser row />
+            <span>{demo ? t.notSignedIn : t.signedIn}</span>
+            {demo ? (
+              <Button size="xs" variant="outline" onClick={demo.openSignIn}>
+                {t.signIn}
+              </Button>
+            ) : (
+              <HeaderUser row />
+            )}
           </div>
           <ThemeSelector row />
         </div>
@@ -106,7 +115,7 @@ function SettingsPage() {
         <div className="inset-group inset-rows">
           <SettingsLink to="/privacy" title={t.privacyNotice} />
           <SettingsLink to="/support" title={t.support} />
-          <DeleteAccount />
+          {demo ? null : <DeleteAccount />}
         </div>
       </section>
       <StartupTimings />

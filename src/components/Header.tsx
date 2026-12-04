@@ -1,5 +1,5 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
-import { Show } from '@clerk/react'
+import { ClerkLoaded } from '@clerk/react'
 import { Clock, Flame, House, Plus, Settings } from 'lucide-react'
 import { lazy, Suspense, type ReactNode } from 'react'
 import ClerkHeader from '../integrations/clerk/header-user.tsx'
@@ -39,9 +39,10 @@ function isActive(pathname: string, to: (typeof NAV_ITEMS)[number]['to']) {
   )
 }
 
-function SignedInOnly({ children }: { children: ReactNode }) {
+// Signed-out visitors browse the demo, so they get the navigation too.
+function AfterClerkLoads({ children }: { children: ReactNode }) {
   if (isE2eMockMode) return children
-  return isClerkConfigured ? <Show when="signed-in">{children}</Show> : null
+  return isClerkConfigured ? <ClerkLoaded>{children}</ClerkLoaded> : null
 }
 
 function HeaderNavigation() {
@@ -49,7 +50,7 @@ function HeaderNavigation() {
   const pathname = usePathname()
   const consentPending = useConsentPending()
   return (
-    <SignedInOnly>
+    <AfterClerkLoads>
       <nav
         aria-label={t.primaryNavigation}
         className="hidden items-center gap-1 md:flex"
@@ -80,7 +81,7 @@ function HeaderNavigation() {
           )
         })}
       </nav>
-    </SignedInOnly>
+    </AfterClerkLoads>
   )
 }
 
@@ -95,7 +96,7 @@ export function BottomNavigation() {
     ? -1
     : NAV_ITEMS.findIndex((item) => isActive(pathname, item.to))
   return (
-    <SignedInOnly>
+    <AfterClerkLoads>
       {/* Floats over the content; the installed iPhone app tucks it just above
           the home indicator, browsers keep a small gap. The glass blurs what is
           behind it; below the capsule a strip blurs too, so text scrolling
@@ -164,7 +165,7 @@ export function BottomNavigation() {
           </Button>
         </div>
       </nav>
-    </SignedInOnly>
+    </AfterClerkLoads>
   )
 }
 

@@ -1,0 +1,82 @@
+// @vitest-environment jsdom
+import { act, renderHook, waitFor } from '@testing-library/react'
+import {
+  ConvexProvider,
+  useAction,
+  useMutation,
+  usePaginatedQuery,
+  useQuery,
+} from 'convex/react'
+import type { ReactNode } from 'react'
+import { expect, it } from 'vitest'
+
+import { api } from '../../../convex/_generated/api'
+import type { Id } from '../../../convex/_generated/dataModel'
+import { createDemoState } from './demo-backend'
+import { createDemoClient } from './demo-client'
+import { createFakeStore } from './fake-backend'
+
+const now = new Date(2026, 10, 7, 18, 0).getTime()
+const today = '2026-11-07'
+const alex = 'aaaaaaaaaaaaaaaaaaaa' as Id<'people'>
+
+function wrapper({ children }: { children: ReactNode }) {
+  const client = createDemoClient(createFakeStore(createDemoState(now)))
+  return <ConvexProvider client={client}>{children}</ConvexProvider>
+}
+
+it('answers the real hooks from sample data and updates them on writes', async () => {
+  const { result } = renderHook(
+    () => ({
+      people: usePaginatedQuery(
+        api.people.list,
+        { archived: false },
+        { initialNumItems: 20 },
+      ),
+      day: useQuery(api.meals.getDayNutrition, {
+        personId: alex,
+        eatenOn: today,
+      }),
+      createMeal: useMutation(api.nutrition.createMeal),
+    }),
+    { wrapper },
+  )
+
+  expect(result.current.people.status).toBe('Exhausted')
+  expect(result.current.people.results.map((person) => person.name)).toEqual([
+    'Alex',
+    'Viki',
+    'Sam',
+  ])
+  const before = result.current.day?.consumedCalories ?? 0
+
+  await act(() =>
+    result.current.createMeal({
+      personId: alex,
+      eatenOn: today,
+      items: [{ sourceType: 'fixedCalories', name: 'Apple', calories: 80 }],
+    }),
+  )
+  await waitFor(() =>
+    expect(result.current.day?.consumedCalories).toBe(before + 80),
+  )
+})
+
+it('keeps AI and account-only features out of the demo', async () => {
+  const { result } = renderHook(
+    () => ({
+      aiEnabled: useQuery(api.aiMealDraft.isEnabled, {}),
+      draft: useAction(api.aiMealDraft.draft),
+      createWidget: useMutation(api.widgets.create),
+    }),
+    { wrapper },
+  )
+
+  expect(result.current.aiEnabled).toBe(false)
+  await expect(
+    result.current.draft({ text: 'two eggs', locale: 'en' }),
+  ).rejects.toThrow('Sign up to use this')
+  await expect(result.current.createWidget({ personId: alex })).rejects.toThrow(
+    'Sign up to use this',
+  )
+})

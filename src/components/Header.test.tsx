@@ -8,7 +8,7 @@ const { consent } = vi.hoisted(() => ({ consent: vi.fn() }))
 vi.mock('@/integrations/clerk/config', () => ({ isClerkConfigured: true }))
 vi.mock('@/integrations/convex/config', () => ({ isConvexConfigured: true }))
 vi.mock('@clerk/react', () => ({
-  Show: ({ children }: { children: ReactNode }) => children,
+  ClerkLoaded: ({ children }: { children: ReactNode }) => children,
 }))
 vi.mock('../integrations/clerk/header-user.tsx', () => ({
   default: () => null,

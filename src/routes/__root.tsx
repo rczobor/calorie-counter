@@ -39,7 +39,9 @@ import ConvexProvider, {
 import { convexUrl, isConvexConfigured } from '../integrations/convex/config'
 import { ThemeProvider } from '../components/theme-provider'
 import { Button } from '../components/ui/button'
-import { isE2eMockMode } from '../testing/e2e/config'
+import { isE2eMockMode, useE2eSignedOut } from '../testing/e2e/config'
+import { DemoMode } from '@/features/demo/demo-mode'
+import { readInvitationToken } from '@/features/households/household-invitation'
 import { markStartup } from '@/lib/startup-timing'
 import { AccountLocaleSync } from '@/features/language/language-setting'
 import {
@@ -191,6 +193,11 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         state.location.pathname,
       ),
   })
+  // Signing in is the point of these links, so they skip the demo.
+  const demoAllowed = useRouterState({
+    select: (state) =>
+      state.location.pathname !== '/connect' && !readInvitationToken(),
+  })
   // Readable before sign-in and before consent.
   const publicPage = useRouterState({
     select: (state) =>
@@ -257,7 +264,15 @@ function RootDocument({ children }: { children: React.ReactNode }) {
                     {publicPage ? (
                       children
                     ) : (
-                      <AuthGate>
+                      <AuthGate
+                        demo={
+                          demoAllowed ? (
+                            <HouseholdProvider accountPage={accountPage}>
+                              {children}
+                            </HouseholdProvider>
+                          ) : undefined
+                        }
+                      >
                         <AccountLocaleSync />
                         <ConsentGate>
                           <HouseholdProvider accountPage={accountPage}>
@@ -315,10 +330,23 @@ function MaintenanceScreen() {
   )
 }
 
-export function AuthGate({ children }: { children: React.ReactNode }) {
+export function AuthGate({
+  children,
+  demo,
+}: {
+  children: React.ReactNode
+  /** What a signed-out visitor sees instead, on sample data; without it, a
+   * sign-in prompt. */
+  demo?: React.ReactNode
+}) {
   const t = useMessages(messages)
+  const e2eSignedOut = useE2eSignedOut()
   if (isE2eMockMode) {
-    return <ConvexAuthReady>{children}</ConvexAuthReady>
+    return e2eSignedOut && demo ? (
+      <DemoMode>{demo}</DemoMode>
+    ) : (
+      <ConvexAuthReady>{children}</ConvexAuthReady>
+    )
   }
 
   if (!isClerkConfigured) {
@@ -353,23 +381,27 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           <ConvexAuthReady>{children}</ConvexAuthReady>
         </Show>
         <Show when="signed-out">
-          <AuthStatusCard
-            title={t.signInTitle}
-            description={t.signInDescription}
-            action={
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <SignInButton mode="modal">
-                  <Button>{t.signIn}</Button>
-                </SignInButton>
-                <Link
-                  to="/privacy"
-                  className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-2"
-                >
-                  {t.privacyNotice}
-                </Link>
-              </div>
-            }
-          />
+          {demo ? (
+            <DemoMode>{demo}</DemoMode>
+          ) : (
+            <AuthStatusCard
+              title={t.signInTitle}
+              description={t.signInDescription}
+              action={
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <SignInButton mode="modal">
+                    <Button>{t.signIn}</Button>
+                  </SignInButton>
+                  <Link
+                    to="/privacy"
+                    className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-2"
+                  >
+                    {t.privacyNotice}
+                  </Link>
+                </div>
+              }
+            />
+          )}
         </Show>
       </ClerkLoaded>
     </>

@@ -1,5 +1,5 @@
-// A fuller synthetic data set for design reviews, selected with
-// VITE_E2E_SCENARIO=design in e2e mode. Its shape follows real use: an
+// A fuller synthetic data set for the signed-out demo and for design reviews
+// (VITE_E2E_SCENARIO=design in e2e mode). Its shape follows real use: an
 // assistant logs most meals, often with descriptive names; most meals hold one
 // or two foods, with the occasional six-item plate; batch-cooked dishes are
 // eaten over several days; most days end slightly over goal; nothing was
@@ -13,9 +13,9 @@ import {
   createCookedFoodDoc,
   createIngredientDoc,
 } from '@/tests/factories'
-import type { MockState } from './convex-react-adapter'
+import type { FakeState } from './fake-backend'
 
-type MockTemplate = MockState['templates'][number]
+type MockTemplate = FakeState['templates'][number]
 
 // Mirrors describeTemplate in convex/mcpFoodReuse.ts.
 export function withMacroStatus(
@@ -522,12 +522,12 @@ function dateKey(date: Date) {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
-export function createDesignData(
+export function createSampleData(
   now: number,
   ownerUserId: Id<'users'>,
   householdId: Id<'households'>,
 ): Pick<
-  MockState,
+  FakeState,
   'dashboard' | 'mealDetails' | 'templates' | 'savedFoodArchived' | 'weights'
 > {
   const today = new Date(now)
@@ -667,7 +667,7 @@ export function createDesignData(
   }
 
   const mealDocs: Array<Doc<'meals'>> = []
-  const mealDetails: MockState['mealDetails'] = {}
+  const mealDetails: FakeState['mealDetails'] = {}
   function addMeal(
     personId: Id<'people'>,
     daysAgo: number,
