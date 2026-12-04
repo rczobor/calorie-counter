@@ -78,7 +78,6 @@ jobs:
             commit. Read these first:
 
             - AGENTS.md: the repository's rules.
-            - convex/_generated/ai/guidelines.md, if the diff changes convex/.
             - pr-context/description.md: the title and description.
             - pr-context/changes.diff: the full diff. Read all of it, in parts if it is long.
             - pr-context/earlier-comments.jsonl: earlier review comments.
