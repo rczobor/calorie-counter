@@ -52,5 +52,5 @@ it('invites signing up, and says so again once a meal would be lost', async () =
   expect(openSignIn).toHaveBeenCalledOnce()
 
   fireEvent.click(screen.getByRole('button', { name: 'Log in demo' }))
-  expect(await screen.findByText('Your meal isn’t saved')).toBeTruthy()
+  expect(await screen.findByText('Demo · meals aren’t kept')).toBeTruthy()
 })
