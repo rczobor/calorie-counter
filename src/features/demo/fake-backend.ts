@@ -49,6 +49,8 @@ type CreateMealItem = (
       ignoreCalories: boolean
       consumedWeightGrams: number
       saveToCatalog?: boolean
+      /** Per 100 g; null clears them. */
+      macros?: MacroGrams | null
     }
   | {
       sourceType: 'cookedFood'
@@ -59,11 +61,23 @@ type CreateMealItem = (
       sourceType: 'fixedCalories'
       name: string
       calories: number
+      /** For the whole item; null clears them. */
+      macros?: MacroGrams | null
     }
 ) & {
   notes?: string | null
   nutritionProvenance?: Doc<'mealItems'>['nutritionProvenance'] | null
 }
+
+type MacroGrams = { proteinG: number; carbsG: number; fatG: number }
+
+/** Only the grams of catalog macros, which also carry their evidence. */
+const gramsOf = (macros: MacroGrams | undefined) =>
+  macros && {
+    proteinG: macros.proteinG,
+    carbsG: macros.carbsG,
+    fatG: macros.fatG,
+  }
 
 type CreateMealArgs = {
   personId: Id<'people'>
@@ -278,6 +292,7 @@ function createMealItemDocument(
       ...common,
       sourceType: 'fixedCalories',
       nameSnapshot: item.name,
+      macrosSnapshot: item.macros ?? undefined,
     }
   }
   if (item.sourceType === 'customByWeight') {
@@ -289,6 +304,7 @@ function createMealItemDocument(
       kcalPer100Snapshot: item.kcalPer100,
       kcalBasisUnitSnapshot: 'g',
       ignoreCaloriesSnapshot: item.ignoreCalories,
+      macrosSnapshot: item.macros ?? undefined,
     }
   }
   if (item.sourceType === 'ingredient') {
@@ -304,6 +320,7 @@ function createMealItemDocument(
       kcalPer100Snapshot: ingredient?.kcalPer100 ?? 0,
       kcalBasisUnitSnapshot: ingredient?.kcalBasisUnit ?? 'g',
       ignoreCaloriesSnapshot: ingredient?.ignoreCalories ?? false,
+      macrosSnapshot: gramsOf(ingredient?.macros),
     }
   }
   const cookedFood = state.dashboard.cookedFoods.find(
@@ -318,6 +335,7 @@ function createMealItemDocument(
     kcalPer100Snapshot: cookedFood?.kcalPer100 ?? 0,
     kcalBasisUnitSnapshot: 'g',
     ignoreCaloriesSnapshot: false,
+    macrosSnapshot: gramsOf(cookedFood?.macros),
   }
 }
 
@@ -344,19 +362,20 @@ function withSavedIngredients(
   items: readonly CreateMealItem[],
   createdAt: number,
 ) {
-  const ingredients = [...state.dashboard.ingredients]
+  // As the server: one new food per distinct entry in this save, even when
+  // the catalog already has a food with that name.
+  const added = new Map<string, Doc<'ingredients'>>()
   items.forEach((item, index) => {
     if (item.sourceType !== 'customByWeight' || !item.saveToCatalog) return
     const name = item.name.trim()
-    if (
-      ingredients.some(
-        (ingredient) =>
-          !ingredient.archived &&
-          ingredient.name.toLowerCase() === name.toLowerCase(),
-      )
-    )
-      return
-    ingredients.push(
+    const key = [
+      name.toLowerCase(),
+      item.kcalPer100,
+      item.ignoreCalories ? 'ignore' : 'count',
+    ].join('::')
+    if (added.has(key)) return
+    added.set(
+      key,
       createIngredientDoc(`e2e-ingredient-${state.nextId}-${index}`, name, {
         ownerUserId,
         householdId,
@@ -366,6 +385,7 @@ function withSavedIngredients(
       }),
     )
   })
+  const ingredients = [...state.dashboard.ingredients, ...added.values()]
   return ingredients
 }
 
@@ -1308,7 +1328,20 @@ export function runMutation(
               : 0,
           notes: item.notes ?? undefined,
         }
-      return createMealItemDocument(state, item, i, input.mealId, Date.now())
+      const created = createMealItemDocument(
+        state,
+        item,
+        i,
+        input.mealId,
+        Date.now(),
+      )
+      // Omitted macros on a kept custom item keep the recorded ones.
+      return (item.sourceType === 'customByWeight' ||
+        item.sourceType === 'fixedCalories') &&
+        existing?.sourceType === item.sourceType &&
+        item.macros === undefined
+        ? { ...created, macrosSnapshot: existing.macrosSnapshot }
+        : created
     })
     const meal = {
       ...current,

@@ -407,3 +407,74 @@ it('applies a name change and “This is me” together', () => {
     store.getSnapshot().dashboard.people.find((p) => p._id === other._id)?.name,
   ).toBe('Renamed')
 })
+
+it('keeps recorded macros on a renamed meal and counts catalog macros on a new one', () => {
+  const store = createFakeStore(createDemoState(now))
+  const shake = Object.values(store.getSnapshot().mealDetails).find(
+    ({ meal }) => meal.name === 'Protein shake',
+  )
+  if (!shake) throw new Error('Sample data needs the protein shake.')
+  runMutation(store, 'nutrition:updateMeal', {
+    mealId: shake.meal._id,
+    expectedEditRevision: shake.meal.editRevision ?? 0,
+    expectedMealItemIds: shake.items.map((item) => item._id),
+    personId: shake.meal.personId,
+    eatenOn: shake.meal.eatenOn,
+    name: 'Renamed shake',
+    items: shake.items.map((item) => ({
+      sourceType: 'fixedCalories',
+      existingMealItemId: item._id,
+      name: item.nameSnapshot,
+      calories: item.caloriesSnapshot,
+    })),
+  })
+  expect(
+    store.getSnapshot().mealDetails[shake.meal._id].meal.macros?.proteinG,
+  ).toBeCloseTo(shake.meal.macros?.proteinG ?? NaN)
+
+  const banana = store
+    .getSnapshot()
+    .dashboard.ingredients.find((item) => item.name === 'Banana')
+  if (!banana?.macros)
+    throw new Error('Sample data needs a banana with macros.')
+  const mealId = runMutation(store, 'nutrition:createMeal', {
+    personId: alex,
+    eatenOn: today,
+    items: [
+      {
+        sourceType: 'ingredient',
+        ingredientId: banana._id,
+        consumedWeightGrams: 100,
+      },
+    ],
+  }) as Id<'meals'>
+  expect(
+    store.getSnapshot().mealDetails[mealId].meal.macros?.proteinG,
+  ).toBeCloseTo(banana.macros.proteinG)
+})
+
+it('saves a custom food even when the catalog has one with that name', () => {
+  const store = createFakeStore(createDemoState(now))
+  runMutation(store, 'nutrition:createMeal', {
+    personId: alex,
+    eatenOn: today,
+    items: [
+      {
+        sourceType: 'customByWeight',
+        name: 'Banana',
+        kcalPer100: 120,
+        ignoreCalories: false,
+        consumedWeightGrams: 50,
+        saveToCatalog: true,
+      },
+    ],
+  })
+  expect(
+    (
+      readQuery(store.getSnapshot(), 'catalog:searchIngredients', {
+        search: 'Banana',
+        archived: false,
+      }) as Array<{ kcalPer100: number }>
+    ).map((row) => row.kcalPer100),
+  ).toContain(120)
+})
