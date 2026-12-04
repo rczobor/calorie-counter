@@ -193,10 +193,8 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         state.location.pathname,
       ),
   })
-  // Signing in is the point of these links, so they skip the demo.
   const demoAllowed = useRouterState({
-    select: (state) =>
-      state.location.pathname !== '/connect' && !readInvitationToken(),
+    select: (state) => allowsDemo(state.location),
   })
   // Readable before sign-in and before consent.
   const publicPage = useRouterState({
@@ -327,6 +325,17 @@ function MaintenanceScreen() {
         </CardHeader>
       </Card>
     </main>
+  )
+}
+
+/** Signing in is the point of assistant connection links, household
+ * invitations and assistant links to a household's data, so they skip the
+ * demo. */
+export function allowsDemo(location: { pathname: string; searchStr: string }) {
+  return (
+    location.pathname !== '/connect' &&
+    !readInvitationToken() &&
+    !new URLSearchParams(location.searchStr).has('householdId')
   )
 }
 

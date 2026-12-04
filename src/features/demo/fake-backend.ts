@@ -538,12 +538,30 @@ export function readPage(
   return []
 }
 
+// Each search answers from the list it filters by name.
+const searchedLists: Partial<Record<string, string>> = {
+  'catalog:searchFoodGroups': 'catalog:listFoodGroups',
+  'catalog:searchIngredients': 'catalog:listIngredients',
+  'catalog:searchRecipes': 'catalog:listRecipes',
+  'cooking:searchCookedFoods': 'cooking:listCookedFoods',
+  'cooking:searchCookedFoodsBySession': 'cooking:listCookedFoodsForSession',
+  'cooking:searchSessions': 'cooking:listSessions',
+}
+
 /** A query's result, or undefined for one the stand-in doesn't answer. */
 export function readQuery(
   snapshot: FakeState,
   functionName: string,
   args: object,
 ): unknown {
+  const listName = searchedLists[functionName]
+  if (listName) {
+    const { search, ...listArgs } = args as { search: string }
+    const term = search.toLowerCase()
+    return readPage(snapshot, listName, listArgs).filter((row) =>
+      (row as { name: string }).name.toLowerCase().includes(term),
+    )
+  }
   if (functionName === 'households:list') return snapshot.households
   if (functionName === 'households:members')
     return [{ _id: 'e2e-member', name: 'Alex', role: 'admin', isYou: true }]
@@ -1050,6 +1068,8 @@ export function runMutation(
         0,
       ),
       itemCount: items.length,
+      // Demo items carry no macros, so the seeded total no longer applies.
+      macros: undefined,
       editRevision: (current.editRevision ?? 0) + 1,
     }
     publish({

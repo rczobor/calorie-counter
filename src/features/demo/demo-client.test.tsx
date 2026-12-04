@@ -80,3 +80,52 @@ it('keeps AI and account-only features out of the demo', async () => {
     'Sign up to use this',
   )
 })
+
+it('searches sample foods and drops macros an edit replaces', async () => {
+  const store = createFakeStore(createDemoState(now))
+  const meal = store
+    .getSnapshot()
+    .dashboard.meals.find((m) => m.personId === alex && m.macros)
+  if (!meal) throw new Error('Sample data needs a meal with macros.')
+  const { result } = renderHook(
+    () => ({
+      found: useQuery(api.cooking.searchCookedFoods, {
+        archived: false,
+        search: 'chili',
+      }),
+      day: useQuery(api.meals.getDayNutrition, {
+        personId: alex,
+        eatenOn: meal.eatenOn,
+      }),
+      updateMeal: useMutation(api.nutrition.updateMeal),
+    }),
+    {
+      wrapper: ({ children }) => (
+        <ConvexProvider client={createDemoClient(store)}>
+          {children}
+        </ConvexProvider>
+      ),
+    },
+  )
+
+  expect(result.current.found?.map((food) => food.name)).toEqual([
+    'Chili con carne',
+  ])
+  const proteinBefore = result.current.day?.macros?.proteinG ?? 0
+
+  await act(() =>
+    result.current.updateMeal({
+      mealId: meal._id,
+      personId: alex,
+      eatenOn: meal.eatenOn,
+      expectedEditRevision: meal.editRevision ?? 0,
+      expectedMealItemIds: [],
+      items: [{ sourceType: 'fixedCalories', name: 'Apple', calories: 80 }],
+    }),
+  )
+  await waitFor(() =>
+    expect(result.current.day?.macros?.proteinG ?? 0).toBeCloseTo(
+      proteinBefore - (meal.macros?.proteinG ?? 0),
+    ),
+  )
+})
