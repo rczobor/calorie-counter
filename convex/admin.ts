@@ -353,7 +353,7 @@ async function countGoalDays(
       partial = true
       continue
     }
-    const [person, history] = await Promise.all([
+    const [person, history, firstGoal] = await Promise.all([
       ctx.db.get(row.personId),
       ctx.db
         .query('personGoalHistory')
@@ -365,13 +365,16 @@ async function countGoalDays(
         )
         .order('desc')
         .take(MAX_GOAL_ROWS),
+      ctx.db
+        .query('personGoalHistory')
+        .withIndex('by_householdId_and_personId_and_effectiveDate', (q) =>
+          q.eq('householdId', row.householdId).eq('personId', row.personId),
+        )
+        .first(),
     ])
     goalsByPerson.set(row.personId, {
       // Days before the first goal row keep that first goal.
-      fallback:
-        history[history.length - 1]?.goalKcal ??
-        person?.currentDailyGoalKcal ??
-        0,
+      fallback: firstGoal?.goalKcal ?? person?.currentDailyGoalKcal ?? 0,
       history,
     })
   }
