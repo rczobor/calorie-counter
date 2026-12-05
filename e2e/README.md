@@ -1,7 +1,7 @@
 # Browser smoke tests
 
-`pnpm run test:e2e` starts Vite in the committed `e2e` mode and runs the real
-dashboard route in Chromium. That mode sets `VITE_E2E_MOCKS=true`, bypasses the
+`pnpm run test:e2e` builds the app in the committed `e2e` mode, serves the
+build and runs the real dashboard route in Chromium. That mode sets `VITE_E2E_MOCKS=true`, bypasses the
 external Clerk gate, and aliases only Convex's React transport to
 `src/testing/e2e/convex-react-adapter.tsx`.
 
@@ -21,7 +21,7 @@ exercises the real router, dashboard, form controls, table, toast, and
 client-side calculations; it is not a separate test page.
 
 The mock flag defaults to off, `.env.e2e` contains no secrets, and Vite refuses
-to create a production build while the flag is enabled. Run live Clerk/Convex
+to build with the flag on Vercel, so no deployment carries the adapter. Run live Clerk/Convex
 integration checks separately against a disposable deployment.
 
 ## Run and review
@@ -31,11 +31,12 @@ Use the Node version declared in `package.json`, then run
 no environment file. Install Chromium once when missing with
 `pnpm exec playwright install chromium`.
 
-`pnpm run test:e2e` uses one worker in both local and CI runs. A setup project
-waits for the hydrated, seeded app before the workflow tests start, separating
-cold compilation failures from normal five-second UI assertions. Playwright
-starts and stops its own server and refuses to reuse an occupied port. Run a
-focused flow with `pnpm run test:e2e -- e2e/layout.spec.ts`.
+`pnpm run test:e2e` runs tests in parallel against a fresh build; the dev
+server's on-demand compilation timed out under parallel workers, and a built app
+also tests the code splitting that ships. A test that intercepts a lazily loaded
+module matches its built chunk (`/assets/calendar-<hash>.js`). Playwright starts
+and stops its own server and refuses to reuse an occupied port. Run a focused
+flow with `pnpm run test:e2e -- e2e/layout.spec.ts`.
 
 For visual iteration, `pnpm run dev:e2e` serves these same real components and
 synthetic households at `http://127.0.0.1:4173/`. Stop that manual server before

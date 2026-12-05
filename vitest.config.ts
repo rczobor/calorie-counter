@@ -17,6 +17,9 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html'],
+      // Listing the sources counts a file no test loads as 0% instead of
+      // leaving it out, so the per-file floor below catches it.
+      include: ['src/**/*.{ts,tsx}', 'convex/**/*.ts', 'scripts/**/*.ts'],
       exclude: [
         'convex/_generated/**',
         // Deployment/auth configuration is validated by Convex deploy and the
@@ -71,6 +74,9 @@ export default defineConfig({
         branches: 70,
         functions: 75,
         lines: 80,
+        // Every file must also clear a low floor, so a well-tested area can't
+        // hide an untested file in the totals.
+        perFile: { statements: 20, branches: 10, functions: 20, lines: 20 },
       },
     },
   },
