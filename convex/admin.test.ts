@@ -398,6 +398,41 @@ describe('usage dashboard', () => {
     })
   })
 
+  it('counts days before the first goal against that goal, not the current one', async () => {
+    const t = createConvexTest()
+    const admin = asTestUser(t)
+    await admin.query(api.admin.isSuperAdmin, {})
+    const adminId = await testUserId(t)
+    const householdId = testHouseholdId(t)
+    const personId = await insertPerson(t)
+    process.env.SUPER_ADMIN_USER_IDS = adminId
+    await t.run(async (ctx) => {
+      // Created today with 2000, then changed to 2600 the same day.
+      for (const goalKcal of [2000, 2600])
+        await ctx.db.insert('personGoalHistory', {
+          ownerUserId: adminId,
+          householdId,
+          personId,
+          effectiveDate: today,
+          goalKcal,
+          createdAt: Date.now(),
+        })
+      await ctx.db.patch(personId, { currentDailyGoalKcal: 2600 })
+      await ctx.db.insert('dailySummaries', {
+        ownerUserId: adminId,
+        householdId,
+        personId,
+        eatenOn: day(-1),
+        consumedCalories: 2000,
+        mealCount: 1,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      })
+    })
+    const result = await admin.query(api.admin.engagement, { today })
+    expect(result.totals.goalDays).toEqual({ under: 0, near: 1, over: 0 })
+  })
+
   it('rejects a malformed date', async () => {
     const t = createConvexTest()
     const admin = asTestUser(t)
