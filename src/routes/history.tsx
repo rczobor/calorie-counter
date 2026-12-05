@@ -610,7 +610,7 @@ function getEffectiveGoalKcal(
   let effectiveGoal: Goal | undefined
   // Days before the first goal row keep that first goal: the range's history
   // holds the row in force at its start, so with none, its earliest row is
-  // the person's first.
+  // the person's first (the earliest saved on its date, as the server picks).
   let firstGoal: Goal | undefined
   for (const entry of goalHistory) {
     if (entry.personId !== person._id) continue
@@ -618,7 +618,7 @@ function getEffectiveGoalKcal(
       firstGoal === undefined ||
       entry.effectiveDate < firstGoal.effectiveDate ||
       (entry.effectiveDate === firstGoal.effectiveDate &&
-        entry._creationTime > firstGoal._creationTime)
+        entry._creationTime < firstGoal._creationTime)
     )
       firstGoal = entry
     if (entry.effectiveDate > dateKey) {
