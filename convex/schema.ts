@@ -74,7 +74,8 @@ export default defineSchema({
     createdAt: v.number(),
   })
     .index('by_tokenHash', ['tokenHash'])
-    .index('by_userId_and_householdId', ['userId', 'householdId']),
+    .index('by_userId_and_householdId', ['userId', 'householdId'])
+    .index('by_householdId', ['householdId']),
   mcpSavedFoods: defineTable({
     foodIdentity: v.optional(foodIdentityValidator),
     identityKey: v.optional(v.string()),
@@ -148,7 +149,8 @@ export default defineSchema({
     revokedAt: v.optional(v.number()),
   })
     .index('by_tokenHash', ['tokenHash'])
-    .index('by_householdId', ['householdId']),
+    .index('by_householdId', ['householdId'])
+    .index('by_createdByUserId', ['createdByUserId']),
   mcpOperations: defineTable({
     ownerUserId: v.id('users'),
     householdId: v.optional(v.id('households')),

@@ -1,5 +1,5 @@
 // @vitest-environment edge-runtime
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { api, internal } from './_generated/api'
 import {
   asTestUser,
@@ -25,6 +25,11 @@ async function fixture() {
 
 describe('dated browser nutrition', () => {
   it('uses the effective goal and complete saved totals independently of meal pages', async () => {
+    // Goal changes apply from today, and the test clock only moves forward.
+    vi.useFakeTimers({
+      now: new Date('2026-11-01T12:00:00Z'),
+      toFake: ['Date'],
+    })
     const { user, personId } = await fixture()
     await user.mutation(api.nutrition.updatePersonGoal, {
       personId,
@@ -32,6 +37,7 @@ describe('dated browser nutrition', () => {
       goalKcal: 2300,
       effectiveDate: '2026-11-01',
     })
+    vi.useRealTimers()
     for (const calories of [350, 450])
       await user.mutation(api.nutrition.createMeal, {
         personId,

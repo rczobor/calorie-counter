@@ -8,6 +8,7 @@ import {
   type MutationCtx,
 } from './_generated/server'
 import {
+  findPersonalHousehold,
   findUserId,
   listMemberships,
   requireAuthenticatedUser,
@@ -22,7 +23,6 @@ import { HINTS } from './lib/hints'
 
 const MAX_HOUSEHOLDS = 10
 const MAX_MEMBERS = 20
-const MAX_INVITATIONS = 200
 const MAX_CONSENTS = 100
 /** Rows deleted per scheduled batch, small enough for any table's documents. */
 const BATCH = 200
@@ -35,11 +35,13 @@ type Rows = Promise<Array<{ _id: Id<TableNames> }>>
 const householdTables: Array<
   (db: Db, householdId: Id<'households'>, limit: number) => Rows
 > = [
+  // Former members' widgets name the household's people.
   (db, id, limit) =>
     db
-      .query('mealItems')
-      .withIndex('by_householdId_and_mealId', (q) => q.eq('householdId', id))
+      .query('widgetTokens')
+      .withIndex('by_householdId', (q) => q.eq('householdId', id))
       .take(limit),
+  // Templates and saved foods name the meal items they came from.
   (db, id, limit) =>
     db
       .query('mealTemplates')
@@ -49,6 +51,11 @@ const householdTables: Array<
     db
       .query('mcpSavedFoods')
       .withIndex('by_householdId_and_name', (q) => q.eq('householdId', id))
+      .take(limit),
+  (db, id, limit) =>
+    db
+      .query('mealItems')
+      .withIndex('by_householdId_and_mealId', (q) => q.eq('householdId', id))
       .take(limit),
   (db, id, limit) =>
     db
@@ -175,16 +182,6 @@ async function leaveHousehold(
       )._id,
       { role: 'admin' },
     )
-  const household = await ctx.db.get(householdId)
-  if (household?.personalOwnerUserId === userId)
-    await ctx.db.patch(householdId, { personalOwnerUserId: undefined })
-  const invitations = await ctx.db
-    .query('householdInvitations')
-    .withIndex('by_householdId', (q) => q.eq('householdId', householdId))
-    .take(MAX_INVITATIONS)
-  for (const invitation of invitations)
-    if (invitation.createdByUserId === userId)
-      await ctx.db.delete(invitation._id)
 }
 
 /**
@@ -210,6 +207,10 @@ export const deleteMyAccount = mutation({
     if (!userId) return null
     for (const membership of await listMemberships(ctx, userId, MAX_HOUSEHOLDS))
       await leaveHousehold(ctx, userId, membership)
+    // Also when another admin removed them from it earlier.
+    const personal = await findPersonalHousehold(ctx, userId)
+    if (personal)
+      await ctx.db.patch(personal._id, { personalOwnerUserId: undefined })
     const settings = await Promise.all([
       ctx.db
         .query('userPreferences')
@@ -238,6 +239,10 @@ export const deleteMyAccount = mutation({
     for (const row of hints) await ctx.db.delete(row._id)
     await ctx.db.delete(userId)
     await ctx.scheduler.runAfter(0, internal.account.deleteOperations, {
+      userId,
+    })
+    // Already unusable: accepting one checks its creator is still an admin.
+    await ctx.scheduler.runAfter(0, internal.account.deleteInvitations, {
       userId,
     })
     return null
@@ -283,6 +288,24 @@ export const deleteOperations = internalMutation({
     for (const row of batch) await ctx.db.delete(row._id)
     if (batch.length === BATCH)
       await ctx.scheduler.runAfter(0, internal.account.deleteOperations, {
+        userId,
+      })
+    return null
+  },
+})
+
+/** Deletes the invitations a deleted account created, in batches. */
+export const deleteInvitations = internalMutation({
+  args: { userId: v.id('users') },
+  returns: v.null(),
+  handler: async (ctx, { userId }) => {
+    const batch = await ctx.db
+      .query('householdInvitations')
+      .withIndex('by_createdByUserId', (q) => q.eq('createdByUserId', userId))
+      .take(BATCH)
+    for (const row of batch) await ctx.db.delete(row._id)
+    if (batch.length === BATCH)
+      await ctx.scheduler.runAfter(0, internal.account.deleteInvitations, {
         userId,
       })
     return null

@@ -28,6 +28,7 @@ import {
 import {
   fillMealItemMacros,
   getEditRevision,
+  nextEditRevision,
   normalizeNutritionProvenance,
 } from './nutrition'
 import type { macrosValidator } from './validators'
@@ -64,7 +65,12 @@ async function loadFood(
       },
       ignoreCalories: food.ignoreCalories,
       macros: food.macros ?? null,
-      save: (macros: Macros) => ctx.db.patch(food._id, { macros }),
+      // A new revision makes open edits and previews of the food refetch.
+      save: (macros: Macros) =>
+        ctx.db.patch(food._id, {
+          macros,
+          editRevision: nextEditRevision(food, 'Ingredient'),
+        }),
     }
   }
   if (kind === 'cookedFood') {
@@ -85,7 +91,11 @@ async function loadFood(
       },
       ignoreCalories: false,
       macros: food.macros ?? null,
-      save: (macros: Macros) => ctx.db.patch(food._id, { macros }),
+      save: (macros: Macros) =>
+        ctx.db.patch(food._id, {
+          macros,
+          editRevision: nextEditRevision(food, 'Cooked food'),
+        }),
     }
   }
   const id = ctx.db.normalizeId('mcpSavedFoods', foodId)

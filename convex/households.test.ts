@@ -417,7 +417,7 @@ describe('household sharing', () => {
         personId: robiId,
         expectedEditRevision: 0,
         name: 'Renamed',
-        effectiveDate: '2026-04-05',
+        effectiveDate: new Date().toISOString().slice(0, 10),
         linkedToMe: true,
       }),
     ).rejects.toThrow('another member')

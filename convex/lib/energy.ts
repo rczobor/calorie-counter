@@ -109,12 +109,16 @@ export function formulaMaintenance(
 ): Estimate {
   const equation = EQUATIONS[profile.sex]
   const [intercept, perCm, perKg] = equation.levels[profile.activity]
+  const kcal =
+    intercept -
+    equation.age * ageInYearOf(profile.birthYear, date) +
+    perCm * profile.heightCm +
+    perKg * weightKg
+  // The equations come from adults of ordinary size and fall below any real
+  // need, even below zero, for tiny or very old bodies. No goal goes below
+  // the minimum either.
   return {
-    kcal:
-      intercept -
-      equation.age * ageInYearOf(profile.birthYear, date) +
-      perCm * profile.heightCm +
-      perKg * weightKg,
+    kcal: Math.max(MIN_GOAL_KCAL[profile.sex], kcal),
     uncertaintyKcal: equation.rmse,
   }
 }
@@ -461,11 +465,7 @@ export function estimateFromLogs({
       return day >= firstDay && day < lastDay
     }),
   )
-  if (
-    complete.length < MIN_LOGGED_DAYS ||
-    weights.length < MIN_WEIGH_INS ||
-    weighInSpanDays < MIN_WEIGH_IN_SPAN_DAYS
-  ) {
+  const learning = (): CheckInEstimate => {
     const window = splitByCompleteness(intake)
     return {
       status: 'learning',
@@ -475,11 +475,20 @@ export function estimateFromLogs({
       incompleteDays: window.incompleteDays,
     }
   }
+  if (
+    complete.length < MIN_LOGGED_DAYS ||
+    weights.length < MIN_WEIGH_INS ||
+    weighInSpanDays < MIN_WEIGH_IN_SPAN_DAYS
+  )
+    return learning()
 
   const averageIntakeKcal =
     complete.reduce((sum, day) => sum + day.kcal, 0) / complete.length
   const trend = weightTrend(weights)
   const measuredKcal = averageIntakeKcal - trend.kgPerDay * KCAL_PER_KG
+  // No one maintains on nothing: the logs or weigh-ins are wrong, so keep
+  // learning rather than show the number.
+  if (measuredKcal <= 0) return learning()
   const measuredUncertainty = Math.hypot(
     trend.standardError * KCAL_PER_KG,
     (WATER_SHIFT_KG * KCAL_PER_KG) / weighInSpanDays,

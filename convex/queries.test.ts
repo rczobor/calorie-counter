@@ -428,6 +428,8 @@ describe('nutrition scoped queries', () => {
   })
 
   it('returns the latest goal before a history range, not the oldest goal', async () => {
+    // Goal changes apply from today, and the test clock only moves forward.
+    vi.setSystemTime(new Date('2026-01-01T12:00:00Z'))
     const t = createConvexTest()
     const user = asTestUser(t)
     const personId = await user.mutation(api.nutrition.createPerson, {
@@ -435,12 +437,14 @@ describe('nutrition scoped queries', () => {
       currentDailyGoalKcal: 1800,
       effectiveDate: '2026-01-01',
     })
+    vi.setSystemTime(new Date('2026-02-01T12:00:00Z'))
     await user.mutation(api.nutrition.updatePersonGoal, {
       personId,
       expectedEditRevision: await readEditRevision(t, personId),
       goalKcal: 1900,
       effectiveDate: '2026-02-01',
     })
+    vi.setSystemTime(new Date('2026-03-01T12:00:00Z'))
     await user.mutation(api.nutrition.updatePersonGoal, {
       personId,
       expectedEditRevision: await readEditRevision(t, personId),

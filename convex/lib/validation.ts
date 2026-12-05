@@ -129,6 +129,29 @@ export function normalizeRequiredDate(value: string, fieldName: string) {
   return trimmed
 }
 
+const HOUR_MS = 3_600_000
+
+/**
+ * Whether `day` is the local date somewhere on Earth at `now` (UTC−12 to
+ * UTC+14). The server can't know the caller's zone, so this is as close to
+ * "today" as it can check.
+ */
+export function isTodaySomewhere(day: string, now = Date.now()) {
+  const earliest = new Date(now - 12 * HOUR_MS).toISOString().slice(0, 10)
+  const latest = new Date(now + 14 * HOUR_MS).toISOString().slice(0, 10)
+  return day >= earliest && day <= latest
+}
+
+/** A goal change applies from today, so earlier days keep their goals. */
+export function normalizeTodayDate(value: string, fieldName: string) {
+  const day = normalizeRequiredDate(value, fieldName)
+  if (!isTodaySomewhere(day))
+    throw new DomainError(
+      `${fieldName} must be today: goal changes apply from today and earlier days keep their goals.`,
+    )
+  return day
+}
+
 export function assertHistoryRange(startDate: string, endDate: string) {
   if (startDate > endDate) {
     throw new DomainError('Start date must be on or before end date.')

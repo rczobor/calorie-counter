@@ -608,8 +608,20 @@ function getEffectiveGoalKcal(
   dateKey: string,
 ) {
   let effectiveGoal: Goal | undefined
+  // Days before the first goal row keep that first goal: the range's history
+  // holds the row in force at its start, so with none, its earliest row is
+  // the person's first (the earliest saved on its date, as the server picks).
+  let firstGoal: Goal | undefined
   for (const entry of goalHistory) {
-    if (entry.personId !== person._id || entry.effectiveDate > dateKey) {
+    if (entry.personId !== person._id) continue
+    if (
+      firstGoal === undefined ||
+      entry.effectiveDate < firstGoal.effectiveDate ||
+      (entry.effectiveDate === firstGoal.effectiveDate &&
+        entry._creationTime < firstGoal._creationTime)
+    )
+      firstGoal = entry
+    if (entry.effectiveDate > dateKey) {
       continue
     }
     if (
@@ -622,7 +634,11 @@ function getEffectiveGoalKcal(
     }
   }
 
-  return effectiveGoal?.goalKcal ?? person.currentDailyGoalKcal
+  return (
+    effectiveGoal?.goalKcal ??
+    firstGoal?.goalKcal ??
+    person.currentDailyGoalKcal
+  )
 }
 
 function getInclusiveDayCount(startDate: string, endDate: string) {

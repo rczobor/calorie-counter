@@ -22,7 +22,6 @@ import {
 } from './validators'
 import {
   combineMacroTotals,
-  isZeroMacroTotals,
   normalizeMacroGrams,
   macroGrams,
   normalizeMacroGoals,
@@ -55,10 +54,12 @@ import {
   MAX_INSTRUCTIONS_LENGTH,
   MAX_NAME_LENGTH,
   MAX_NOTES_LENGTH,
+  MAX_RELATED_ROWS,
   normalizeKcalPer100,
   normalizeNullableText,
   normalizeOptionalText,
   normalizeRequiredDate,
+  normalizeTodayDate,
   normalizeRequiredText,
   type NutritionUnit,
 } from './lib/validation'
@@ -160,7 +161,10 @@ export function assertExpectedEditRevision(
   }
 }
 
-function nextEditRevision(record: { editRevision?: number }, itemName: string) {
+export function nextEditRevision(
+  record: { editRevision?: number },
+  itemName: string,
+) {
   return assertSafeDerivedInteger(
     getEditRevision(record, itemName) + 1,
     `${itemName} edit revision`,
@@ -2055,60 +2059,62 @@ export function calculateDailySummaryChange(
   }
 }
 
-async function adjustDailySummary(
+// Recomputes a day's summary from its meals instead of applying deltas, so
+// float error never accumulates and the summary is always a pure function of
+// the day's non-archived meals. Call it after the meal writes.
+async function refreshDailySummary(
   db: DatabaseWriter,
   owner: AuthenticatedOwner,
   key: { personId: Id<'people'>; eatenOn: string },
-  delta: { consumedCalories: number; mealCount: number; macros?: MacroTotals },
   now: number,
 ) {
-  assertFiniteDerived(delta.consumedCalories, 'Daily summary calorie change')
-  assertSafeDerivedInteger(delta.mealCount, 'Daily summary meal count change')
-  if (
-    delta.consumedCalories === 0 &&
-    delta.mealCount === 0 &&
-    isZeroMacroTotals(delta.macros)
-  ) {
+  const [current, meals] = await Promise.all([
+    db
+      .query('dailySummaries')
+      .withIndex('by_householdId_and_personId_and_eatenOn', (q) =>
+        q
+          .eq('householdId', owner.householdId)
+          .eq('personId', key.personId)
+          .eq('eatenOn', key.eatenOn),
+      )
+      .unique(),
+    db
+      .query('meals')
+      .withIndex('by_householdId_and_personId_and_eatenOn_and_archived', (q) =>
+        q
+          .eq('householdId', owner.householdId)
+          .eq('personId', key.personId)
+          .eq('eatenOn', key.eatenOn)
+          .eq('archived', false),
+      )
+      .take(MAX_RELATED_ROWS + 1),
+  ])
+  if (meals.length > MAX_RELATED_ROWS)
+    throw new Error('Day has too many meals to summarize.')
+  if (meals.length === 0) {
+    if (current) await db.delete(current._id)
     return
   }
-  const current = await db
-    .query('dailySummaries')
-    .withIndex('by_householdId_and_personId_and_eatenOn', (q) =>
-      q
-        .eq('householdId', owner.householdId)
-        .eq('personId', key.personId)
-        .eq('eatenOn', key.eatenOn),
-    )
-    .unique()
-  const { consumedCalories, mealCount } = calculateDailySummaryChange(
-    current ?? { consumedCalories: 0, mealCount: 0 },
-    delta,
+  const consumedCalories = meals.reduce(
+    (total, meal) =>
+      assertFiniteDerived(total + meal.totalCalories, 'Daily summary calories'),
+    0,
   )
-  if (mealCount === 0) {
-    if (current) {
-      await db.delete(current._id)
-    }
-    return
-  }
-  // Days summarized before macros existed simply start from no macros.
   const macros = settleMacroTotals(
-    combineMacroTotals(current?.macros, delta.macros),
+    meals.reduce<MacroTotals | undefined>(
+      (total, meal) => combineMacroTotals(total, meal.macros),
+      undefined,
+    ),
   )
+  const fields = { consumedCalories, macros, mealCount: meals.length }
   if (current) {
-    await db.patch(current._id, {
-      consumedCalories: Math.max(0, consumedCalories),
-      macros,
-      mealCount,
-      updatedAt: now,
-    })
+    await db.patch(current._id, { ...fields, updatedAt: now })
     return
   }
   await db.insert('dailySummaries', {
     ...ownerFields(owner),
     ...key,
-    consumedCalories,
-    macros,
-    mealCount,
+    ...fields,
     createdAt: now,
     updatedAt: now,
   })
@@ -2156,11 +2162,10 @@ export async function fillMealItemMacros(
       editRevision,
     })
     if (!meal.archived)
-      await adjustDailySummary(
+      await refreshDailySummary(
         ctx.db,
         owner,
         { personId: meal.personId, eatenOn: meal.eatenOn },
-        { consumedCalories: 0, mealCount: 0, macros: delta },
         now,
       )
     meals.push({ mealId, eatenOn: meal.eatenOn, editRevision })
@@ -2235,10 +2240,13 @@ function assertEnergyPlan(input: {
       )
     return
   }
+  // Ages count up to the server's date at most, so a future effective date
+  // can't make a child an adult.
+  const today = new Date().toISOString().slice(0, 10)
   const problem = energyPlanProblem({
     profile: input.profile,
     plan: input.plan,
-    date: input.effectiveDate,
+    date: input.effectiveDate < today ? input.effectiveDate : today,
     weightKg: input.weightKg,
   })
   if (problem) throw new DomainError(problem)
@@ -2263,6 +2271,8 @@ export const createPerson = mutation({
     const owner = await requireAuthenticatedHousehold(ctx, args.householdId)
     assertNonEmpty(args.name, 'Name')
     assertPositive(args.currentDailyGoalKcal, 'Daily goal')
+    // The first goal row also covers the days before it (readDayNutrition),
+    // so its date can't rewrite the past.
     const effectiveDate = normalizeRequiredDate(
       args.effectiveDate,
       'Effective date',
@@ -2356,10 +2366,7 @@ export async function updatePersonForOwner(
       args.goalKcal !== person.currentDailyGoalKcal)
   )
     assertCanChangeGoal(person, owner)
-  const effectiveDate = normalizeRequiredDate(
-    args.effectiveDate,
-    'Effective date',
-  )
+  const effectiveDate = normalizeTodayDate(args.effectiveDate, 'Effective date')
   const personPatch: Partial<Doc<'people'>> = {
     name: args.name.trim(),
     editRevision: nextEditRevision(person, 'Person'),
@@ -2462,10 +2469,7 @@ export const updatePersonGoal = mutation({
     await ctx.db.insert('personGoalHistory', {
       ...ownerFields(owner),
       personId: args.personId,
-      effectiveDate: normalizeRequiredDate(
-        args.effectiveDate,
-        'Effective date',
-      ),
+      effectiveDate: normalizeTodayDate(args.effectiveDate, 'Effective date'),
       goalKcal: args.goalKcal,
       reason: normalizeOptionalText(
         args.reason,
@@ -3942,11 +3946,10 @@ export async function createMealForOwner(
     source,
   })
   await writeMealItemSnapshots(ctx.db, owner, mealId, itemSnapshots)
-  await adjustDailySummary(
+  await refreshDailySummary(
     ctx.db,
     owner,
     { personId: args.personId, eatenOn },
-    { consumedCalories: totalCalories, mealCount: 1, macros },
     now,
   )
   return mealId
@@ -4064,43 +4067,23 @@ export async function updateMealForOwner(
   )
   const now = Date.now()
   if (!meal.archived) {
-    const oldKey = { personId: meal.personId, eatenOn: meal.eatenOn }
-    const newKey = { personId: args.personId, eatenOn }
-    if (
-      oldKey.personId === newKey.personId &&
-      oldKey.eatenOn === newKey.eatenOn
-    ) {
-      await adjustDailySummary(
-        ctx.db,
-        owner,
-        newKey,
-        {
-          consumedCalories: totalCalories - meal.totalCalories,
-          mealCount: 0,
-          macros: combineMacroTotals(macros, meal.macros, -1),
-        },
-        now,
-      )
-    } else {
-      await adjustDailySummary(
-        ctx.db,
-        owner,
-        oldKey,
-        {
-          consumedCalories: -meal.totalCalories,
-          mealCount: -1,
-          macros: combineMacroTotals(undefined, meal.macros, -1),
-        },
-        now,
-      )
-      await adjustDailySummary(
-        ctx.db,
-        owner,
-        newKey,
-        { consumedCalories: totalCalories, mealCount: 1, macros },
-        now,
-      )
-    }
+    await refreshDailySummary(
+      ctx.db,
+      owner,
+      { personId: meal.personId, eatenOn: meal.eatenOn },
+      now,
+    )
+  }
+  if (
+    !meal.archived &&
+    (meal.personId !== args.personId || meal.eatenOn !== eatenOn)
+  ) {
+    await refreshDailySummary(
+      ctx.db,
+      owner,
+      { personId: args.personId, eatenOn },
+      now,
+    )
   }
 }
 
@@ -4142,21 +4125,10 @@ export const setMealArchived = mutation({
       archived: args.archived,
       editRevision: nextEditRevision(meal, 'Meal'),
     })
-    await adjustDailySummary(
+    await refreshDailySummary(
       ctx.db,
       owner,
       { personId: meal.personId, eatenOn: meal.eatenOn },
-      {
-        consumedCalories: args.archived
-          ? -meal.totalCalories
-          : meal.totalCalories,
-        mealCount: args.archived ? -1 : 1,
-        macros: combineMacroTotals(
-          undefined,
-          meal.macros,
-          args.archived ? -1 : 1,
-        ),
-      },
       Date.now(),
     )
   },
@@ -4191,15 +4163,10 @@ export const deleteMeal = mutation({
     await Promise.all(items.map((item) => ctx.db.delete(item._id)))
     await ctx.db.delete(args.mealId)
     if (!meal.archived) {
-      await adjustDailySummary(
+      await refreshDailySummary(
         ctx.db,
         owner,
         { personId: meal.personId, eatenOn: meal.eatenOn },
-        {
-          consumedCalories: -meal.totalCalories,
-          mealCount: -1,
-          macros: combineMacroTotals(undefined, meal.macros, -1),
-        },
         Date.now(),
       )
     }

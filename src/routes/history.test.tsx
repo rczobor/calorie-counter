@@ -353,6 +353,33 @@ describe('History route', () => {
     expect(row?.textContent).toContain('1700 kcal left')
   })
 
+  it('keeps the first goal for days before it, even after a same-day change', () => {
+    mockPeople = [
+      createPersonDoc('person-1', 'Alex', { currentDailyGoalKcal: 2500 }),
+    ]
+    mockGoals = [
+      createPersonGoalHistoryDoc('changed', 'person-1', {
+        _creationTime: 20,
+        effectiveDate: '2026-04-03',
+        goalKcal: 2500,
+      }),
+      createPersonGoalHistoryDoc('first', 'person-1', {
+        _creationTime: 10,
+        effectiveDate: '2026-04-03',
+        goalKcal: 2000,
+      }),
+    ]
+    mockSummaries = [
+      createDailySummary('summary', 'person-1', '2026-04-02', 500),
+    ]
+    const Component = HistoryRoute.options.component as ComponentType
+    render(<Component />)
+    const row = screen
+      .getAllByRole('listitem')
+      .find((row) => row.textContent?.includes('Thu, Apr 2'))
+    expect(row?.textContent).toContain('1500 kcal left')
+  })
+
   it('keeps the initial person selected when the active page changes', () => {
     const alex = createPersonDoc('person-1', 'Alex')
     const sam = createPersonDoc('person-2', 'Sam')

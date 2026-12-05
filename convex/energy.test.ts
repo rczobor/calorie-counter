@@ -1,5 +1,5 @@
 // @vitest-environment edge-runtime
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from './_generated/api'
 import type { Id } from './_generated/dataModel'
@@ -164,6 +164,13 @@ describe('energy check-in', () => {
 })
 
 describe('saving a goal plan', () => {
+  // Goal changes apply from today.
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date(`${TODAY}T12:00:00Z`), toFake: ['Date'] })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
   it('saves the profile, plan and goal with its reason, and clears the plan', async () => {
     const t = createConvexTest()
     const user = asTestUser(t)

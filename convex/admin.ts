@@ -29,10 +29,10 @@ const NEAR_GOAL_SHARE = 0.1
 //   200 accounts × (consent + 10 memberships + 1 meal)  2,400 docs
 //   meals shared by every account                      8,000
 //   foods 2,000 + batches 500 + day summaries 2,000    4,500
-//   200 people × (1 person + 10 goals)                 2,200
+//   200 people × (1 person + 11 goals)                 2,400
 //   200 logging preferences + 1,000 agent receipts      1,200
 //   6 feature tables × 500 rows + people for goals     3,500
-// About 22,200 documents and 1,400 index reads at most. Receipts hold their
+// About 22,400 documents and 1,600 index reads at most. Receipts hold their
 // input and result as JSON, a few KB each, so they get the smallest cap that
 // still covers a busy month. Reads take the newest rows first; past a cap the
 // page says its figures are partial.
@@ -353,7 +353,7 @@ async function countGoalDays(
       partial = true
       continue
     }
-    const [person, history] = await Promise.all([
+    const [person, history, firstGoal] = await Promise.all([
       ctx.db.get(row.personId),
       ctx.db
         .query('personGoalHistory')
@@ -365,9 +365,16 @@ async function countGoalDays(
         )
         .order('desc')
         .take(MAX_GOAL_ROWS),
+      ctx.db
+        .query('personGoalHistory')
+        .withIndex('by_householdId_and_personId_and_effectiveDate', (q) =>
+          q.eq('householdId', row.householdId).eq('personId', row.personId),
+        )
+        .first(),
     ])
     goalsByPerson.set(row.personId, {
-      fallback: person?.currentDailyGoalKcal ?? 0,
+      // Days before the first goal row keep that first goal.
+      fallback: firstGoal?.goalKcal ?? person?.currentDailyGoalKcal ?? 0,
       history,
     })
   }

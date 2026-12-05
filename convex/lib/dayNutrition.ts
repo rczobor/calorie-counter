@@ -55,7 +55,19 @@ export async function readDayNutrition(
       .first(),
   ])
   const consumedCalories = summary?.consumedCalories ?? 0
-  const goalKcal = goal?.goalKcal ?? person.currentDailyGoalKcal
+  // Days before the first goal row keep that first goal, not the current one,
+  // so later goal changes never rewrite them.
+  const goalKcal =
+    goal?.goalKcal ??
+    (
+      await ctx.db
+        .query('personGoalHistory')
+        .withIndex('by_householdId_and_personId_and_effectiveDate', (q) =>
+          q.eq('householdId', owner.householdId).eq('personId', personId),
+        )
+        .first()
+    )?.goalKcal ??
+    person.currentDailyGoalKcal
   const goals = person.macroGoals
   const weight =
     (goals?.proteinGPerKg !== undefined || summary?.macros) &&
