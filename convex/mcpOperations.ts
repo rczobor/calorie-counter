@@ -114,16 +114,14 @@ async function getReceipt(
   // A key outlives the connection: reconnecting changes the connectionId, and
   // a retry after that must still find the first save. This connection's own
   // receipt wins, since older receipts were unique only per connection.
-  const anyConnection = () =>
-    ctx.db
-      .query('mcpOperations')
-      .withIndex('by_ownerUserId_and_key', (q) =>
-        q.eq('ownerUserId', owner.userId).eq('key', key),
-      )
-      .first()
   const receipt =
     operation === 'meal' && PREVIEW_KEY.test(operationKey)
-      ? await anyConnection()
+      ? await ctx.db
+          .query('mcpOperations')
+          .withIndex('by_ownerUserId_and_key', (q) =>
+            q.eq('ownerUserId', owner.userId).eq('key', key),
+          )
+          .first()
       : ((await ctx.db
           .query('mcpOperations')
           .withIndex('by_ownerUserId_and_connectionId_and_key', (q) =>
@@ -132,7 +130,18 @@ async function getReceipt(
               .eq('connectionId', user.connectionId)
               .eq('key', key),
           )
-          .unique()) ?? (await anyConnection()))
+          .unique()) ??
+        // Another connection's save counts only in this household; elsewhere
+        // the key is free for a new save.
+        (
+          await ctx.db
+            .query('mcpOperations')
+            .withIndex('by_ownerUserId_and_key', (q) =>
+              q.eq('ownerUserId', owner.userId).eq('key', key),
+            )
+            .take(20)
+        ).find((row) => row.householdId === owner.householdId) ??
+        null)
   if (receipt && receipt.householdId !== owner.householdId) {
     // Old receipts belong only to this account's original household, never a shared one.
     const originalHousehold =

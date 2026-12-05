@@ -63,6 +63,24 @@ describe('goal history invariants', () => {
     expect(await goalOn('2026-12-01')).toBe(2000)
   })
 
+  // Same invariant on History: a range that ends before the first goal row
+  // still gets that row, not the current goal.
+  it('gives History the first goal for a range before it', async () => {
+    const { t, user, personId } = await setup(TODAY)
+    await user.mutation(api.nutrition.updatePersonGoal, {
+      personId,
+      expectedEditRevision: await readEditRevision(t, personId),
+      goalKcal: 2500,
+      effectiveDate: TODAY,
+    })
+    const goals = await user.query(api.history.goalsForRange, {
+      personId,
+      startDate: '2026-11-01',
+      endDate: '2026-11-30',
+    })
+    expect(goals.map((goal) => goal.goalKcal)).toEqual([2000])
+  })
+
   // Invariant: editing a goal never changes the goal shown for a past day.
   // The public mutations accept only today as effectiveDate.
   it('rejects a goal change dated before today in the app mutation', async () => {

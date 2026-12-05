@@ -8,6 +8,7 @@ import type { Id } from './_generated/dataModel'
 import {
   acceptPrivacyNotice,
   asTestUser,
+  asTestUserWithToken,
   createConvexTest,
   insertIngredient,
   insertPerson,
@@ -173,6 +174,52 @@ describe('MCP implicit invariants', () => {
     const meals = await t.run((ctx) => ctx.db.query('meals').collect())
     expect(meals).toHaveLength(1)
     expect(retry.mealId).toBe(first.mealId)
+  })
+
+  // Another connection's receipt in another household leaves the key free.
+  it('saves a reused key from another connection in another household', async () => {
+    const t = await setup()
+    const ownPersonId = await insertPerson(t)
+    const sandwich = (personId: Id<'people'>, name: string) => ({
+      personId,
+      eatenOn: '2026-11-10',
+      items: [
+        {
+          sourceType: 'fixedCalories' as const,
+          name,
+          calories: 400,
+          macros: { proteinG: 20, carbsG: 40, fatG: 15 },
+        },
+      ],
+    })
+    await t.mutation(internal.mcpOperations.logMeal, {
+      user: mcpUser('first-assistant'),
+      operationKey: 'log-1',
+      input: sandwich(ownPersonId, 'Sandwich'),
+    })
+    const partner = asTestUserWithToken(t, 'partner|token')
+    const sharedHouseholdId = await partner.mutation(
+      api.households.ensurePersonal,
+      {},
+    )
+    await asTestUser(t).mutation(api.households.acceptInvitation, {
+      token: await partner.mutation(api.households.invite, {
+        householdId: sharedHouseholdId,
+      }),
+    })
+    const sharedPersonId = await partner.mutation(api.nutrition.createPerson, {
+      householdId: sharedHouseholdId,
+      name: 'Sam',
+      currentDailyGoalKcal: 2000,
+      effectiveDate: '2026-11-01',
+    })
+    const saved = await t.mutation(internal.mcpOperations.logMeal, {
+      householdId: sharedHouseholdId,
+      user: mcpUser('second-assistant'),
+      operationKey: 'log-1',
+      input: sandwich(sharedPersonId, 'Soup'),
+    })
+    expect(saved).toMatchObject({ mealId: expect.any(String) })
   })
 
   // Invariant: a save of an approved preview records the nutrition the preview showed.

@@ -54,6 +54,7 @@ import {
   MAX_INSTRUCTIONS_LENGTH,
   MAX_NAME_LENGTH,
   MAX_NOTES_LENGTH,
+  MAX_RELATED_ROWS,
   normalizeKcalPer100,
   normalizeNullableText,
   normalizeOptionalText,
@@ -74,7 +75,6 @@ const optionalNullableStringValidator = v.optional(
   v.union(v.string(), v.null()),
 )
 const MAX_INGREDIENT_LINES = MAX_CHILD_ROWS
-const MAX_MEALS_PER_DAY = MAX_CHILD_ROWS
 
 const cookedFoodWriteResultValidator = v.object({
   cookedFoodId: v.id('cookedFoods'),
@@ -2087,12 +2087,10 @@ async function refreshDailySummary(
           .eq('eatenOn', key.eatenOn)
           .eq('archived', false),
       )
-      .take(MAX_MEALS_PER_DAY + 1),
+      .take(MAX_RELATED_ROWS + 1),
   ])
-  if (meals.length > MAX_MEALS_PER_DAY)
-    throw new DomainError(
-      `A day can hold at most ${MAX_MEALS_PER_DAY} meals per person.`,
-    )
+  if (meals.length > MAX_RELATED_ROWS)
+    throw new Error('Day has too many meals to summarize.')
   if (meals.length === 0) {
     if (current) await db.delete(current._id)
     return
