@@ -532,9 +532,10 @@ function dayNutrition(
     (sum, meal) => sum + meal.totalCalories,
     0,
   )
+  const rows = goalRows(snapshot, personId)
   const goalKcal =
-    goalRows(snapshot, personId).find((row) => row.effectiveDate <= eatenOn)
-      ?.goalKcal ??
+    rows.find((row) => row.effectiveDate <= eatenOn)?.goalKcal ??
+    rows.at(-1)?.goalKcal ??
     person?.currentDailyGoalKcal ??
     0
   const covered = meals.flatMap((meal) => (meal.macros ? [meal.macros] : []))

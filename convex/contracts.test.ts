@@ -149,6 +149,8 @@ const NON_HOUSEHOLD_INDEXES = new Set([
   'widgetTokens.by_userId_and_householdId',
   'householdMembers.by_userId_and_householdId',
   'householdInvitations.by_tokenHash',
+  // Account deletion removes an account's invitations across households.
+  'householdInvitations.by_createdByUserId',
 ])
 // Fields named like references that hold outside identifiers.
 const EXTERNAL_IDS = new Set(['mcpOperations.connectionId'])

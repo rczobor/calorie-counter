@@ -111,18 +111,20 @@ async function getReceipt(
   operationKey: string,
 ) {
   const key = `${operation}:${operationKey}`
-  // A draft's key outlives the connection: its card stays in the chat after
-  // the person reconnects, which changes the connectionId. Callers make up
-  // the other keys, so those are unique only within a connection.
+  // A key outlives the connection: reconnecting changes the connectionId, and
+  // a retry after that must still find the first save. This connection's own
+  // receipt wins, since older receipts were unique only per connection.
+  const anyConnection = () =>
+    ctx.db
+      .query('mcpOperations')
+      .withIndex('by_ownerUserId_and_key', (q) =>
+        q.eq('ownerUserId', owner.userId).eq('key', key),
+      )
+      .first()
   const receipt =
     operation === 'meal' && PREVIEW_KEY.test(operationKey)
-      ? await ctx.db
-          .query('mcpOperations')
-          .withIndex('by_ownerUserId_and_key', (q) =>
-            q.eq('ownerUserId', owner.userId).eq('key', key),
-          )
-          .first()
-      : await ctx.db
+      ? await anyConnection()
+      : ((await ctx.db
           .query('mcpOperations')
           .withIndex('by_ownerUserId_and_connectionId_and_key', (q) =>
             q
@@ -130,7 +132,7 @@ async function getReceipt(
               .eq('connectionId', user.connectionId)
               .eq('key', key),
           )
-          .unique()
+          .unique()) ?? (await anyConnection()))
   if (receipt && receipt.householdId !== owner.householdId) {
     // Old receipts belong only to this account's original household, never a shared one.
     const originalHousehold =
@@ -362,6 +364,15 @@ export async function prepareMeal(
   )
   const items = normalized.items.map((item, index) => {
     const snapshot = snapshots[index]
+    // Macros borrowed from an earlier log are pinned, so saving the preview
+    // can't borrow different ones from a log made in between.
+    if (
+      (item.sourceType === 'customByWeight' ||
+        item.sourceType === 'fixedCalories') &&
+      item.macros === undefined &&
+      snapshot.macrosSnapshot
+    )
+      return { ...item, macros: snapshot.macrosSnapshot }
     if (
       (item.sourceType === 'ingredient' || item.sourceType === 'cookedFood') &&
       snapshot.sourceType !== 'fixedCalories'

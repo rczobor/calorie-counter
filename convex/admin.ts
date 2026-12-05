@@ -367,7 +367,11 @@ async function countGoalDays(
         .take(MAX_GOAL_ROWS),
     ])
     goalsByPerson.set(row.personId, {
-      fallback: person?.currentDailyGoalKcal ?? 0,
+      // Days before the first goal row keep that first goal.
+      fallback:
+        history[history.length - 1]?.goalKcal ??
+        person?.currentDailyGoalKcal ??
+        0,
       history,
     })
   }

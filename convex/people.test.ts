@@ -187,7 +187,9 @@ describe('nutrition people mutations', () => {
       currentDailyGoalKcal: 2200,
       effectiveDate: '2026-04-04',
     })
-    // A backdated change and two changes on one later date.
+    // Two changes on one later date and an earlier one, all "today"
+    // somewhere at 06:00 UTC on the 6th.
+    vi.setSystemTime(new Date('2026-04-06T06:00:00Z'))
     for (const [goalKcal, effectiveDate] of [
       [2100, '2026-04-06'],
       [2000, '2026-04-06'],

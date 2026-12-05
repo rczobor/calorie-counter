@@ -103,6 +103,15 @@ describe('usage dashboard', () => {
     await insertCookSession(t, { account: holdout })
 
     await t.run(async (ctx) => {
+      // Their first goal, as createPerson records it.
+      await ctx.db.insert('personGoalHistory', {
+        ownerUserId: adminId,
+        householdId,
+        personId,
+        effectiveDate: day(-30),
+        goalKcal: 2000,
+        createdAt: Date.now(),
+      })
       await ctx.db.insert('personGoalHistory', {
         ownerUserId: adminId,
         householdId,

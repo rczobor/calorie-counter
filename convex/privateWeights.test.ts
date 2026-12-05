@@ -145,7 +145,7 @@ describe('private weights', () => {
       expectedEditRevision: 0,
       name: 'Renamed',
       goalKcal: 2000,
-      effectiveDate: '2026-04-05',
+      effectiveDate: new Date().toISOString().slice(0, 10),
     })
     await expect(
       viki.mutation(api.nutrition.updatePerson, {
@@ -154,7 +154,7 @@ describe('private weights', () => {
         expectedEditRevision: 1,
         name: 'Renamed',
         goalKcal: 1800,
-        effectiveDate: '2026-04-05',
+        effectiveDate: new Date().toISOString().slice(0, 10),
       }),
     ).rejects.toThrow(
       'Only the member linked to this person can change their goal.',
@@ -165,7 +165,7 @@ describe('private weights', () => {
         personId,
         expectedEditRevision: 1,
         goalKcal: 1800,
-        effectiveDate: '2026-04-05',
+        effectiveDate: new Date().toISOString().slice(0, 10),
       }),
     ).rejects.toThrow('can change their goal')
     await robi.mutation(api.nutrition.updatePersonGoal, {
@@ -173,7 +173,7 @@ describe('private weights', () => {
       personId,
       expectedEditRevision: 1,
       goalKcal: 1800,
-      effectiveDate: '2026-04-05',
+      effectiveDate: new Date().toISOString().slice(0, 10),
     })
     expect(
       await viki.query(api.people.get, { householdId, personId }),

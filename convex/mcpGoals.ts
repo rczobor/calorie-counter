@@ -22,7 +22,6 @@ import {
   MIN_LOGGED_DAYS,
   MIN_WEIGH_INS,
   roundKcal,
-  shiftDay,
   weeksToTarget,
   type Estimate,
   type GoalPlan,
@@ -30,6 +29,7 @@ import {
 } from './lib/energy'
 import {
   DomainError,
+  isTodaySomewhere,
   MAX_DESCRIPTION_LENGTH,
   normalizeOptionalText,
   normalizeRequiredDate,
@@ -81,8 +81,7 @@ async function requireToday(
       )
     return day
   }
-  const utc = new Date(now).toISOString().slice(0, 10)
-  if (day < shiftDay(utc, -1) || day > shiftDay(utc, 1))
+  if (!isTodaySomewhere(day, now))
     throw new DomainError(
       `${field} must be today. Use localDate from get_logging_context: goal changes apply from today and earlier days keep their goals.`,
     )

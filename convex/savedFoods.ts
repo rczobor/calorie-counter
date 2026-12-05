@@ -9,7 +9,7 @@ import {
   requireAuthenticatedHousehold,
   type AuthenticatedOwner,
 } from './lib/auth'
-import { assertPageSize, normalizeSearch } from './lib/validation'
+import { assertPageSize, DomainError, normalizeSearch } from './lib/validation'
 import {
   savedFoodNutrition,
   templateDto,
@@ -146,6 +146,24 @@ export const setArchived = mutation({
       'Saved food not found.',
     )
     if (Boolean(food.archived) === args.archived) return null
+    // One active food per identity, or the assistant can't tell which to use.
+    const identityKey = food.identityKey
+    if (
+      !args.archived &&
+      identityKey !== undefined &&
+      (await ctx.db
+        .query('mcpSavedFoods')
+        .withIndex('by_householdId_and_identityKey_and_archived', (q) =>
+          q
+            .eq('householdId', owner.householdId)
+            .eq('identityKey', identityKey)
+            .eq('archived', undefined),
+        )
+        .first())
+    )
+      throw new DomainError(
+        'An active saved food has the same details. Use that one instead.',
+      )
     await ctx.db.patch(food._id, {
       archived: args.archived ? true : undefined,
       archivedAt: args.archived ? Date.now() : undefined,

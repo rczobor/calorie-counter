@@ -525,7 +525,7 @@ describe('macro goals', () => {
         personId,
         expectedEditRevision: revision,
         name: 'Robi',
-        effectiveDate: '2026-04-05',
+        effectiveDate: new Date().toISOString().slice(0, 10),
         macroGoals,
       })
     const tracks = () => viki.query(api.people.tracksMacros, { householdId })
@@ -618,7 +618,7 @@ describe('macro goals', () => {
         personId,
         expectedEditRevision: revision,
         name: 'Robi',
-        effectiveDate: '2026-04-05',
+        effectiveDate: new Date().toISOString().slice(0, 10),
         macroGoals,
       })
     const goals = async () =>
