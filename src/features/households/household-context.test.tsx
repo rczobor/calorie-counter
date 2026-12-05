@@ -28,7 +28,13 @@ import { asId } from '@/tests/factories'
 const { query, mutation, paginated, clientQuery } = vi.hoisted(() => ({
   query: vi.fn(),
   mutation: vi.fn(),
-  paginated: vi.fn(),
+  // Like Convex, a page that has not loaded yet.
+  paginated: vi.fn<(...args: unknown[]) => unknown>(() => ({
+    results: [],
+    status: 'LoadingFirstPage',
+    isLoading: true,
+    loadMore: () => {},
+  })),
   clientQuery: vi.fn(),
 }))
 vi.mock('convex/react', () => ({

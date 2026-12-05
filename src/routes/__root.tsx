@@ -1,5 +1,11 @@
 import { PagePlaceholder } from '@/components/page/page-placeholder'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import {
   HeadContent,
   Link,
@@ -12,14 +18,7 @@ import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
 import { Analytics } from '@vercel/analytics/react'
 import { SpeedInsights } from '@vercel/speed-insights/react'
-import {
-  ClerkFailed,
-  ClerkLoaded,
-  ClerkLoading,
-  Show,
-  SignInButton,
-  SignOutButton,
-} from '@clerk/react'
+import { SignInButton, SignOutButton, useAuth, useClerk } from '@clerk/react'
 import {
   buildClerkJsScriptAttributes,
   buildClerkUIScriptAttributes,
@@ -48,9 +47,16 @@ import { ThemeProvider } from '../components/theme-provider'
 import { Button } from '../components/ui/button'
 import { isE2eMockMode, useE2eSignedOut } from '../testing/e2e/config'
 import { DemoMode } from '@/features/demo/demo-mode'
-import { readInvitationToken } from '@/features/households/household-invitation'
+import { readInvitationToken } from '@/features/households/invitation-token'
 import { markStartup } from '@/lib/startup-timing'
-import { AccountLocaleSync } from '@/features/language/language-setting'
+import {
+  beginLaunchSession,
+  forgetLaunch,
+  launchOwner,
+} from '@/features/launch/launch-cache'
+import { LaunchPreview } from '@/features/launch/launch-preview'
+import { DraftPersistenceIdentityProvider } from '@/features/cooking/draft-persistence-identity'
+import { AccountLocaleSync } from '@/features/language/account-locale-sync'
 import {
   SeasonalEffects,
   useStatusBarColors,
@@ -65,7 +71,6 @@ import {
   unregisterServiceWorkers,
   type AppUpdate,
 } from '@/service-worker/register'
-import { UpdateNotice } from '@/service-worker/update-notice'
 import {
   Card,
   CardDescription,
@@ -86,6 +91,11 @@ const IS_MAINTENANCE_MODE =
   import.meta.env.VITE_MAINTENANCE_MODE?.toLowerCase() === 'true'
 const Toaster = lazy(async () => ({
   default: (await import('../components/ui/sonner')).Toaster,
+}))
+// Loads with the first update offer, so its toast library stays out of the
+// startup code. The service worker keeps this build's files until it reloads.
+const UpdateNotice = lazy(async () => ({
+  default: (await import('@/service-worker/update-notice')).UpdateNotice,
 }))
 const clerkScriptOptions =
   clerkPublishableKey && !isE2eMockMode && !IS_MAINTENANCE_MODE
@@ -296,7 +306,11 @@ function RootDocument({ children }: { children: React.ReactNode }) {
                     }}
                   />
                 </Suspense>
-                <UpdateNotice update={update} />
+                {update ? (
+                  <Suspense fallback={null}>
+                    <UpdateNotice update={update} />
+                  </Suspense>
+                ) : null}
                 {import.meta.env.DEV ? (
                   <TanStackDevtools
                     config={{
@@ -356,14 +370,7 @@ export function AuthGate({
   demo?: React.ReactNode
 }) {
   const t = useMessages(messages)
-  const e2eSignedOut = useE2eSignedOut()
-  if (isE2eMockMode) {
-    return e2eSignedOut && demo ? (
-      <DemoMode>{demo}</DemoMode>
-    ) : (
-      <ConvexAuthReady>{children}</ConvexAuthReady>
-    )
-  }
+  if (isE2eMockMode) return <E2eSession demo={demo}>{children}</E2eSession>
 
   if (!isClerkConfigured) {
     return (
@@ -387,67 +394,128 @@ export function AuthGate({
     )
   }
 
+  return <ClerkSession demo={demo}>{children}</ClerkSession>
+}
+
+type SessionProps = { children: React.ReactNode; demo?: React.ReactNode }
+
+function E2eSession({ children, demo }: SessionProps) {
+  const signedOut = useE2eSignedOut()
   return (
-    <>
-      <ClerkLoading>
-        <SessionLoading />
-      </ClerkLoading>
-      {/* Offline, a blocked script or Clerk down: without this the page
-          stays blank, and a home-screen app has no reload button. */}
-      <ClerkFailed>
-        <AuthStatusCard
-          title={t.signInFailedTitle}
-          description={t.signInFailedDescription}
-          action={<TryAgainButton />}
-        />
-      </ClerkFailed>
-      <ClerkLoaded>
-        <Show when="signed-in">
-          <ConvexAuthReady>{children}</ConvexAuthReady>
-        </Show>
-        <Show when="signed-out">
-          {demo ? (
-            <DemoMode>{demo}</DemoMode>
-          ) : (
-            <AuthStatusCard
-              title={t.signInTitle}
-              description={t.signInDescription}
-              action={
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <SignInButton mode="modal">
-                    <Button>{t.signIn}</Button>
-                  </SignInButton>
-                  <Link
-                    to="/privacy"
-                    className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-2"
-                  >
-                    {t.privacyNotice}
-                  </Link>
-                </div>
-              }
-            />
-          )}
-        </Show>
-      </ClerkLoaded>
-    </>
+    <SessionGate account={signedOut && demo ? null : 'e2e-user'} demo={demo}>
+      {children}
+    </SessionGate>
   )
 }
 
-function ConvexAuthReady({ children }: { children: React.ReactNode }) {
+function ClerkSession({ children, demo }: SessionProps) {
+  const t = useMessages(messages)
+  const clerk = useClerk()
+  const failed = useSyncExternalStore(
+    (onChange) => {
+      clerk.on('status', onChange)
+      return () => clerk.off('status', onChange)
+    },
+    () => clerk.status === 'error',
+    () => false,
+  )
+  const { isLoaded, isSignedIn, userId } = useAuth()
+  // Offline, a blocked script or Clerk down: without this the page stays
+  // blank, and a home-screen app has no reload button.
+  if (failed)
+    return (
+      <AuthStatusCard
+        title={t.signInFailedTitle}
+        description={t.signInFailedDescription}
+        action={<TryAgainButton />}
+      />
+    )
+  return (
+    <SessionGate
+      account={isLoaded ? (isSignedIn ? userId : null) : undefined}
+      demo={demo}
+    >
+      {children}
+    </SessionGate>
+  )
+}
+
+const subscribeNoop = () => () => {}
+
+/**
+ * The signed-in app once its data session is live. While sign-in and the data
+ * connection start, Today draws from the device's copy of what it last showed
+ * (see launch-cache.ts), so a launch shows the day at once instead of a
+ * placeholder for seconds; the live data then replaces it in place.
+ */
+function SessionGate({
+  account,
+  children,
+  demo,
+}: SessionProps & {
+  /** Undefined while the sign-in service loads, then the account or null. */
+  account: string | null | undefined
+}) {
   const t = useMessages(messages)
   const { isLoading, isAuthenticated } = useConvexAuth()
+  const ready = Boolean(account) && !isLoading && isAuthenticated
+  const failed = Boolean(account) && !isLoading && !isAuthenticated
+  // Other pages read more than the copy keeps.
+  const onToday = useRouterState({
+    select: (state) => state.location.pathname === '/',
+  })
+  // The prerendered page has no copy, so the first render matches it.
+  const hydrated = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  )
+  const owner = hydrated ? launchOwner() : null
+  const preview =
+    !ready &&
+    onToday &&
+    owner !== null &&
+    // Once the sign-in service names another account, the copy is not theirs.
+    (account === undefined || account === owner)
   useEffect(() => {
-    markStartup('clerk')
-  }, [])
+    if (account) markStartup('clerk')
+  }, [account])
+  // Before the session begins below: once the sign-in service names someone
+  // else, or no one, the copy goes, so not even a reload shows it to them.
   useEffect(() => {
-    if (!isLoading && isAuthenticated) markStartup('convex')
-  }, [isLoading, isAuthenticated])
+    if (account === null || (account && owner !== null && account !== owner))
+      forgetLaunch()
+  }, [account, owner])
+  useEffect(() => {
+    if (!ready || !account) return
+    markStartup('convex')
+    beginLaunchSession(account)
+  }, [ready, account])
 
-  if (isLoading) {
-    return <SessionLoading />
-  }
+  if (account === null)
+    return demo ? (
+      <DemoMode>{demo}</DemoMode>
+    ) : (
+      <AuthStatusCard
+        title={t.signInTitle}
+        description={t.signInDescription}
+        action={
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <SignInButton mode="modal">
+              <Button>{t.signIn}</Button>
+            </SignInButton>
+            <Link
+              to="/privacy"
+              className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-2"
+            >
+              {t.privacyNotice}
+            </Link>
+          </div>
+        }
+      />
+    )
 
-  if (!isAuthenticated) {
+  if (failed) {
     return (
       <AuthStatusCard
         title={t.sessionFailedTitle}
@@ -471,7 +539,22 @@ function ConvexAuthReady({ children }: { children: React.ReactNode }) {
     )
   }
 
-  return <>{children}</>
+  const user = ready && account ? account : preview ? owner : null
+  if (!user) return <SessionLoading />
+  // The same elements whether drawn from the copy or live, so the switch
+  // keeps every component and its state; only the data changes.
+  return (
+    <DraftPersistenceIdentityProvider value={{ isLoaded: true, userId: user }}>
+      <LaunchPreview value={{ user, preview: !ready }}>
+        {ready ? null : (
+          <span role="status" className="sr-only">
+            {t.updating}
+          </span>
+        )}
+        {children}
+      </LaunchPreview>
+    </DraftPersistenceIdentityProvider>
+  )
 }
 
 function TryAgainButton() {

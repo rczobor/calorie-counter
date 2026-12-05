@@ -35,6 +35,22 @@ afterEach(() => {
 })
 
 describe('startup timing', () => {
+  it('notes when Today showed the device copy without ending the launch', async () => {
+    const { markStartup, readStartupTimings } = await load()
+    at(300)
+    markStartup('app')
+    at(350)
+    markStartup('preview')
+    expect(readStartupTimings()).toEqual([])
+    at(1500)
+    markStartup('household')
+    expect(readStartupTimings()[0]).toMatchObject({
+      app: 300,
+      preview: 350,
+      household: 1500,
+    })
+  })
+
   it('records the first time each step finishes once the household is ready', async () => {
     const { markStartup, readStartupTimings } = await load()
 

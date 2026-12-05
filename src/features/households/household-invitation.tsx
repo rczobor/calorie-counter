@@ -9,13 +9,7 @@ import { toErrorMessage } from '@/lib/nutrition'
 import { useLocale } from '@/i18n/locale'
 import { useMessages } from '@/i18n/messages'
 import { messages } from './household-invitation.messages'
-
-/** The `#invite=` token of a household invitation link, if this is one. */
-export function readInvitationToken() {
-  return typeof window === 'undefined'
-    ? ''
-    : (new URLSearchParams(window.location.hash.slice(1)).get('invite') ?? '')
-}
+import { readInvitationToken } from './invitation-token'
 
 // Joining is account-level: it must also work after the account leaves its last household.
 export function HouseholdInvitation({

@@ -1,12 +1,14 @@
 import { PagePlaceholder } from '@/components/page/page-placeholder'
 import {
   createContext,
+  lazy,
+  Suspense,
   useContext,
   useEffect,
   useState,
   useSyncExternalStore,
 } from 'react'
-import { useMutation, useQuery } from 'convex/react'
+import { useMutation } from 'convex/react'
 import { api } from '../../../convex/_generated/api'
 import type { Id } from '../../../convex/_generated/dataModel'
 import {
@@ -14,10 +16,12 @@ import {
   useDraftPersistenceIdentity,
 } from '../cooking/draft-persistence-identity'
 import { Button } from '@/components/ui/button'
-import { Select } from '@/components/ui/select'
 import { toErrorMessage } from '@/lib/nutrition'
-import { HouseholdInvitation } from './household-invitation'
 import { markStartup } from '@/lib/startup-timing'
+import {
+  useLaunchPreview,
+  useLaunchRead,
+} from '@/features/launch/launch-preview'
 import { useLocale } from '@/i18n/locale'
 import { useMessages } from '@/i18n/messages'
 import { messages } from './household-context.messages'
@@ -27,6 +31,10 @@ export type HouseholdContextValue = {
   selectHousehold?: (id: Id<'households'>) => void
 }
 const HouseholdContext = createContext<HouseholdContextValue>({})
+// Shown only to an account without a usable household, so it loads then.
+const HouseholdChoice = lazy(async () => ({
+  default: (await import('./household-choice')).HouseholdChoice,
+}))
 const subscribeNoop = () => () => {}
 export function useHousehold() {
   return useContext(HouseholdContext)
@@ -87,9 +95,12 @@ function HouseholdSession({
   // Keeps the thrown value so the fallback text follows a language switch.
   const [failure, setFailure] = useState<{ error: unknown }>()
   const error = failure ? toErrorMessage(failure.error, locale) : ''
+  const preview = useLaunchPreview()
   const ensurePersonal = useMutation(api.households.ensurePersonal)
-  const households = useQuery(api.households.list, {})
-  const householdsLoaded = households !== undefined
+  const { value: households, live } = useLaunchRead(api.households.list, {})
+  // The device's copy of the list is enough to draw the household; setting up
+  // the personal one waits for the session.
+  const householdsLoaded = households !== undefined && !preview
   useEffect(() => {
     if (!householdsLoaded) return
     let current = true
@@ -109,9 +120,11 @@ function HouseholdSession({
   }, [ensurePersonal, householdsLoaded])
 
   const household = households?.find((row) => row._id === selected)
+  // A launch from the device's copy draws the household long before the live
+  // list confirms it; the timings record both.
   useEffect(() => {
-    if (household) markStartup('household')
-  }, [household])
+    if (household) markStartup(live ? 'household' : 'preview')
+  }, [household, live])
   function selectHousehold(id: Id<'households'>) {
     try {
       window.localStorage.setItem(storageKey, id)
@@ -149,27 +162,9 @@ function HouseholdSession({
   if (!household && accountPage) return <>{children}</>
   if (!household)
     return (
-      <div className="mx-auto max-w-xl space-y-3 p-6">
-        {households.length === 0 ? (
-          <p>{t.noHouseholds}</p>
-        ) : (
-          <>
-            <p>{t.selectionUnavailable}</p>
-            <Select
-              ariaLabel={t.household}
-              options={households.map((row) => ({
-                value: row._id,
-                label: row.name,
-              }))}
-              onValueChange={(id) => {
-                const choice = households.find((row) => row._id === id)
-                if (choice) selectHousehold(choice._id)
-              }}
-            />
-          </>
-        )}
-        <HouseholdInvitation onJoined={selectHousehold} />
-      </div>
+      <Suspense fallback={<PagePlaceholder label={t.preparing} />}>
+        <HouseholdChoice households={households} onSelect={selectHousehold} />
+      </Suspense>
     )
   return (
     <HouseholdContext.Provider

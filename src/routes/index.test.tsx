@@ -410,6 +410,18 @@ describe('Today intake dashboard', () => {
       ),
     ).toBe(true)
   })
+  it('looks up the selected person even when the day lists them', () => {
+    // The device keeps the lookup, so the next day's launch can start the
+    // meals before that day's people arrive.
+    window.localStorage.setItem('calorie-counter:person:account:home', alex._id)
+    show()
+    expect(
+      mocks.query.mock.calls.some(
+        ([ref, args]) =>
+          nameOf(ref) === 'people:get' && args.personId === alex._id,
+      ),
+    ).toBe(true)
+  })
   it('names a person loaded on their own while their day summary loads', () => {
     loaded = [alex]
     window.localStorage.setItem('calorie-counter:person:account:home', sam._id)

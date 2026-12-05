@@ -8,11 +8,13 @@ export type StartupTiming = {
   app?: number
   clerk?: number
   convex?: number
+  /** Today drawn from the device's copy, before the session was live. */
+  preview?: number
   household?: number
   serviceWorker: boolean
   standalone: boolean
 }
-export type StartupPhase = 'app' | 'clerk' | 'convex' | 'household'
+export type StartupPhase = 'app' | 'clerk' | 'convex' | 'preview' | 'household'
 
 const STORAGE_KEY = 'calorie-counter:startup-timings'
 const MAX_RECORDS = 5

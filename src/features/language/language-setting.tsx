@@ -1,7 +1,6 @@
 import { Select as SelectPrimitive } from '@base-ui/react/select'
 import { useMutation, useQuery } from 'convex/react'
 import { ChevronRight } from 'lucide-react'
-import { useEffect } from 'react'
 import { toast } from 'sonner'
 
 import { api } from '../../../convex/_generated/api'
@@ -22,15 +21,6 @@ const LANGUAGE_NAMES = { en: 'English', hu: 'Magyar' } satisfies Record<
   Locale,
   string
 >
-
-/** Applies the signed-in account's language whenever it loads or changes. */
-export function AccountLocaleSync() {
-  const saved = useQuery(api.userPreferences.getLocale, {})
-  useEffect(() => {
-    if (saved !== undefined) applySavedLocale(saved)
-  }, [saved])
-  return null
-}
 
 /** The "Language" row in a Settings list. */
 export function LanguageSetting() {
