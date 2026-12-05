@@ -20,7 +20,6 @@
     "typecheck:convex": "node ./node_modules/@typescript/native/bin/tsc --noEmit -p convex/tsconfig.json",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "test:coverage:per-file": "vitest run --config vitest.per-file.config.ts --coverage",
     "test:e2e": "playwright test",
     "plugin:check": "vitest run scripts/plugin-publication.test.ts",
     "design-system": "node scripts/design-system.ts",

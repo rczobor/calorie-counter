@@ -9,8 +9,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
-  // Cold Vite compilation repeatedly timed out with parallel local workers.
-  workers: 1,
+  // A built app serves a few bundles, so workers don't wait on each other the
+  // way they did on the dev server's on-demand compilation.
+  workers: process.env.CI ? '100%' : undefined,
   reporter: process.env.CI ? 'github' : 'list',
   use: {
     baseURL,
@@ -18,22 +19,14 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   webServer: {
-    command: 'pnpm run dev:e2e',
+    command: `pnpm exec vite build --mode e2e && pnpm exec vite preview --mode e2e --host 127.0.0.1 --port ${port} --strictPort`,
     url: baseURL,
     reuseExistingServer: false,
     timeout: 120_000,
   },
   projects: [
     {
-      name: 'app-ready',
-      testMatch: 'app.setup.ts',
-      timeout: 90_000,
-      use: { ...devices['Desktop Chrome'] },
-    },
-    {
       name: 'chromium',
-      testMatch: '**/*.spec.ts',
-      dependencies: ['app-ready'],
       use: { ...devices['Desktop Chrome'] },
     },
   ],

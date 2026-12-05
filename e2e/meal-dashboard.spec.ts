@@ -3,12 +3,12 @@ import { expect, test } from '@playwright/test'
 test('the calendar loads on demand and remains keyboard accessible', async ({
   page,
 }) => {
+  const calendarChunk = /\/assets\/calendar-[\w-]+\.js$/
   const calendarRequests: string[] = []
   page.on('request', (request) => {
-    if (request.url().includes('/src/components/ui/calendar.tsx'))
-      calendarRequests.push(request.url())
+    if (calendarChunk.test(request.url())) calendarRequests.push(request.url())
   })
-  await page.route('**/src/components/ui/calendar.tsx', async (route) => {
+  await page.route(calendarChunk, async (route) => {
     await expect(page.getByText('Loading calendar…')).toBeVisible()
     await route.continue()
   })
@@ -293,13 +293,10 @@ test('opening a deferred editor shows a skeleton without replacing the intake pa
   const editorReady = new Promise<void>((resolve) => {
     releaseEditor = resolve
   })
-  await page.route(
-    /\/src\/features\/meals\/meal-editor\.tsx/,
-    async (route) => {
-      await editorReady
-      await route.continue()
-    },
-  )
+  await page.route(/\/assets\/meal-editor-[\w-]+\.js$/, async (route) => {
+    await editorReady
+    await route.continue()
+  })
   try {
     await page.goto('/')
     await page.getByRole('button', { name: 'Log meal', exact: true }).click()
