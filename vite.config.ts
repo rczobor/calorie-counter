@@ -18,9 +18,11 @@ export default defineConfig(({ command, mode }) => {
   const useE2eMocks =
     mode === 'e2e' && env.VITE_E2E_MOCKS?.toLowerCase() === 'true'
 
-  if (useE2eMocks && command === 'build') {
+  // The browser suite runs against a local e2e build; a deployment must never
+  // ship the mock adapter. Vercel sets VERCEL in every build it runs.
+  if (useE2eMocks && command === 'build' && process.env.VERCEL) {
     throw new Error(
-      'VITE_E2E_MOCKS is a dev-server-only test adapter and cannot be used for a production build.',
+      'VITE_E2E_MOCKS is a local test adapter and cannot be used in a Vercel build.',
     )
   }
 
