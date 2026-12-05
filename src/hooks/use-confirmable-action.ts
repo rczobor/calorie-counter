@@ -4,7 +4,14 @@ import { toast, type ExternalToast } from 'sonner'
 import { useLocale } from '@/i18n/locale'
 import { toErrorMessage } from '@/lib/nutrition'
 
-export type PendingConfirmation = {
+/** How the dialog names a confirmation that isn't a deletion. */
+export type ConfirmationCopy = {
+  title?: string
+  confirmLabel?: string
+  tone?: 'destructive' | 'default'
+}
+
+export type PendingConfirmation = ConfirmationCopy & {
   message: string
   successText: string
   action: () => Promise<unknown>
@@ -46,8 +53,13 @@ export function useConfirmableAction() {
   )
 
   const confirmAndRunAction = useCallback(
-    (message: string, successText: string, action: () => Promise<unknown>) => {
-      setPendingConfirmation({ message, successText, action })
+    (
+      message: string,
+      successText: string,
+      action: () => Promise<unknown>,
+      copy?: ConfirmationCopy,
+    ) => {
+      setPendingConfirmation({ ...copy, message, successText, action })
       setIsConfirmDialogOpen(true)
     },
     [],

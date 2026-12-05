@@ -518,7 +518,7 @@ function DayLink({
   return (
     <a
       href={href}
-      className="flex min-h-15 items-center gap-1.5 py-2.5 pr-3.5 pl-4 transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      className="flex min-h-15 items-center gap-1.5 py-2.5 pr-3.5 pl-4 transition-colors hover:bg-accent active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
     >
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-3">

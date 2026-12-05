@@ -19,6 +19,7 @@ import { writeMealDraft } from '@/features/meals/meal-draft'
 import { requestLogMeal } from '@/features/meals/log-meal-request'
 import type { MealDraft } from '@/features/meals/meal-draft'
 import { applySavedLocale } from '@/i18n/locale'
+import { Toaster } from 'sonner'
 
 const mocks = vi.hoisted(() => ({
   query: vi.fn(),
@@ -338,6 +339,30 @@ describe('Today intake dashboard', () => {
     expect(screen.queryByText(/Editor/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Edit meal' }))
     expect(await screen.findByText('Editor meal-lunch')).toBeTruthy()
+  })
+  it('offers Undo right after archiving a meal', async () => {
+    mocks.mutate.mockResolvedValue(null)
+    const Page = Route.options.component as ComponentType
+    render(
+      <>
+        <Page />
+        <Toaster />
+      </>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Lunch/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }))
+    expect(mocks.mutate).toHaveBeenCalledWith({
+      mealId: meal._id,
+      expectedEditRevision: 0,
+      archived: true,
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    // Archiving moved the revision on by one.
+    expect(mocks.mutate).toHaveBeenLastCalledWith({
+      mealId: meal._id,
+      expectedEditRevision: 1,
+      archived: false,
+    })
   })
   it('keeps device person selection and makes another person selectable', async () => {
     window.localStorage.setItem('calorie-counter:person:account:home', sam._id)

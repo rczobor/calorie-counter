@@ -38,6 +38,9 @@ export const messages = defineMessages({
     loadMoreInvitations: 'Load more invitations',
     leave: 'Leave household',
     removeTitle: 'Remove household access?',
+    leaveTitle: 'Leave household?',
+    leaveDescription:
+      'You will lose access to this household. Shared nutrition data will remain, except the weight recorded for the person you marked as yourself.',
     roleTitle: 'Change household role?',
     removeDescription: (name: string) =>
       `${name} will lose access to this household. Shared nutrition data will remain, except the weight recorded for the person ${name} marked as themselves.`,
@@ -78,6 +81,9 @@ export const messages = defineMessages({
     loadMoreInvitations: 'További meghívók betöltése',
     leave: 'Kilépés a háztartásból',
     removeTitle: 'Megszünteted a hozzáférést a háztartáshoz?',
+    leaveTitle: 'Kilépsz a háztartásból?',
+    leaveDescription:
+      'Elveszíted a hozzáférést ehhez a háztartáshoz. A közös táplálkozási adatok megmaradnak, kivéve a magadként megjelölt személyhez rögzített testsúlyt.',
     roleTitle: 'Módosítod a szerepkört?',
     removeDescription: (name: string) =>
       `${name} elveszíti a hozzáférést ehhez a háztartáshoz. A közös táplálkozási adatok megmaradnak, kivéve a magaként megjelölt személyhez rögzített testsúlyt.`,

@@ -14,9 +14,14 @@ export const messages = defineMessages({
     signInTitle: 'Sign in required',
     signInDescription: 'You must be signed in to view or manage calorie data.',
     signIn: 'Sign in to continue',
-    sessionFailedTitle: 'Session verification failed',
-    sessionFailedDescription:
+    signInFailedTitle: 'Couldn’t load sign-in',
+    signInFailedDescription: 'Check your connection, then try again.',
+    sessionFailedTitle: 'Couldn’t confirm your sign-in',
+    sessionFailedDescription: 'Try again, or sign out and sign in again.',
+    sessionFailedSetupDescription:
       'Sign out and sign in again. If this persists, create a Clerk JWT template named `convex` (audience `convex`), verify CLERK_JWT_ISSUER_DOMAIN, then restart `pnpm exec convex dev`.',
+    tryAgain: 'Try again',
+    signOut: 'Sign out',
     preparingSession: 'Preparing your session',
     privacyNotice: 'Privacy notice',
   },
@@ -34,9 +39,14 @@ export const messages = defineMessages({
     signInDescription:
       'A kalóriaadatok megtekintéséhez és kezeléséhez be kell jelentkezned.',
     signIn: 'Bejelentkezés',
-    sessionFailedTitle: 'Nem sikerült ellenőrizni a munkamenetet',
-    sessionFailedDescription:
+    signInFailedTitle: 'Nem sikerült betölteni a bejelentkezést',
+    signInFailedDescription: 'Ellenőrizd a kapcsolatot, majd próbáld újra.',
+    sessionFailedTitle: 'Nem sikerült megerősíteni a bejelentkezésedet',
+    sessionFailedDescription: 'Próbáld újra, vagy jelentkezz ki, majd be újra.',
+    sessionFailedSetupDescription:
       'Jelentkezz ki, majd be újra. Ha a hiba továbbra is fennáll, hozz létre egy `convex` nevű Clerk JWT-sablont (audience: `convex`), ellenőrizd a CLERK_JWT_ISSUER_DOMAIN értékét, majd indítsd újra a `pnpm exec convex dev` parancsot.',
+    tryAgain: 'Próbáld újra',
+    signOut: 'Kijelentkezés',
     preparingSession: 'Munkamenet előkészítése',
     privacyNotice: 'Adatvédelmi tájékoztató',
   },

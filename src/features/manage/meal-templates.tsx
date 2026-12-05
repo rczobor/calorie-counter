@@ -55,7 +55,7 @@ function createDraft(template: Template) {
   }
 }
 
-/** Opening a template edits it; closing the sheet discards the draft. */
+/** Opening a template edits it; closing the sheet with edits asks to discard them. */
 function TemplateSheet({
   template,
   onClose,
@@ -65,7 +65,8 @@ function TemplateSheet({
 }) {
   const t = useMessages(messages)
   const locale = useLocale()
-  const [draft, setDraft] = useState(() => createDraft(template))
+  const [initial] = useState(() => createDraft(template))
+  const [draft, setDraft] = useState(initial)
   const foods = usePaginatedQuery(
     api.savedFoods.list,
     { archived: false },
@@ -75,12 +76,21 @@ function TemplateSheet({
   const actions = useConfirmableAction()
   const conflict = draft.revision !== template.editRevision
   const frozen = draft.items
+  const edits = (value: typeof draft) =>
+    JSON.stringify([
+      value.name,
+      value.quantities,
+      value.removed,
+      value.replacements.map((food) => food?._id),
+    ])
+  const dirty = edits(draft) !== edits(initial)
 
   return (
     <EditorDialog
       title={t.editTemplate}
       description={t.hint}
       pending={actions.isRunning}
+      dirty={dirty}
       onClose={onClose}
     >
       <div className="flex flex-1 flex-col">

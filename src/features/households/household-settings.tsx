@@ -60,6 +60,8 @@ export function HouseholdSettings() {
   const household = households?.find((row) => row._id === householdId)
   const isAdmin = household?.role === 'admin'
   const self = members?.find((member) => member.isYou)
+  const leaving =
+    confirmation?.role === 'remove' && confirmation.memberId === self?._id
 
   async function run(action: () => Promise<unknown>) {
     setPending(true)
@@ -334,15 +336,31 @@ export function HouseholdSettings() {
         onOpenChange={(open) => {
           if (!open) setConfirmation(null)
         }}
-        title={confirmation?.role === 'remove' ? t.removeTitle : t.roleTitle}
+        title={
+          leaving
+            ? t.leaveTitle
+            : confirmation?.role === 'remove'
+              ? t.removeTitle
+              : t.roleTitle
+        }
         description={
           !confirmation
             ? undefined
-            : confirmation.role === 'remove'
-              ? t.removeDescription(confirmation.name)
-              : t.roleDescription(confirmation.name, confirmation.role)
+            : leaving
+              ? t.leaveDescription
+              : confirmation.role === 'remove'
+                ? t.removeDescription(confirmation.name)
+                : t.roleDescription(confirmation.name, confirmation.role)
         }
-        confirmLabel={t.confirm}
+        confirmLabel={
+          leaving
+            ? t.leave
+            : confirmation?.role === 'remove'
+              ? t.remove
+              : t.confirm
+        }
+        // A role change takes nothing away; only removing access is red.
+        tone={confirmation?.role === 'remove' ? 'destructive' : 'default'}
         disabled={pending}
         onConfirm={() => {
           if (!confirmation || !householdId) return

@@ -439,9 +439,10 @@ describe('People settings', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Close editor' }))
     expect(confirm).toHaveBeenCalledWith(
-      'Discard unsaved person changes?',
+      'Your unsaved changes to this person will be lost.',
       expect.any(String),
       expect.any(Function),
+      { title: 'Discard changes?', confirmLabel: 'Discard changes' },
     )
   })
   it('keeps Archive off while the open person has unsaved edits', () => {

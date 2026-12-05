@@ -12,7 +12,14 @@ import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
 import { Analytics } from '@vercel/analytics/react'
 import { SpeedInsights } from '@vercel/speed-insights/react'
-import { ClerkLoaded, ClerkLoading, Show, SignInButton } from '@clerk/react'
+import {
+  ClerkFailed,
+  ClerkLoaded,
+  ClerkLoading,
+  Show,
+  SignInButton,
+  SignOutButton,
+} from '@clerk/react'
 import {
   buildClerkJsScriptAttributes,
   buildClerkUIScriptAttributes,
@@ -385,6 +392,15 @@ export function AuthGate({
       <ClerkLoading>
         <SessionLoading />
       </ClerkLoading>
+      {/* Offline, a blocked script or Clerk down: without this the page
+          stays blank, and a home-screen app has no reload button. */}
+      <ClerkFailed>
+        <AuthStatusCard
+          title={t.signInFailedTitle}
+          description={t.signInFailedDescription}
+          action={<TryAgainButton />}
+        />
+      </ClerkFailed>
       <ClerkLoaded>
         <Show when="signed-in">
           <ConvexAuthReady>{children}</ConvexAuthReady>
@@ -435,12 +451,32 @@ function ConvexAuthReady({ children }: { children: React.ReactNode }) {
     return (
       <AuthStatusCard
         title={t.sessionFailedTitle}
-        description={t.sessionFailedDescription}
+        description={
+          // The usual cause in development is a missing JWT template.
+          import.meta.env.DEV
+            ? t.sessionFailedSetupDescription
+            : t.sessionFailedDescription
+        }
+        action={
+          <div className="flex flex-wrap gap-2">
+            <TryAgainButton />
+            {isClerkConfigured && !isE2eMockMode ? (
+              <SignOutButton>
+                <Button variant="outline">{t.signOut}</Button>
+              </SignOutButton>
+            ) : null}
+          </div>
+        }
       />
     )
   }
 
   return <>{children}</>
+}
+
+function TryAgainButton() {
+  const t = useMessages(messages)
+  return <Button onClick={() => window.location.reload()}>{t.tryAgain}</Button>
 }
 
 function SessionLoading() {

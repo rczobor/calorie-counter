@@ -52,7 +52,7 @@ export default function ThemeSelector({ row = false }: { row?: boolean }) {
             <button
               type="button"
               className={cn(
-                'flex min-h-12 w-full items-center justify-between gap-3 py-2 pr-3.5 pl-4 text-left text-base transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                'flex min-h-12 w-full items-center justify-between gap-3 py-2 pr-3.5 pl-4 text-left text-base transition-colors hover:bg-accent active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
               )}
             />
           ) : (
