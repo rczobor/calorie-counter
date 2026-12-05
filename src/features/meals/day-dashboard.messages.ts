@@ -68,6 +68,7 @@ export const messages = defineMessages({
     mealArchived: 'Meal archived.',
     restore: 'Restore',
     archive: 'Archive',
+    undo: 'Undo',
   },
   hu: {
     today: 'Ma',
@@ -130,5 +131,6 @@ export const messages = defineMessages({
     mealArchived: 'Étkezés archiválva.',
     restore: 'Visszaállítás',
     archive: 'Archiválás',
+    undo: 'Visszavonás',
   },
 })

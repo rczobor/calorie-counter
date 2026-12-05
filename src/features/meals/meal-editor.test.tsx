@@ -466,6 +466,37 @@ describe('Meal editor', () => {
     )
   })
 
+  it('leaves no draft behind when an opened meal is closed unchanged', () => {
+    const meal = createMealDoc('meal-looked-at', 'person-1', {
+      name: 'Looked at',
+    })
+    mockMealDashboardData = createDashboardFixture({ meals: [meal] })
+    mockMealDetailItems = [
+      createMealItemDoc('item-looked-at', meal._id, {
+        sourceType: 'fixedCalories',
+        nameSnapshot: 'Toast',
+        caloriesSnapshot: 120,
+      }),
+    ]
+    renderMealsRoute()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit saved meal' }))
+    expect(screen.getByLabelText('Meal name')).toHaveProperty(
+      'value',
+      'Looked at',
+    )
+    // Only looking leaves nothing to resume, so the next edit opens at once.
+    expect(window.sessionStorage.length).toBe(0)
+
+    fireEvent.change(screen.getByLabelText('Meal name'), {
+      target: { value: 'Renamed' },
+    })
+    expect(window.sessionStorage.length).toBe(1)
+    fireEvent.change(screen.getByLabelText('Meal name'), {
+      target: { value: 'Looked at' },
+    })
+    expect(window.sessionStorage.length).toBe(0)
+  })
+
   it('keeps meal entry usable when session storage is blocked', () => {
     const warning = vi.spyOn(toast, 'warning')
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {

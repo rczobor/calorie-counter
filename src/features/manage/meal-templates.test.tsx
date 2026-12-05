@@ -43,6 +43,10 @@ const template = {
     { name: 'Cookie', missingMacros: false },
   ],
 }
+// The editor guards unsaved edits against leaving the page.
+vi.mock('@tanstack/react-router', () => ({
+  useBlocker: () => ({ status: 'idle' }),
+}))
 vi.mock('convex/react', () => ({
   useMutation: () => update,
   usePaginatedQuery: (

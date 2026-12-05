@@ -72,7 +72,7 @@ export function MacrosCard({ day, onOpen }: { day: Day; onOpen: () => void }) {
       type="button"
       aria-haspopup="dialog"
       onClick={onOpen}
-      className="mt-3 flex w-full items-center gap-2 inset-group py-3 pr-3 pl-4 text-left transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      className="mt-3 flex w-full items-center gap-2 inset-group py-3 pr-3 pl-4 text-left transition-colors hover:bg-accent active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
     >
       <span className="sr-only">{t.showByMeal}</span>
       <span className="min-w-0 flex-1">

@@ -182,7 +182,7 @@ export function RecordRow({
           disabled={disabled}
           className={cn(
             rowClass,
-            'text-left outline-none transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60',
+            'text-left outline-none transition-colors hover:bg-accent active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60',
           )}
           onClick={onOpen}
         >

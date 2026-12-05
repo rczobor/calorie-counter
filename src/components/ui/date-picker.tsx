@@ -1,5 +1,5 @@
 import { Calendar as CalendarIcon, ChevronDown } from 'lucide-react'
-import { lazy, Suspense, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -86,9 +86,11 @@ export function DatePicker({
   const t = messages[locale]
   const placeholderText = placeholder ?? t.placeholder
   const date = parseLocalDate(value)
+  // Picking a day is the whole job, so the calendar closes on it.
+  const [open, setOpen] = useState(false)
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         render={
           variant === 'title' ? (
@@ -166,10 +168,14 @@ export function DatePicker({
             fixedWeeks
             mode="single"
             selected={date}
+            // Open on the picked day's month, not today's.
+            defaultMonth={date}
             onSelect={(selectedDate) => {
+              // Tapping the chosen day again clears it in single mode; keep it.
               if (selectedDate) {
                 onChange(toLocalDateKey(selectedDate))
               }
+              setOpen(false)
             }}
           />
         </Suspense>

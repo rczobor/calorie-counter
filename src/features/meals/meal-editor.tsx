@@ -123,6 +123,71 @@ function frozenCalories(item: FrozenTemplateItem) {
     : (item.consumedWeightGrams * item.kcalPer100) / 100
 }
 
+type MealDetail = NonNullable<FunctionReturnType<typeof api.meals.getDetail>>
+
+/** A saved meal's foods as the editor holds them. */
+function toDraftItems(items: MealDetail['items']): DraftMealItem[] {
+  return items.map((row): DraftMealItem => {
+    if (row.sourceType === 'ingredient') {
+      return {
+        sourceType: 'ingredient',
+        existingMealItemId: row._id,
+        ingredientId: row.ingredientId,
+        nameSnapshot: row.nameSnapshot,
+        kcalPer100Snapshot: row.kcalPer100Snapshot,
+        kcalBasisUnitSnapshot: row.kcalBasisUnitSnapshot,
+        ignoreCaloriesSnapshot: row.ignoreCaloriesSnapshot,
+        consumedWeightGrams: row.consumedWeightGrams,
+        caloriesPerWeightSnapshot:
+          row.consumedWeightGrams > 0
+            ? row.caloriesSnapshot / row.consumedWeightGrams
+            : 0,
+        notes: row.notes,
+        nutritionProvenance: row.nutritionProvenance,
+      }
+    }
+    if (row.sourceType === 'customByWeight') {
+      return {
+        sourceType: 'customByWeight',
+        existingMealItemId: row._id,
+        ingredientId: row.ingredientId,
+        name: row.nameSnapshot,
+        kcalPer100: row.kcalPer100Snapshot,
+        kcalBasisUnit: row.kcalBasisUnitSnapshot,
+        ignoreCalories: row.ignoreCaloriesSnapshot,
+        consumedWeightGrams: row.consumedWeightGrams,
+        saveToCatalog: false,
+        notes: row.notes,
+        nutritionProvenance: row.nutritionProvenance,
+      }
+    }
+    if (row.sourceType === 'cookedFood') {
+      return {
+        sourceType: 'cookedFood',
+        existingMealItemId: row._id,
+        cookedFoodId: row.cookedFoodId,
+        nameSnapshot: row.nameSnapshot,
+        kcalPer100Snapshot: row.kcalPer100Snapshot,
+        consumedWeightGrams: row.consumedWeightGrams,
+        caloriesPerWeightSnapshot:
+          row.consumedWeightGrams > 0
+            ? row.caloriesSnapshot / row.consumedWeightGrams
+            : 0,
+        notes: row.notes,
+        nutritionProvenance: row.nutritionProvenance,
+      }
+    }
+    return {
+      sourceType: 'fixedCalories',
+      existingMealItemId: row._id,
+      name: row.nameSnapshot,
+      calories: row.caloriesSnapshot,
+      notes: row.notes,
+      nutritionProvenance: row.nutritionProvenance,
+    }
+  })
+}
+
 function toMealMutationItems(items: DraftMealItem[]): MealMutationItem[] {
   return items.map((item) => {
     if (item.sourceType === 'ingredient') {
@@ -917,67 +982,7 @@ function MealEditorContent({
       return
     }
     setMealName(editingMealDetail.meal.name ?? '')
-    setMealItems(
-      editingMealDetail.items.map((row): DraftMealItem => {
-        if (row.sourceType === 'ingredient') {
-          return {
-            sourceType: 'ingredient',
-            existingMealItemId: row._id,
-            ingredientId: row.ingredientId,
-            nameSnapshot: row.nameSnapshot,
-            kcalPer100Snapshot: row.kcalPer100Snapshot,
-            kcalBasisUnitSnapshot: row.kcalBasisUnitSnapshot,
-            ignoreCaloriesSnapshot: row.ignoreCaloriesSnapshot,
-            consumedWeightGrams: row.consumedWeightGrams,
-            caloriesPerWeightSnapshot:
-              row.consumedWeightGrams > 0
-                ? row.caloriesSnapshot / row.consumedWeightGrams
-                : 0,
-            notes: row.notes,
-            nutritionProvenance: row.nutritionProvenance,
-          }
-        }
-        if (row.sourceType === 'customByWeight') {
-          return {
-            sourceType: 'customByWeight',
-            existingMealItemId: row._id,
-            ingredientId: row.ingredientId,
-            name: row.nameSnapshot,
-            kcalPer100: row.kcalPer100Snapshot,
-            kcalBasisUnit: row.kcalBasisUnitSnapshot,
-            ignoreCalories: row.ignoreCaloriesSnapshot,
-            consumedWeightGrams: row.consumedWeightGrams,
-            saveToCatalog: false,
-            notes: row.notes,
-            nutritionProvenance: row.nutritionProvenance,
-          }
-        }
-        if (row.sourceType === 'cookedFood') {
-          return {
-            sourceType: 'cookedFood',
-            existingMealItemId: row._id,
-            cookedFoodId: row.cookedFoodId,
-            nameSnapshot: row.nameSnapshot,
-            kcalPer100Snapshot: row.kcalPer100Snapshot,
-            consumedWeightGrams: row.consumedWeightGrams,
-            caloriesPerWeightSnapshot:
-              row.consumedWeightGrams > 0
-                ? row.caloriesSnapshot / row.consumedWeightGrams
-                : 0,
-            notes: row.notes,
-            nutritionProvenance: row.nutritionProvenance,
-          }
-        }
-        return {
-          sourceType: 'fixedCalories',
-          existingMealItemId: row._id,
-          name: row.nameSnapshot,
-          calories: row.caloriesSnapshot,
-          notes: row.notes,
-          nutritionProvenance: row.nutritionProvenance,
-        }
-      }),
-    )
+    setMealItems(toDraftItems(editingMealDetail.items))
     setExpectedMealItemIds(editingMealDetail.items.map((row) => row._id))
     setExpectedMealEditRevision(editingMealDetail.meal.editRevision)
     hydratedMealIdRef.current = editingMealId
@@ -1005,10 +1010,7 @@ function MealEditorContent({
     itemWeight,
     editingDraftItemIndex,
   } satisfies MealDraft
-  const hasDraft = Boolean(
-    editingMealId ||
-    mealName ||
-    mealItems.length ||
+  const hasItemInput = Boolean(
     itemQuickName ||
     itemQuickCalories ||
     itemIngredientId ||
@@ -1019,9 +1021,29 @@ function MealEditorContent({
     itemCustomIgnoreCalories ||
     !itemCustomSaveToCatalog,
   )
-  const serializedDraft = hasDraft
-    ? JSON.stringify({ version: 1, draft })
-    : null
+  const hasDraft = Boolean(
+    editingMealId || mealName || mealItems.length || hasItemInput,
+  )
+  // An edit that still matches the saved meal is no draft: closing it leaves
+  // nothing to resume, so the next Edit meal or Log meal opens straight away.
+  const loadedMeal =
+    editingMealDetail && editingMealDetail.meal._id === editingMealId
+      ? editingMealDetail
+      : undefined
+  const loadedItems = useMemo(
+    () => (loadedMeal ? JSON.stringify(toDraftItems(loadedMeal.items)) : null),
+    [loadedMeal],
+  )
+  const isUntouchedEdit =
+    loadedMeal !== undefined &&
+    !hasItemInput &&
+    expectedMealEditRevision === loadedMeal.meal.editRevision &&
+    mealName === (loadedMeal.meal.name ?? '') &&
+    mealDate === loadedMeal.meal.eatenOn &&
+    effectiveSelectedPersonId === loadedMeal.meal.personId &&
+    JSON.stringify(mealItems) === loadedItems
+  const serializedDraft =
+    hasDraft && !isUntouchedEdit ? JSON.stringify({ version: 1, draft }) : null
   const canPersistDraft = !editingMealId || hydratedMealId === editingMealId
 
   useEffect(() => {
@@ -1111,7 +1133,7 @@ function MealEditorContent({
       <button
         type="button"
         onClick={onSelect}
-        className="flex min-h-14 w-full items-center justify-between gap-3 py-2.5 pr-3.5 pl-4 text-left transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        className="flex min-h-14 w-full items-center justify-between gap-3 py-2.5 pr-3.5 pl-4 text-left transition-colors hover:bg-accent active:bg-accent focus-visible:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       >
         <span className="min-w-0">
           <span className="block truncate type-callout font-medium">
@@ -1634,7 +1656,7 @@ function MealEditorContent({
                               grams ? `${grams} · ${kcal}` : kcal,
                             )}
                             onClick={() => editDraftItem(index)}
-                            className="flex min-h-14 w-full items-center gap-3 py-2.5 pr-2 pl-4 text-left transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                            className="flex min-h-14 w-full items-center gap-3 py-2.5 pr-2 pl-4 text-left transition-colors hover:bg-accent active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                           >
                             <span className="min-w-0 flex-1">
                               <span className="block truncate type-callout">
@@ -1697,7 +1719,10 @@ function MealEditorContent({
               variant="ghost"
               size="sm"
               className="ml-0.5 self-start text-destructive hover:bg-destructive/10 hover:text-destructive"
-              onClick={() => setIsDiscardDialogOpen(true)}
+              onClick={() => {
+                if (isUntouchedEdit) onDone()
+                else setIsDiscardDialogOpen(true)
+              }}
             >
               {editingMealId ? <X /> : <Trash2 />}
               {editingMealId ? t.cancelEdit : t.discardDraft}

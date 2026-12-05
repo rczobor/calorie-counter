@@ -23,6 +23,12 @@ type ConfirmDestructiveDialogProps = {
   title?: string
   confirmLabel?: ReactNode
   disabled?: boolean
+  /**
+   * `destructive` (the default) is for deleting or discarding: red, with a
+   * trash icon. Anything else asked for confirmation, such as turning a
+   * setting on or changing a role, is `default`, with its own title and label.
+   */
+  tone?: 'destructive' | 'default'
 }
 
 export function ConfirmDestructiveDialog({
@@ -33,6 +39,7 @@ export function ConfirmDestructiveDialog({
   title,
   confirmLabel,
   disabled = false,
+  tone = 'destructive',
 }: ConfirmDestructiveDialogProps) {
   const t = useMessages(messages)
   return (
@@ -46,11 +53,11 @@ export function ConfirmDestructiveDialog({
           <AlertDialogCancel>{t.cancel}</AlertDialogCancel>
           <AlertDialogAction
             className="gap-2"
-            variant="destructive"
+            variant={tone}
             disabled={disabled}
             onClick={onConfirm}
           >
-            <Trash2 className="h-4 w-4" />
+            {tone === 'destructive' ? <Trash2 className="h-4 w-4" /> : null}
             {confirmLabel ?? t.confirm}
           </AlertDialogAction>
         </AlertDialogFooter>

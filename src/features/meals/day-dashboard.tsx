@@ -16,10 +16,12 @@ import {
   Suspense,
   useEffect,
   useEffectEvent,
+  useRef,
   useState,
   type ComponentProps,
 } from 'react'
 import type { FunctionReturnType } from 'convex/server'
+import { toast } from 'sonner'
 
 import { api } from '../../../convex/_generated/api'
 import type { Id } from '../../../convex/_generated/dataModel'
@@ -84,6 +86,7 @@ import { formatDate, linkedDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import {
   formatKcal,
+  toErrorMessage,
   toLocalDateString,
   toTimestampFromDate,
 } from '@/lib/nutrition'
@@ -245,6 +248,7 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
   )
   const [discardDraft, setDiscardDraft] = useState(false)
   const [draftConflict, setDraftConflict] = useState(false)
+  const draftBannerRef = useRef<HTMLDivElement>(null)
   // An installed app can resume on a later day. Keep Today current, and move a
   // dashboard still showing the old day to the new one.
   useEffect(() => {
@@ -317,6 +321,11 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
     setDraft(current)
     if (current && !request.resume) {
       setDraftConflict(true)
+      // The banner sits above the meals; from a meal further down the tap
+      // would otherwise seem to do nothing.
+      requestAnimationFrame(() =>
+        draftBannerRef.current?.scrollIntoView({ block: 'center' }),
+      )
       return
     }
     setEditor(request)
@@ -719,7 +728,10 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
           {/* The meals column starts level with the summary. */}
           <div className={cn(!archived && 'md:mt-5 md:*:first:mt-0')}>
             {!archived && draft && !editor ? (
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 inset-group py-3 pr-3 pl-4">
+              <div
+                ref={draftBannerRef}
+                className="mt-6 flex flex-wrap items-center justify-between gap-3 inset-group py-3 pr-3 pl-4"
+              >
                 <p className="type-subhead" role="status">
                   {draftConflict ? t.draftConflict : t.unsavedDraft}
                 </p>
@@ -832,7 +844,7 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
               <div className="mt-3 inset-group">
                 <button
                   type="button"
-                  className="flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left text-base font-medium text-primary transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                  className="flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left text-base font-medium text-primary transition-colors hover:bg-accent active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                   onClick={() => openEditor({ personId: selected._id, date })}
                 >
                   <Plus
@@ -870,7 +882,7 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
                 <div key={meal._id}>
                   <button
                     type="button"
-                    className="flex min-h-15 w-full items-center gap-3 py-3 pr-3.5 pl-4 text-left transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                    className="flex min-h-15 w-full items-center gap-3 py-3 pr-3.5 pl-4 text-left transition-colors hover:bg-accent active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                     aria-expanded={openMealId === meal._id}
                     onClick={() =>
                       setOpenMealId(openMealId === meal._id ? null : meal._id)
@@ -1118,6 +1130,22 @@ function MealDetails({ meal, onEdit }: { meal: Meal; onEdit: () => void }) {
                   expectedEditRevision: detail.meal.editRevision,
                   archived: !meal.archived,
                 }),
+              // The meal leaves this list at once, so a slip costs one tap.
+              // Archiving moves the revision on by one.
+              {
+                action: {
+                  label: t.undo,
+                  onClick: () => {
+                    archive({
+                      mealId: meal._id,
+                      expectedEditRevision: detail.meal.editRevision + 1,
+                      archived: Boolean(meal.archived),
+                    }).catch((error: unknown) =>
+                      toast.error(toErrorMessage(error, locale)),
+                    )
+                  },
+                },
+              },
             )
           }
         >

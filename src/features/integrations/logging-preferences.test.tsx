@@ -112,6 +112,12 @@ describe('Logging preferences', () => {
       expect.stringContaining('Recorded meals and connections remain'),
       expect.any(String),
       expect.any(Function),
+      // Not a deletion, so the dialog names the reset instead of "Delete".
+      {
+        title: 'Reset logging defaults?',
+        confirmLabel: 'Reset defaults',
+        tone: 'default',
+      },
     )
     await act(async () => confirm.mock.calls[0][2]())
     expect(update).toHaveBeenCalledWith({ preferences: null })
@@ -136,6 +142,11 @@ describe('Logging preferences', () => {
       ),
       expect.any(String),
       expect.any(Function),
+      {
+        title: 'Turn on direct saving?',
+        confirmLabel: 'Turn on',
+        tone: 'default',
+      },
     )
     await act(async () => confirm.mock.calls[0][2]())
     expect(update).toHaveBeenCalledWith({

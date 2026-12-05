@@ -84,7 +84,11 @@ export function LoggingPreferences() {
       confirmationMode === 'explicitOnly' &&
       preferences?.confirmationMode !== 'explicitOnly'
     )
-      confirmAndRunAction(t.confirmDirect, t.updated, action)
+      confirmAndRunAction(t.confirmDirect, t.updated, action, {
+        title: t.confirmDirectTitle,
+        confirmLabel: t.turnOn,
+        tone: 'default',
+      })
     else void runAction(t.updated, action)
   }
   return (
@@ -114,8 +118,15 @@ export function LoggingPreferences() {
                     label: t.reset,
                     disabled: isRunning,
                     onSelect: () =>
-                      confirmAndRunAction(t.confirmReset, t.resetDone, () =>
-                        update({ preferences: null }),
+                      confirmAndRunAction(
+                        t.confirmReset,
+                        t.resetDone,
+                        () => update({ preferences: null }),
+                        {
+                          title: t.confirmResetTitle,
+                          confirmLabel: t.reset,
+                          tone: 'default',
+                        },
                       ),
                   },
                 ]}
@@ -283,6 +294,9 @@ export function LoggingPreferences() {
         onOpenChange={handleConfirmDialogOpenChange}
         onConfirm={confirmPendingAction}
         disabled={isRunning}
+        title={pendingConfirmation?.title}
+        confirmLabel={pendingConfirmation?.confirmLabel}
+        tone={pendingConfirmation?.tone}
         description={pendingConfirmation?.message}
       />
     </section>

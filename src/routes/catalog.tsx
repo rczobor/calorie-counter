@@ -47,6 +47,7 @@ import {
   useCatalogDomainData,
 } from '@/features/manage/use-catalog-domain-data'
 import { useConfirmableAction } from '@/hooks/use-confirmable-action'
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes'
 import { createDraftId } from '@/lib/id'
 import {
   type NutritionUnit,
@@ -478,6 +479,43 @@ function ManagePageContent({ section }: { section: LibrarySection }) {
     setHydratedRecipeVersionId(recipeDetail.version._id)
     setRecipeVersionConflict(false)
   }, [editingRecipeId, recipeDetail])
+
+  // Closing an editor with edits asks first (EditorDialog's `dirty`).
+  const groupDirty = useUnsavedChanges(
+    JSON.stringify([groupName, groupScope]),
+    groupEditorOpen ? `group:${editingGroupId ?? 'new'}` : null,
+  )
+  const ingredientDirty = useUnsavedChanges(
+    JSON.stringify([
+      ingredientName,
+      ingredientBrand,
+      ingredientKcal,
+      ingredientKcalBasisUnit,
+      ingredientIgnoreCalories,
+      ingredientMacros,
+      ingredientGroupId,
+      ingredientNotes,
+    ]),
+    ingredientEditorOpen ? `ingredient:${editingIngredientId ?? 'new'}` : null,
+  )
+  // A recipe being edited starts once its current version has loaded. Text
+  // typed for a line not yet added counts too; a picked ingredient alone does
+  // not.
+  const recipeDirty = useUnsavedChanges(
+    JSON.stringify([
+      recipeName,
+      recipeInstructions,
+      recipeIngredientLines,
+      recipeLineAmountDraftById,
+      recipeLineKcalDraftById,
+      recipeLineAmount,
+      recipeLineCustomName,
+      recipeLineCustomKcal,
+    ]),
+    recipeEditorOpen && isEditingRecipeHydrated
+      ? `recipe:${editingRecipeId ?? 'new'}:${hydratedRecipeVersionId ?? ''}`
+      : null,
+  )
 
   const [ingredientSort, setIngredientSort] = useState<IngredientSort>('name')
   const sortedIngredients = useMemo(() => {
@@ -1104,6 +1142,7 @@ function ManagePageContent({ section }: { section: LibrarySection }) {
           title={editingIngredientId ? t.editIngredient : t.newIngredient}
           description={t.saveHint}
           pending={isRunning}
+          dirty={ingredientDirty}
           onClose={resetIngredientForm}
         >
           <form
@@ -1299,6 +1338,7 @@ function ManagePageContent({ section }: { section: LibrarySection }) {
           title={editingRecipeId ? t.editRecipe : t.newRecipe}
           description={t.recipeHint}
           pending={isRunning}
+          dirty={recipeDirty}
           onClose={resetRecipeForm}
         >
           <div className="flex flex-1 flex-col">
@@ -1792,6 +1832,7 @@ function ManagePageContent({ section }: { section: LibrarySection }) {
           title={editingGroupId ? t.editGroup : t.newGroup}
           description={t.saveHint}
           pending={isRunning}
+          dirty={groupDirty}
           onClose={resetGroupForm}
         >
           <form

@@ -177,6 +177,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
         {children}
       </a>
     ),
+    useBlocker: () => ({ status: 'idle', reset: vi.fn(), proceed: vi.fn() }),
   }
 })
 vi.mock('@/features/manage/saved-foods', () => ({
@@ -666,6 +667,33 @@ describe('Catalog route', () => {
       mutationCalls.find((call) => call.name === 'nutrition:updateIngredient')
         ?.args,
     ).toHaveProperty('macros', undefined)
+  })
+
+  it('asks before closing an editor that holds unsaved edits', () => {
+    renderCatalogRoute()
+
+    // Untouched, it closes at once.
+    openRecord('Oat milk')
+    fireEvent.click(screen.getByRole('button', { name: 'Close editor' }))
+    expect(screen.queryByRole('button', { name: 'Save ingredient' })).toBeNull()
+
+    openRecord('Oat milk')
+    fireEvent.change(screen.getByLabelText('Ingredient name'), {
+      target: { value: 'Oat drink' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Close editor' }))
+    expect(screen.getByRole('alertdialog').textContent).toContain(
+      'Discard changes?',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByLabelText('Ingredient name')).toHaveProperty(
+      'value',
+      'Oat drink',
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close editor' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }))
+    expect(screen.queryByRole('button', { name: 'Save ingredient' })).toBeNull()
   })
 
   it('keeps fractional kcal/100 when an ingredient is edited', async () => {

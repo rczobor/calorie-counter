@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils'
 export function Sheet({
   onClose,
   pending = false,
+  confirmClose = false,
   initialFocus,
   anchor = 'center',
   className,
@@ -25,6 +26,11 @@ export function Sheet({
   onClose: () => void
   /** Blocks every way of closing, so a save in flight is not abandoned. */
   pending?: boolean
+  /**
+   * The sheet stays up when dismissed and `onClose` decides, such as by
+   * asking to discard unsaved edits first.
+   */
+  confirmClose?: boolean
   initialFocus?: RefObject<HTMLElement | null>
   /**
    * Where the dialog sits from `md` up. A centred dialog whose content
@@ -41,8 +47,8 @@ export function Sheet({
       onOpenChange={(open, details) => {
         if (open) return
         // Cancelling lets a released swipe settle back into place.
-        if (pending) details.cancel()
-        else onClose()
+        if (pending || confirmClose) details.cancel()
+        if (!pending) onClose()
       }}
     >
       <Drawer.Portal>

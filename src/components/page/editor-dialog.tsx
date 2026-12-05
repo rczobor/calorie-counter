@@ -1,7 +1,9 @@
 import { Drawer } from '@base-ui/react/drawer'
+import { useBlocker } from '@tanstack/react-router'
 import { X } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 
+import { ConfirmDestructiveDialog } from '@/components/page/confirm-destructive-dialog'
 import { Sheet } from '@/components/page/sheet'
 import { Button } from '@/components/ui/button'
 import { useMessages } from '@/i18n/messages'
@@ -23,17 +25,29 @@ export function EditorDialog({
   onClose,
   children,
   pending = false,
+  dirty,
 }: {
   title: string
   description?: string
   onClose: () => void
   children: ReactNode
   pending?: boolean
+  /**
+   * Whether the form holds unsaved edits. Passing it at all guards the
+   * editor: closing it with edits asks to discard them, and so does leaving
+   * the page. Editors that keep a draft (the meal editor) leave it out.
+   */
+  dirty?: boolean
 }) {
   const t = useMessages(messages)
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false)
   return (
     <Sheet
-      onClose={onClose}
+      onClose={() => {
+        if (dirty) setConfirmingDiscard(true)
+        else onClose()
+      }}
+      confirmClose={dirty}
       pending={pending}
       // From the top, so the header stays put as panels open and close.
       anchor="top"
@@ -63,6 +77,44 @@ export function EditorDialog({
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4">
         {children}
       </div>
+      {dirty !== undefined ? (
+        <>
+          <ConfirmDestructiveDialog
+            open={confirmingDiscard}
+            onOpenChange={setConfirmingDiscard}
+            title={t.discardTitle}
+            description={t.discardDescription}
+            confirmLabel={t.discard}
+            onConfirm={() => {
+              setConfirmingDiscard(false)
+              onClose()
+            }}
+          />
+          <LeaveGuard block={dirty || pending} />
+        </>
+      ) : null}
     </Sheet>
+  )
+}
+
+/** Asks before a route change drops unsaved edits or a save in flight. */
+function LeaveGuard({ block }: { block: boolean }) {
+  const t = useMessages(messages)
+  const blocker = useBlocker({
+    shouldBlockFn: () => block,
+    enableBeforeUnload: block,
+    withResolver: true,
+  })
+  return (
+    <ConfirmDestructiveDialog
+      open={blocker.status === 'blocked'}
+      onOpenChange={(open) => {
+        if (!open) blocker.reset?.()
+      }}
+      title={t.leaveTitle}
+      description={t.leaveDescription}
+      confirmLabel={t.leavePage}
+      onConfirm={() => blocker.proceed?.()}
+    />
   )
 }

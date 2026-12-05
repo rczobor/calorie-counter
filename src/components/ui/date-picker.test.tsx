@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { Calendar } from '@/components/ui/calendar'
 import { DatePicker } from '@/components/ui/date-picker'
@@ -18,6 +25,18 @@ it('shows the picked date in Hungarian', () => {
 
   const trigger = screen.getByRole('button', { name: 'Válassz dátumot' })
   expect(trigger.textContent).toBe('2025. dec. 26., péntek')
+})
+
+it('closes once a day is picked', async () => {
+  const onChange = vi.fn()
+  render(<DatePicker value="2025-12-26" onChange={onChange} />)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Válassz dátumot' }))
+  const grid = await screen.findByRole('grid')
+  fireEvent.click(within(grid).getByRole('button', { name: /december 24/ }))
+
+  expect(onChange).toHaveBeenCalledWith('2025-12-24')
+  await waitFor(() => expect(screen.queryByRole('grid')).toBeNull())
 })
 
 // The picker loads the calendar lazily; rendering it directly keeps this

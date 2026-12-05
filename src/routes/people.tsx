@@ -350,8 +350,11 @@ function PeopleContent() {
   }
   function closeEditor() {
     if (dirty)
-      confirmAndRunAction(t.discardChanges, t.changesDiscarded, async () =>
-        setEditing(undefined),
+      confirmAndRunAction(
+        t.discardChanges,
+        t.changesDiscarded,
+        async () => setEditing(undefined),
+        { title: t.discardTitle, confirmLabel: t.discard },
       )
     else setEditing(undefined)
   }
@@ -739,6 +742,8 @@ function PeopleContent() {
             onOpenChange={handleConfirmDialogOpenChange}
             onConfirm={confirmPendingAction}
             disabled={isRunning}
+            title={pendingConfirmation?.title}
+            confirmLabel={pendingConfirmation?.confirmLabel}
             description={pendingConfirmation?.message}
           />
         </EditorDialog>

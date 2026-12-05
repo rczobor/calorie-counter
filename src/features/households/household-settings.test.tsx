@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getFunctionName } from 'convex/server'
@@ -170,8 +171,11 @@ describe('household settings', () => {
     expect(screen.queryByRole('button', { name: 'Make admin' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Leave household' }))
     expect(updateMember).not.toHaveBeenCalled()
+    // Leaving is named as leaving, not as removing yourself.
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).getByText('Leave household?')).toBeTruthy()
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Confirm change' }),
+      within(dialog).getByRole('button', { name: 'Leave household' }),
     )
     await waitFor(() =>
       expect(updateMember).toHaveBeenCalledWith({

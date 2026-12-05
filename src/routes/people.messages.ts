@@ -3,7 +3,9 @@ import { defineMessages } from '@/i18n/messages'
 export const messages = defineMessages({
   en: {
     title: 'People & goals',
-    discardChanges: 'Discard unsaved person changes?',
+    discardTitle: 'Discard changes?',
+    discardChanges: 'Your unsaved changes to this person will be lost.',
+    discard: 'Discard changes',
     changesDiscarded: 'Changes discarded.',
     // The list toolbar's create button says "New <noun>".
     personNoun: 'person',
@@ -80,7 +82,9 @@ export const messages = defineMessages({
   },
   hu: {
     title: 'Személyek és célok',
-    discardChanges: 'Elveted a személy nem mentett módosításait?',
+    discardTitle: 'Elveted a módosításokat?',
+    discardChanges: 'A személy nem mentett módosításai elvesznek.',
+    discard: 'Módosítások elvetése',
     changesDiscarded: 'Módosítások elvetve.',
     personNoun: 'személy',
     people: 'Személyek',
