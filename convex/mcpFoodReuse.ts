@@ -4,6 +4,7 @@ import type { Doc, Id } from './_generated/dataModel'
 import { internalMutation, type MutationCtx } from './_generated/server'
 import {
   assertOwnedOrThrow,
+  isOwnedBy,
   ownerFields,
   withoutOwner,
   type AuthenticatedOwner,
@@ -681,6 +682,20 @@ export async function changeTemplate(
       used.add(match)
       return previous[match]
     })
+    // Frozen foods carry no catalog link, so read it from the meal item each
+    // kept source names, as saving the template did.
+    const ingredientIds = new Set(changes.ingredientIds)
+    const cookedFoodIds = new Set(changes.cookedFoodIds)
+    for (const source of changes.itemSources) {
+      if (source?.kind !== 'mealItem') continue
+      const item = await ctx.db.get(source.mealItemId)
+      if (!item || !isOwnedBy(item, owner)) continue
+      if ('ingredientId' in item && item.ingredientId)
+        ingredientIds.add(item.ingredientId)
+      if (item.sourceType === 'cookedFood') cookedFoodIds.add(item.cookedFoodId)
+    }
+    changes.ingredientIds = [...ingredientIds]
+    changes.cookedFoodIds = [...cookedFoodIds]
   }
   await ctx.db.patch(template._id, {
     name,
@@ -1162,7 +1177,22 @@ export async function saveRepeatedFoods(
     ) =>
       canonical({ nutrition: food.nutrition, identity: food.foodIdentity }) ===
       canonical({ nutrition, identity: foodIdentity })
-    // Archived ones count too: an archived food stays out of the catalog.
+    const identityKey = savedFoodIdentityKey(
+      item.nameSnapshot,
+      nutrition,
+      foodIdentity,
+      item.nutritionProvenance,
+    )
+    // Archived ones count too: an archived food stays out of the catalog. The
+    // key catches a name that differs only in case; the name, older foods
+    // saved without a key.
+    const keyed = await ctx.db
+      .query('mcpSavedFoods')
+      .withIndex('by_householdId_and_identityKey_and_archived', (q) =>
+        q.eq('householdId', owner.householdId).eq('identityKey', identityKey),
+      )
+      .first()
+    if (keyed) continue
     const savedFoods = await ctx.db
       .query('mcpSavedFoods')
       .withIndex('by_householdId_and_name', (q) =>
@@ -1206,12 +1236,7 @@ export async function saveRepeatedFoods(
     const foodId = await ctx.db.insert('mcpSavedFoods', {
       ...ownerFields(owner),
       name: item.nameSnapshot,
-      identityKey: savedFoodIdentityKey(
-        item.nameSnapshot,
-        nutrition,
-        foodIdentity,
-        item.nutritionProvenance,
-      ),
+      identityKey,
       foodIdentity,
       nutrition,
       nutritionProvenance: item.nutritionProvenance,

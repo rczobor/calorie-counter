@@ -257,6 +257,12 @@ export const revokeInvitation = mutation({
     const invitation = await ctx.db.get(args.invitationId)
     if (!invitation || invitation.householdId !== args.householdId)
       throw new Error('Invitation not found.')
+    // A used or revoked invitation keeps the state it ended in.
+    if (
+      invitation.acceptedAt !== undefined ||
+      invitation.revokedAt !== undefined
+    )
+      return null
     await ctx.db.patch(invitation._id, { revokedAt: Date.now() })
     return null
   },

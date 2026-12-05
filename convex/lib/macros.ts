@@ -173,9 +173,10 @@ export function isZeroMacroTotals(totals: MacroTotals | undefined) {
   )
 }
 
-// Stored totals never go negative, and vanish when no covered food remains.
+// Stored totals never go negative, and vanish only when no food with macros
+// remains: a 0 kcal food with macros still counts.
 export function settleMacroTotals(totals: MacroTotals | undefined) {
-  if (!totals || totals.coveredCalories < EPSILON) return undefined
+  if (!totals || isZeroMacroTotals(totals)) return undefined
   return {
     proteinG: Math.max(0, totals.proteinG),
     carbsG: Math.max(0, totals.carbsG),

@@ -114,7 +114,24 @@ export const goalsForRange = query({
       .order('desc')
       .first()
 
-    const result = precedingGoal ? [...inRange, precedingGoal] : inRange
+    // With nothing before or inside the range, its days keep the person's
+    // first goal, which starts after it.
+    const firstGoal =
+      precedingGoal || inRange.length
+        ? null
+        : await ctx.db
+            .query('personGoalHistory')
+            .withIndex('by_householdId_and_personId_and_effectiveDate', (q) =>
+              q
+                .eq('householdId', owner.householdId)
+                .eq('personId', args.personId),
+            )
+            .first()
+    const result = [
+      ...inRange,
+      ...(precedingGoal ? [precedingGoal] : []),
+      ...(firstGoal ? [firstGoal] : []),
+    ]
     if (result.length > MAX_RELATED_ROWS) {
       throw new Error('Goal history is too large for the selected range.')
     }
