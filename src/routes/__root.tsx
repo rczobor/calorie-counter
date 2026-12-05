@@ -3,6 +3,7 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useLayoutEffect,
   useState,
   useSyncExternalStore,
 } from 'react'
@@ -480,13 +481,15 @@ function SessionGate({
   useEffect(() => {
     if (account) markStartup('clerk')
   }, [account])
+  // Layout effects run before the page's own effects, which keep their first
+  // live results only once the session has begun.
   // Before the session begins below: once the sign-in service names someone
   // else, or no one, the copy goes, so not even a reload shows it to them.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (account === null || (account && owner !== null && account !== owner))
       forgetLaunch()
   }, [account, owner])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!ready || !account) return
     markStartup('convex')
     beginLaunchSession(account)
