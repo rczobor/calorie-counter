@@ -1671,9 +1671,15 @@ function resolveQuery(reference: unknown, args: unknown) {
   }
   if (functionName === 'aiMealDraft:isEnabled') return mockAiEnabled
   if (functionName === 'meals:getDayNutrition') {
-    return mockDayRemaining === undefined
-      ? undefined
-      : { remainingCalories: mockDayRemaining, goalKcal: mockDayGoal }
+    if (mockDayRemaining === undefined) return undefined
+    // Another person or day has another balance, so asking for the wrong one
+    // shows in the footer.
+    const { personId, eatenOn } = args as { personId: string; eatenOn: string }
+    const asked = personId === 'person-1' && eatenOn === '2026-04-04'
+    return {
+      remainingCalories: mockDayRemaining + (asked ? 0 : 1000),
+      goalKcal: mockDayGoal,
+    }
   }
   if (functionName === 'catalog:getIngredient') {
     return mockPointLoadedIngredient
