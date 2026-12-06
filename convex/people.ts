@@ -11,7 +11,7 @@ import {
   requireAuthenticatedHousehold,
   withoutOwner,
 } from './lib/auth'
-import { goalReasonFor } from './lib/personPrivacy'
+import { goalReasonFor, sharedGoalPlan } from './lib/personPrivacy'
 import { dayNutrition, readDayNutrition } from './lib/dayNutrition'
 import {
   assertPageSize,
@@ -53,13 +53,7 @@ function personWithoutOwner(
   if (userId && userId !== viewer) {
     // Another member's person: their goal stays visible, but the profile and
     // target weight behind it are as private as their weight.
-    const plan =
-      goalPlan && goalPlan.direction !== 'maintain'
-        ? {
-            direction: goalPlan.direction,
-            percentPerWeek: goalPlan.percentPerWeek,
-          }
-        : goalPlan
+    const plan = sharedGoalPlan(goalPlan)
     return {
       ...fields,
       ...(plan && { goalPlan: plan }),

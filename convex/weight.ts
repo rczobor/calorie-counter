@@ -21,7 +21,11 @@ import {
   requireAuthenticatedHousehold,
   type AuthenticatedOwner,
 } from './lib/auth'
-import { assertCanSeeWeight, isAnotherMembers } from './lib/personPrivacy'
+import {
+  assertCanSeeWeight,
+  isAnotherMembers,
+  sharedGoalPlan,
+} from './lib/personPrivacy'
 import {
   assertHistoryRange,
   assertPageSize,
@@ -363,13 +367,7 @@ export const deleteDepartedWeights = internalMutation({
         userId: undefined,
         linkedAt: undefined,
         energyProfile: undefined,
-        ...(person.goalPlan?.direction !== 'maintain' &&
-          person.goalPlan && {
-            goalPlan: {
-              direction: person.goalPlan.direction,
-              percentPerWeek: person.goalPlan.percentPerWeek,
-            },
-          }),
+        goalPlan: sharedGoalPlan(person.goalPlan),
       })
     return null
   },
