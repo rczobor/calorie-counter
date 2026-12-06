@@ -282,6 +282,15 @@ export function readLegacyCookingDrafts(userId: string | null) {
   }
 }
 
+/** Removes every legacy draft of an account, as deleting it must. */
+export function forgetLegacyCookingDrafts(userId: string) {
+  try {
+    window.localStorage.removeItem(getStorageKey(userId))
+  } catch {
+    // Storage that cannot be read held no drafts either.
+  }
+}
+
 // The caller shows the thrown message, so it is in the reader's language.
 export function removeLegacyCookingDraft(
   userId: string,

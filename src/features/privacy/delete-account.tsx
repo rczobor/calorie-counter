@@ -5,6 +5,9 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { api } from '../../../convex/_generated/api'
 import { ConfirmDestructiveDialog } from '@/components/page/confirm-destructive-dialog'
+import { useDraftPersistenceIdentity } from '@/features/cooking/draft-persistence-identity'
+import { forgetLegacyCookingDrafts } from '@/features/cooking/use-persisted-cooking-drafts'
+import { forgetLaunch } from '@/features/launch/launch-cache'
 import { LIST_ROW_CLASS } from '@/components/page/list-row'
 import { useLocale } from '@/i18n/locale'
 import { useMessages } from '@/i18n/messages'
@@ -57,6 +60,7 @@ export function DeleteAccount({
   const locale = useLocale()
   const deleteAccount = useMutation(api.account.deleteMyAccount)
   const removeSignIn = useSignInRemoval()
+  const { userId } = useDraftPersistenceIdentity()
   const [open, setOpen] = useState(false)
   const [pending, setPending] = useState(false)
 
@@ -70,6 +74,9 @@ export function DeleteAccount({
       return
     }
     setOpen(false)
+    // The account's data is gone, so nothing of it may stay on this device.
+    forgetLaunch()
+    if (userId) forgetLegacyCookingDrafts(userId)
     try {
       await removeSignIn()
       toast.success(t.deleted)
