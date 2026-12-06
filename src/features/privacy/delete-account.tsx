@@ -76,7 +76,8 @@ export function DeleteAccount({
     setOpen(false)
     // The account's data is gone, so nothing of it may stay on this device.
     forgetLaunch()
-    if (userId) forgetLegacyCookingDrafts(userId)
+    // Inside a household the identity is `<account>:<household>`.
+    if (userId) forgetLegacyCookingDrafts(userId.split(':')[0])
     try {
       await removeSignIn()
       toast.success(t.deleted)

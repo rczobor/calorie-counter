@@ -282,10 +282,19 @@ export function readLegacyCookingDrafts(userId: string | null) {
   }
 }
 
-/** Removes every legacy draft of an account, as deleting it must. */
-export function forgetLegacyCookingDrafts(userId: string) {
+/**
+ * Removes every legacy draft of an account, in every household (their keys
+ * add `:<householdId>`), as deleting it must.
+ */
+export function forgetLegacyCookingDrafts(accountId: string) {
+  const key = getStorageKey(accountId)
   try {
-    window.localStorage.removeItem(getStorageKey(userId))
+    // Backwards, so removing a key doesn't skip the next one.
+    for (let index = window.localStorage.length - 1; index >= 0; index -= 1) {
+      const stored = window.localStorage.key(index)
+      if (stored === key || stored?.startsWith(`${key}:`))
+        window.localStorage.removeItem(stored)
+    }
   } catch {
     // Storage that cannot be read held no drafts either.
   }
