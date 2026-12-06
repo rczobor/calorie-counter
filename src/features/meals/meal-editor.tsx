@@ -38,7 +38,8 @@ import { useConfirmableAction } from '@/hooks/use-confirmable-action'
 import { formatDate } from '@/lib/dates'
 import { formatKcal, toLocalDateString } from '@/lib/nutrition'
 import { cn, isPlainEnter } from '@/lib/utils'
-import { Value } from '@/components/nutrition/value'
+import { Balance, Value } from '@/components/nutrition/value'
+import { formatAmount } from '@/i18n/format'
 import { useLocale } from '@/i18n/locale'
 import { messages } from './meal-editor.messages'
 import { DescribeMealPanel } from './describe-meal-panel'
@@ -283,6 +284,8 @@ type MealEditorProps = {
   initialPersonId?: Id<'people'> | ''
   initialDate?: string
   mealId?: Id<'meals'>
+  /** A food of `mealId` to open for correcting as soon as the meal loads. */
+  editItemId?: Id<'mealItems'>
   resumeDraft?: boolean
   onDone?: () => void
   onPendingChange?: (pending: boolean) => void
@@ -304,6 +307,7 @@ function MealEditorContent({
   initialPersonId,
   initialDate,
   mealId,
+  editItemId,
   resumeDraft = false,
   onDone = () => {},
   onPendingChange,
@@ -406,6 +410,12 @@ function MealEditorContent({
   const [hydratedMealId, setHydratedMealId] = useState<Id<'meals'> | null>(
     restoredDraft?.editingMealId ?? null,
   )
+  // Arriving on one food of a saved meal: 'waiting' for the meal to load,
+  // 'opening' for the render that sets that food's inputs, then those inputs
+  // as they stood on arrival, so an untouched food leaves no draft.
+  const [arrival, setArrival] = useState<string | null>(
+    editItemId && !restoredDraft ? 'waiting' : null,
+  )
   const defaultPersonAppliedRef = useRef(false)
   const { isRunning, runAction } = useConfirmableAction()
 
@@ -430,6 +440,14 @@ function MealEditorContent({
     loadCooking: false,
     loadMeals: false,
   })
+  // The day the meal lands on, so the footer can say what the meal leaves of
+  // the goal, as the assistant's meal card does.
+  const day = useQuery(
+    api.meals.getDayNutrition,
+    effectiveSelectedPersonId
+      ? { personId: effectiveSelectedPersonId, eatenOn: mealDate }
+      : 'skip',
+  )
   const cookedFoodsQuery = usePaginatedQuery(
     api.cooking.listCookedFoods,
     { archived: false },
@@ -1000,9 +1018,10 @@ function MealEditorContent({
 
   const editDraftItem = (index: number) => {
     const item = mealItems[index]
-    if (!item) {
-      return
-    }
+    if (item) openDraftItem(item, index)
+  }
+
+  const openDraftItem = (item: DraftMealItem, index: number) => {
     setEditingDraftItemIndex(index)
     setQuery('')
     if (item.sourceType === 'ingredient') {
@@ -1089,6 +1108,21 @@ function MealEditorContent({
     setHydratedMealId(editingMealId)
   }, [editingMealDetail, editingMealId])
 
+  // A food tapped in an opened meal on Today: once the meal has loaded, the
+  // sheet opens that food, as tapping it here would. Done while rendering, so
+  // the sheet never shows the meal first and then jumps to the food.
+  if (
+    arrival === 'waiting' &&
+    editItemId &&
+    hydratedMealId &&
+    hydratedMealId === editingMealId
+  ) {
+    const index = expectedMealItemIds.indexOf(editItemId)
+    const item = mealItems[index]
+    if (item) openDraftItem(item, index)
+    setArrival(item ? 'opening' : null)
+  }
+
   const draft = {
     selectedPersonId,
     mealDate,
@@ -1110,17 +1144,36 @@ function MealEditorContent({
     itemWeight,
     editingDraftItemIndex,
   } satisfies MealDraft
-  const hasItemInput = Boolean(
-    itemQuickName ||
-    itemQuickCalories ||
-    itemIngredientId ||
-    itemCookedFoodId ||
-    itemCustomName ||
-    itemCustomKcalPer100 ||
-    itemWeight ||
-    itemCustomIgnoreCalories ||
-    !itemCustomSaveToCatalog,
-  )
+  // The food the sheet arrived on is open but untouched: until one of its
+  // fields changes, closing the sheet leaves no draft behind, as closing an
+  // untouched Edit meal does.
+  const itemInput = JSON.stringify([
+    itemMode,
+    itemQuickName,
+    itemQuickCalories,
+    itemIngredientId,
+    itemCookedFoodId,
+    itemCustomName,
+    itemCustomKcalPer100,
+    itemCustomIgnoreCalories,
+    itemCustomSaveToCatalog,
+    itemWeight,
+    editingDraftItemIndex,
+  ])
+  if (arrival === 'opening') setArrival(itemInput)
+  const hasItemInput =
+    itemInput !== arrival &&
+    Boolean(
+      itemQuickName ||
+      itemQuickCalories ||
+      itemIngredientId ||
+      itemCookedFoodId ||
+      itemCustomName ||
+      itemCustomKcalPer100 ||
+      itemWeight ||
+      itemCustomIgnoreCalories ||
+      !itemCustomSaveToCatalog,
+    )
   const hasDraft = Boolean(
     editingMealId || mealName || mealItems.length || hasItemInput,
   )
@@ -1144,6 +1197,30 @@ function MealEditorContent({
     JSON.stringify(mealItems) === loadedItems
   const serializedDraft =
     hasDraft && !isUntouchedEdit ? JSON.stringify({ version: 1, draft }) : null
+  // What the day has left: as Today says it while the meal has no food, then
+  // once this meal is saved. An edited meal already counts towards its own
+  // day, so its saved total comes off first. An archived meal counts towards
+  // no day, and a meal that no longer exists has no saved total to take off.
+  // A day without a goal has no balance, as on the assistant's meal card.
+  const editedMealOnDay =
+    loadedMeal?.meal.personId === effectiveSelectedPersonId &&
+    loadedMeal.meal.eatenOn === mealDate
+      ? loadedMeal.meal.totalCalories
+      : 0
+  const dayBalance =
+    day &&
+    day.goalKcal > 0 &&
+    !loadedMeal?.meal.archived &&
+    isEditingMealHydrated ? (
+      <Balance
+        remaining={
+          mealItems.length > 0
+            ? day.remainingCalories + editedMealOnDay - draftCalories
+            : day.remainingCalories
+        }
+        className="type-subhead items-baseline [&>svg]:self-center"
+      />
+    ) : null
   const canPersistDraft = !editingMealId || hydratedMealId === editingMealId
 
   useEffect(() => {
@@ -1734,7 +1811,9 @@ function MealEditorContent({
                   <span>{t.inThisMeal(mealItems.length)}</span>
                   <span className="font-normal">{t.tapToEdit}</span>
                 </p>
-                <ul className="inset-group inset-rows">
+                {/* One line per food, as an opened meal lists them: name,
+                    amount, kcal, in columns the rows share. */}
+                <ul className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] inset-group inset-rows">
                   {mealItems.map((item, index) => {
                     const itemCalories = getDraftItemCalories(item)
                     const label =
@@ -1742,62 +1821,75 @@ function MealEditorContent({
                       item.sourceType === 'cookedFood'
                         ? item.nameSnapshot
                         : item.name
-                    const grams =
+                    // A saved food logged by its calories shows its recorded
+                    // amount ("2 bowl"), as on Today: the server keeps it
+                    // through a correction.
+                    const saved =
                       item.sourceType === 'fixedCalories'
-                        ? null
-                        : `${item.consumedWeightGrams.toFixed(0)} g`
+                        ? loadedMeal?.items.find(
+                            (row) => row._id === item.existingMealItemId,
+                          )
+                        : undefined
+                    const amount =
+                      item.sourceType !== 'fixedCalories'
+                        ? `${item.consumedWeightGrams.toFixed(0)} g`
+                        : saved?.foodIdentity?.servingLabel
+                          ? `${formatAmount(saved.servingCount ?? 1, locale)} ${saved.foodIdentity.servingLabel}`
+                          : null
                     const kcal = `${itemCalories.toFixed(0)} kcal`
                     return (
                       <li
                         key={`draft-item-${index}`}
                         className={cn(
-                          'flex items-start gap-1 pr-0.5',
+                          'col-span-full grid grid-cols-subgrid items-center pr-0.5',
                           editingDraftItemIndex === index && 'bg-accent',
                         )}
                       >
                         {/* Tapping a food edits it; removal stays a separate, quieter action. */}
-                        <div className="min-w-0 flex-1">
-                          <button
-                            type="button"
-                            aria-label={t.editItem(
-                              label,
-                              grams ? `${grams} · ${kcal}` : kcal,
+                        <button
+                          type="button"
+                          aria-label={t.editItem(
+                            label,
+                            amount ? `${amount} · ${kcal}` : kcal,
+                          )}
+                          onClick={() => editDraftItem(index)}
+                          className="col-span-3 grid min-h-12 grid-cols-subgrid items-center gap-x-3 py-2.5 pr-2 pl-4 text-left type-callout transition-colors hover:bg-accent active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                        >
+                          {/* A food without an amount lets its name run into
+                              that column. A long name wraps: cut short, two
+                              foods can read alike. */}
+                          <span
+                            className={cn(
+                              'wrap-break-word',
+                              !amount && 'col-span-2',
                             )}
-                            onClick={() => editDraftItem(index)}
-                            className="flex min-h-14 w-full items-center gap-3 py-2.5 pr-2 pl-4 text-left transition-colors hover:bg-accent active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                           >
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate type-callout">
-                                {label}
-                              </span>
-                              {grams ? (
-                                <span className="mt-0.5 block type-footnote text-muted-foreground tabular-nums">
-                                  {grams}
-                                </span>
-                              ) : null}
+                            {label}
+                          </span>
+                          {amount ? (
+                            <span className="max-w-28 truncate text-right text-muted-foreground tabular-nums">
+                              <span className="type-footnote">{amount}</span>
                             </span>
-                            <Value
-                              size="nested"
-                              value={itemCalories.toFixed(0)}
-                              className="shrink-0 text-right"
-                            />
-                          </button>
-                          {item.nutritionProvenance ? (
-                            <div className="px-4 pb-2.5">
-                              <EstimateNotice
-                                provenance={item.nutritionProvenance}
-                              />
-                            </div>
                           ) : null}
-                        </div>
-                        {/* Centred on the row's first 56px, beside the kcal. */}
+                          <Value
+                            size="nested"
+                            value={itemCalories.toFixed(0)}
+                            className="text-right"
+                          />
+                        </button>
                         <RowRemoveButton
-                          className="mt-1.5"
                           label={t.removeItem(label)}
                           onClick={() => removeDraftItem(index)}
                         >
                           <Trash2 />
                         </RowRemoveButton>
+                        {item.nutritionProvenance ? (
+                          <div className="col-span-full px-4 pb-2.5">
+                            <EstimateNotice
+                              provenance={item.nutritionProvenance}
+                            />
+                          </div>
+                        ) : null}
                       </li>
                     )
                   })}
@@ -1837,18 +1929,25 @@ function MealEditorContent({
             </Button>
           ) : null}
 
-          {/* A translucent toolbar: content scrolls under it, blurred. */}
-          <div className="sticky bottom-0 z-10 -mx-4 mt-auto flex items-center justify-between gap-3 border-t bg-background/85 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-xl [@media(prefers-reduced-transparency:reduce)]:bg-background">
-            <div className="tabular-nums">
-              <p className="type-footnote text-muted-foreground">
-                {t.mealTotal}
-              </p>
-              <p>
-                <Value size="stat" value={draftCalories.toFixed(0)} />
-              </p>
-            </div>
+          {/* A translucent toolbar: content scrolls under it, blurred. Where
+              the day stands, and once the meal has a food where the meal
+              leaves it, has a line of its own above the total: beside Save,
+              the Hungarian wording has no room on a phone. */}
+          <div className="sticky bottom-0 z-10 -mx-4 mt-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t bg-background/85 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-xl [@media(prefers-reduced-transparency:reduce)]:bg-background">
+            {/* Keeps its line while the day loads, so nothing moves. */}
+            <p className="min-h-5 basis-full type-footnote text-muted-foreground">
+              {dayBalance && mealItems.length > 0
+                ? t.afterThisMeal(dayBalance)
+                : dayBalance}
+            </p>
+            <p>
+              <span className="sr-only">{t.mealTotal}: </span>
+              <Value size="stat" value={draftCalories.toFixed(0)} />
+            </p>
+            {/* On a screen too narrow for both, Save takes the next line. */}
             <Button
               size="lg"
+              className="ml-auto"
               disabled={!canSubmitMeal || isRunning || !isEditingMealHydrated}
               onClick={saveMeal}
             >

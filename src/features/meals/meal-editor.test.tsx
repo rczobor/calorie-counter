@@ -55,6 +55,10 @@ let mockPointLoadedCookedFoodDetail: {
   linkedRecipe: null
 } | null = null
 let mockPaginatedStatuses: Record<string, string> = {}
+// What the selected person's day has left before this meal, once it loads,
+// and that day's goal.
+let mockDayRemaining: number | undefined = undefined
+let mockDayGoal = 2000
 
 vi.mock('convex/react', () => ({
   useAction: (reference: unknown) => mockUseAction(reference),
@@ -126,6 +130,8 @@ beforeEach(() => {
   mockPointLoadedCookSession = null
   mockPointLoadedCookedFoodDetail = null
   mockPaginatedStatuses = {}
+  mockDayRemaining = undefined
+  mockDayGoal = 2000
   mockAiEnabled = false
   paginatedQueryCalls.length = 0
   mockUsePaginatedQuery.mockImplementation(resolvePaginatedQuery)
@@ -788,6 +794,160 @@ describe('Meal editor', () => {
     })
   })
 
+  it('says in the footer where the day stands, then where the meal leaves it, counting an edited meal once', () => {
+    const quickAdd = (name: string, calories: string) => {
+      openQuickCalories()
+      fireEvent.change(screen.getByLabelText('Quick add name'), {
+        target: { value: name },
+      })
+      fireEvent.change(screen.getByLabelText('Quick add calories'), {
+        target: { value: calories },
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    }
+    mockDayRemaining = 500
+    const view = renderMealsRoute()
+    // No food yet: the day as Today says it, with nothing to be "after".
+    expect(dayLine()).toBe('500 kcal left')
+    quickAdd('Banana', '105')
+    expect(dayLine()).toBe('395 kcal left after this')
+    quickAdd('Bagel', '395')
+    expect(dayLine()).toBe('Goal reached after this')
+    quickAdd('Latte', '64')
+    expect(dayLine()).toBe('+64 kcal over after this')
+    view.unmount()
+    window.sessionStorage.clear()
+
+    // The day already counts a saved meal, so editing it takes its saved
+    // total off before adding the corrected one.
+    const meal = createMealDoc('meal-saved', 'person-1', {
+      name: 'Saved',
+      totalCalories: 200,
+      eatenOn: '2026-04-04',
+    })
+    mockMealDashboardData = createDashboardFixture({ meals: [meal] })
+    mockMealDetailItems = [
+      createMealItemDoc('meal-item-saved', meal._id, {
+        sourceType: 'fixedCalories',
+        nameSnapshot: 'Toast',
+        caloriesSnapshot: 200,
+      }),
+    ]
+    mockDayRemaining = -50
+    render(<MealEditor mealId={meal._id} initialDate="2026-04-04" />)
+    expect(dayLine()).toBe('+50 kcal over after this')
+    quickAdd('Jam', '30')
+    expect(dayLine()).toBe('+80 kcal over after this')
+    // Emptied, it changes nothing yet: the day still counts the saved meal.
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Toast' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Jam' }))
+    expect(dayLine()).toBe('+50 kcal over')
+  })
+
+  it('gives no balance in the footer for a day without a goal', () => {
+    // Without a goal the day's "remaining" is only what was eaten, negated.
+    mockDayRemaining = -300
+    mockDayGoal = 0
+    renderMealsRoute()
+    expect(dayLine()).toBe('')
+    openQuickCalories()
+    fireEvent.change(screen.getByLabelText('Quick add name'), {
+      target: { value: 'Banana' },
+    })
+    fireEvent.change(screen.getByLabelText('Quick add calories'), {
+      target: { value: '105' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    expect(dayLine()).toBe('')
+    // The meal's own total is still there.
+    expect(screen.getByText('Meal total:').closest('p')?.textContent).toBe(
+      'Meal total: 105 kcal',
+    )
+  })
+
+  it('arrives on the food tapped in an opened meal, and keeps no draft until it changes', () => {
+    const ingredient = createIngredientDoc('ingredient-rice', 'Rice', {
+      kcalPer100: 200,
+    })
+    const meal = createMealDoc('meal-rice', 'person-1', { name: 'Rice bowl' })
+    mockMealDashboardData = createDashboardFixture({
+      ingredients: [ingredient],
+      meals: [meal],
+    })
+    const rice = createMealItemDoc('meal-item-rice', meal._id, {
+      sourceType: 'ingredient',
+      ingredientId: ingredient._id,
+      nameSnapshot: 'Rice',
+      kcalPer100Snapshot: 100,
+      consumedWeightGrams: 100,
+      caloriesSnapshot: 100,
+    })
+    mockMealDetailItems = [
+      createMealItemDoc('meal-item-egg', meal._id, {
+        sourceType: 'fixedCalories',
+        nameSnapshot: 'Egg',
+        caloriesSnapshot: 80,
+      }),
+      rice,
+    ]
+    render(<MealEditor mealId={meal._id} editItemId={rice._id} />)
+
+    // Its amount is open, as tapping the food in the sheet would leave it.
+    const grams = screen.getByLabelText('Ingredient grams')
+    expect(grams).toHaveProperty('value', '100')
+    expect(screen.getByText('Editing item 2')).toBeTruthy()
+    expect(window.sessionStorage.length).toBe(0)
+
+    fireEvent.change(grams, { target: { value: '150' } })
+    expect(window.sessionStorage.length).toBe(1)
+  })
+
+  it("shows a saved food's recorded serving amount, kept through a correction and never sent", async () => {
+    const mutations = configureMutationMocks()
+    const meal = createMealDoc('meal-oats', 'person-1', { name: 'Breakfast' })
+    mockMealDashboardData = createDashboardFixture({ meals: [meal] })
+    mockMealDetailItems = [
+      createMealItemDoc('meal-item-oats', meal._id, {
+        sourceType: 'fixedCalories',
+        nameSnapshot: 'Oatmeal',
+        caloriesSnapshot: 250,
+        servingCount: 2,
+        foodIdentity: { basis: 'serving', servingLabel: 'bowl' },
+      }),
+    ]
+    render(<MealEditor mealId={meal._id} />)
+    // As Today's opened meal lists it: name, amount, kcal.
+    expect(mealItemText('Oatmeal')).toBe('Oatmeal2 bowl250 kcal')
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Edit Oatmeal, 2 bowl · 250 kcal' }),
+    )
+    fireEvent.change(screen.getByLabelText('Quick add calories'), {
+      target: { value: '300' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Update' }))
+    expect(mealItemText('Oatmeal')).toBe('Oatmeal2 bowl300 kcal')
+
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Save meal (1 food)' }),
+      )
+    })
+    // Only the correction is sent; the server keeps the amount it recorded.
+    expect(mutations.updateMeal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        items: [
+          {
+            sourceType: 'fixedCalories',
+            existingMealItemId: 'meal-item-oats',
+            name: 'Oatmeal',
+            calories: 300,
+          },
+        ],
+      }),
+    )
+  })
+
   it('names the edited meal and previews a corrected amount with the recorded nutrition', () => {
     const ingredient = createIngredientDoc('ingredient-rice', 'Rice', {
       kcalPer100: 200,
@@ -819,7 +979,7 @@ describe('Meal editor', () => {
     })
     expect(screen.getByText('150 kcal')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Update' }))
-    // Grams are the secondary line; kcal sits in the row's right column.
+    // Grams and kcal sit in the row's own columns, after the name.
     expect(mealItemText('Rice')).toContain('150 g')
     expect(mealItemText('Rice')).toContain('150 kcal')
   })
@@ -1510,6 +1670,17 @@ function resolveQuery(reference: unknown, args: unknown) {
     )
   }
   if (functionName === 'aiMealDraft:isEnabled') return mockAiEnabled
+  if (functionName === 'meals:getDayNutrition') {
+    if (mockDayRemaining === undefined) return undefined
+    // Another person or day has another balance, so asking for the wrong one
+    // shows in the footer.
+    const { personId, eatenOn } = args as { personId: string; eatenOn: string }
+    const asked = personId === 'person-1' && eatenOn === '2026-04-04'
+    return {
+      remainingCalories: mockDayRemaining + (asked ? 0 : 1000),
+      goalKcal: mockDayGoal,
+    }
+  }
   if (functionName === 'catalog:getIngredient') {
     return mockPointLoadedIngredient
   }
@@ -1595,6 +1766,12 @@ function pickResult(name: RegExp) {
 }
 
 /** The full row text of a food already in the meal, e.g. "Banana105 kcal". */
+/** The footer's line above the total, as it reads. */
+function dayLine() {
+  return screen.getByText('Meal total:').closest('p')?.previousElementSibling
+    ?.textContent
+}
+
 function mealItemText(name: string) {
   return within(screen.getByRole('region', { name: 'Foods in this meal' }))
     .getByText(name)

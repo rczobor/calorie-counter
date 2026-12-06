@@ -85,12 +85,13 @@ export function EstimateNoticeIcon({
   const label = provided ? t.nutritionSource : t.estimated
   return (
     <Popover>
-      {/* A 24px target around the 16px glyph; the negative margin keeps it
-          from growing the line it sits in. */}
+      {/* A 24px circle around the 16px glyph; the negative margin keeps it
+          from growing the line it sits in. Its touch target is 44px: the row
+          around it is a button of its own, so a near miss would open that. */}
       <PopoverTrigger
         aria-label={label}
         className={cn(
-          '-my-1 inline-flex size-6 items-center justify-center rounded-full align-middle outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/40',
+          'relative -my-1 inline-flex size-6 items-center justify-center rounded-full align-middle outline-none after:absolute after:-inset-2.5 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/40',
           provided ? 'text-muted-foreground' : 'text-caution',
         )}
       >

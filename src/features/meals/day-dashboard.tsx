@@ -85,7 +85,6 @@ import { useConfirmableAction } from '@/hooks/use-confirmable-action'
 import { formatDate, linkedDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import {
-  formatKcal,
   toErrorMessage,
   toLocalDateString,
   toTimestampFromDate,
@@ -101,6 +100,8 @@ const PAGE_SIZE = 20
 type Meal = FunctionReturnType<typeof api.meals.listForDay>['page'][number]
 type EditorRequest = {
   mealId?: Id<'meals'>
+  /** The food of that meal to open for correcting straight away. */
+  itemId?: Id<'mealItems'>
   personId: Id<'people'> | ''
   date: string
   resume?: boolean
@@ -910,9 +911,10 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
                   {openMealId === meal._id ? (
                     <MealDetails
                       meal={meal}
-                      onEdit={() =>
+                      onEdit={(itemId) =>
                         openEditor({
                           mealId: meal._id,
+                          itemId,
                           personId: meal.personId,
                           date: meal.eatenOn,
                         })
@@ -964,6 +966,7 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
               initialPersonId={editor.personId}
               initialDate={editor.date}
               mealId={editor.mealId}
+              editItemId={editor.itemId}
               resumeDraft={editor.resume}
               onDone={closeEditor}
               onPendingChange={setEditorPending}
@@ -989,10 +992,19 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
 }
 
 // An opened meal's foods: a recessed well inset within the meal's cell, from
-// the meal name's left edge to its chevron's right edge.
-const foodGroupClass = 'mr-3.5 ml-4 rounded-xl bg-recessed [--row-inset:1rem]'
+// the meal name's left edge to its chevron's right edge. It clips a pressed
+// row's fill to its corners.
+const foodGroupClass =
+  'mr-3.5 ml-4 overflow-hidden rounded-xl bg-recessed [--row-inset:1rem]'
 
-function MealDetails({ meal, onEdit }: { meal: Meal; onEdit: () => void }) {
+function MealDetails({
+  meal,
+  onEdit,
+}: {
+  meal: Meal
+  /** Opens the editor: on the whole meal, or on one food to correct. */
+  onEdit: (itemId?: Id<'mealItems'>) => void
+}) {
   const locale = useLocale()
   const t = messages[locale]
   const detail = useQuery(api.meals.getDetail, { mealId: meal._id })
@@ -1007,23 +1019,27 @@ function MealDetails({ meal, onEdit }: { meal: Meal; onEdit: () => void }) {
     confirmPendingAction,
     pendingConfirmation,
   } = useConfirmableAction()
-  // A row per food, as tall as it will be (with or without its amount
-  // line), the meal's note, which the row already has, and room for the
-  // actions row, so the foods replace it in place and the meals below stay.
-  // A food's own note isn't known yet; those are rare enough to leave.
+  // The Log meal sheet's cue, above the same kind of rows: a food's row
+  // opens it for correcting. It ends on the kcal column.
+  const tapToEdit = (
+    <p className="mr-3.5 ml-4 group-label pr-5.5 text-right font-normal">
+      {t.tapToEdit}
+    </p>
+  )
+  // The cue, a row per food, as tall as it will be (one line each), the
+  // meal's note, which the row already has, and room for the actions row, so
+  // the foods replace it in place and the meals below stay. A food's own note
+  // isn't known yet; those are rare enough to leave.
   if (detail === undefined)
     return (
       <div className="pb-0.5">
+        {tapToEdit}
         <div
           role="status"
           aria-label={t.loadingMealDetails}
           className={cn(foodGroupClass, 'divide-y pr-5.5 pl-4')}
         >
-          <SkeletonRows rows={meal.amountLineCount} className="h-15.5" />
-          <SkeletonRows
-            rows={meal.itemCount - meal.amountLineCount}
-            className="h-10.5"
-          />
+          <SkeletonRows rows={meal.itemCount} className="h-11" />
         </div>
         {meal.notes ? (
           <p className="py-2.5 pr-4 pl-8 type-subhead whitespace-pre-wrap text-muted-foreground">
@@ -1044,35 +1060,79 @@ function MealDetails({ meal, onEdit }: { meal: Meal; onEdit: () => void }) {
   // row's kcal does (its chevron column, 14 + 16 + 6px, from the cell edge).
   return (
     <div className="pb-0.5">
-      <div className={cn(foodGroupClass, 'inset-rows')}>
-        {detail.items.map((item) => (
-          <div
-            key={item._id}
-            className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 py-2.5 pr-5.5 pl-4"
-          >
-            <p className="type-subhead">
-              {item.nameSnapshot}{' '}
-              <EstimateNoticeIcon provenance={item.nutritionProvenance} />
-            </p>
-            <p className="text-right">
-              <Value size="child" value={item.caloriesSnapshot.toFixed(0)} />
-            </p>
-            {item.sourceType !== 'fixedCalories' ? (
-              <p className="type-footnote text-muted-foreground tabular-nums">
-                {`${formatAmount(item.consumedWeightGrams, locale)} g · ${formatKcal(item.kcalPer100Snapshot)} kcal/100 ${item.kcalBasisUnitSnapshot}`}
+      {tapToEdit}
+      {/* One line per food, as the assistant's meal card lists them: name,
+          amount, kcal. The rows share the group's columns, so amounts and
+          kcal line up down the meal. */}
+      <div
+        className={cn(
+          foodGroupClass,
+          'grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-3 inset-rows',
+        )}
+      >
+        {detail.items.map((item) => {
+          const amount =
+            item.sourceType !== 'fixedCalories'
+              ? `${formatAmount(item.consumedWeightGrams, locale)} g`
+              : item.foodIdentity?.servingLabel
+                ? `${formatAmount(item.servingCount ?? 1, locale)} ${item.foodIdentity.servingLabel}`
+                : null
+          const kcal = `${item.caloriesSnapshot.toFixed(0)} kcal`
+          return (
+            <div
+              key={item._id}
+              className="relative col-span-full grid grid-cols-subgrid py-3 pr-5.5 pl-4 type-subhead"
+            >
+              {/* The whole row corrects that food: the editor opens on its
+                  amount, skipping Edit meal and finding the food again. The
+                  button lies under the row's text and reads it out itself;
+                  the estimate mark stays a target of its own above it. */}
+              <button
+                type="button"
+                disabled={isRunning}
+                aria-label={t.editFood(
+                  item.nameSnapshot,
+                  amount ? `${amount} · ${kcal}` : kcal,
+                )}
+                onClick={() => onEdit(item._id)}
+                className="absolute inset-0 transition-colors hover:bg-accent active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              />
+              {/* A food without an amount lets its name run into that
+                  column. A word too long for the column breaks, so it never
+                  runs under the amount. */}
+              <p
+                className={cn(
+                  'pointer-events-none relative wrap-break-word',
+                  !amount && 'col-span-2',
+                )}
+              >
+                <span aria-hidden="true">{item.nameSnapshot}</span>{' '}
+                <span className="pointer-events-auto">
+                  <EstimateNoticeIcon provenance={item.nutritionProvenance} />
+                </span>
               </p>
-            ) : item.foodIdentity?.servingLabel ? (
-              <p className="type-footnote text-muted-foreground tabular-nums">
-                {`${formatAmount(item.servingCount ?? 1, locale)} ${item.foodIdentity.servingLabel}`}
+              {amount ? (
+                <p
+                  aria-hidden="true"
+                  className="pointer-events-none relative max-w-28 truncate text-right text-muted-foreground tabular-nums"
+                >
+                  <span className="type-footnote">{amount}</span>
+                </p>
+              ) : null}
+              <p
+                aria-hidden="true"
+                className="pointer-events-none relative text-right"
+              >
+                <Value size="child" value={item.caloriesSnapshot.toFixed(0)} />
               </p>
-            ) : null}
-            {item.notes ? (
-              <p className="col-span-full mt-0.5 whitespace-pre-wrap type-footnote text-muted-foreground">
-                {item.notes}
-              </p>
-            ) : null}
-          </div>
-        ))}
+              {item.notes ? (
+                <p className="pointer-events-none relative col-span-full mt-0.5 whitespace-pre-wrap type-footnote text-muted-foreground">
+                  {item.notes}
+                </p>
+              ) : null}
+            </div>
+          )
+        })}
       </div>
       {detail.meal.notes ? (
         <p className="py-2.5 pr-4 pl-8 type-subhead whitespace-pre-wrap text-muted-foreground">
@@ -1152,7 +1212,7 @@ function MealDetails({ meal, onEdit }: { meal: Meal; onEdit: () => void }) {
           <Archive />
           {meal.archived ? t.restore : t.archive}
         </Button>
-        <Button variant="outline" size="sm" onClick={onEdit}>
+        <Button variant="outline" size="sm" onClick={() => onEdit()}>
           <Pencil />
           {t.editMeal}
         </Button>

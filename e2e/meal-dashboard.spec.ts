@@ -134,6 +134,27 @@ test('a meal correction preserves the record and updates intake', async ({
   ).toHaveCount(1)
 })
 
+test('a food in an opened meal opens for correcting, and closing it unchanged leaves no draft', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: /Seeded breakfast/ }).click()
+  const food = page.getByRole('button', { name: /^Edit Seeded oatmeal/ })
+  await food.click()
+  await expect(page.getByLabel('Quick add calories')).toHaveValue('250')
+  await page.getByRole('button', { name: 'Close editor' }).click()
+  await expect(page.getByLabel('Meal name')).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: 'Continue draft' }),
+  ).toHaveCount(0)
+
+  await food.click()
+  await page.getByLabel('Quick add calories').fill('300')
+  await page.getByRole('button', { name: 'Update', exact: true }).click()
+  await page.getByRole('button', { name: 'Save meal (1 food)' }).click()
+  await expect(page.getByText('300 / 2100 kcal logged')).toBeVisible()
+})
+
 test('cooked batches open for inspection and finished-weight correction', async ({
   page,
 }) => {

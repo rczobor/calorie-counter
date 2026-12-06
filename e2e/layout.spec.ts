@@ -195,3 +195,59 @@ test('on a phone, the tab highlight settles under the current tab', async ({
       .toBe(true)
   }
 })
+
+test('in the Log meal sheet, a food and its remove icon share one centre line', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.getByRole('button', { name: /Seeded breakfast/ }).click()
+  await page.getByRole('button', { name: 'Edit meal', exact: true }).click()
+  // The name's line of text, not its box, which may be taller than the text.
+  const text = await page
+    .getByRole('button', { name: /^Edit Seeded oatmeal/ })
+    .evaluate((row) => {
+      const range = document.createRange()
+      range.selectNodeContents(row.firstElementChild!)
+      const line = range.getBoundingClientRect()
+      return line.y + line.height / 2
+    })
+  const icon = await page
+    .getByRole('button', { name: 'Remove Seeded oatmeal' })
+    .boundingBox()
+  expect(icon).not.toBeNull()
+  expect(Math.abs(text - (icon!.y + icon!.height / 2))).toBeLessThan(1)
+})
+
+test('on a narrow phone, a long word in an opened meal breaks before the amount', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 844 })
+  await page.goto('/')
+  await expect(page.getByText('Seeded breakfast')).toBeVisible()
+  await page
+    .getByRole('navigation', { name: 'Primary navigation' })
+    .getByRole('button', { name: 'Log meal' })
+    .click()
+  await page.getByLabel('Meal name').fill('Late snack')
+  await page.getByRole('button', { name: 'New food' }).click()
+  await page.getByLabel('Custom ingredient name').fill('Schokoknuspermüsli')
+  await page.getByLabel('Custom ingredient kcal per 100').fill('400')
+  await page.getByLabel('Custom ingredient grams').fill('150')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByRole('button', { name: 'Save meal (1 food)' }).click()
+  await page.getByRole('button', { name: /Late snack/ }).click()
+  // The text itself: a word that does not break overflows its own box.
+  const [nameRight, amountLeft] = await page
+    .getByRole('button', { name: /^Edit Schokoknuspermüsli/ })
+    .evaluate((row) => {
+      const [name, amount] = row.parentElement!.querySelectorAll('p')
+      const text = (part: Element) => {
+        const range = document.createRange()
+        range.selectNodeContents(part)
+        return range.getBoundingClientRect()
+      }
+      return [text(name).right, text(amount).left]
+    })
+  expect(nameRight).toBeLessThanOrEqual(amountLeft)
+})
