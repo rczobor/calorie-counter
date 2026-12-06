@@ -7,7 +7,7 @@ import {
   useQuery,
 } from '@/features/households/convex-hooks'
 import type { FunctionArgs, FunctionReturnType } from 'convex/server'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Pencil, Plus, Sparkles, SquarePen, Trash2, X, Zap } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -64,6 +64,53 @@ type SearchResult =
   | { kind: 'ingredient'; ingredient: Ingredient }
 
 const RESULT_LIMIT = 8
+// The server's limit for a search term.
+const SEARCH_MAX_LENGTH = 100
+// Convex text search takes at most 16 terms.
+const SEARCH_MAX_TERMS = 16
+
+/**
+ * The latest rows, kept while the next answer loads so results don't blink.
+ * Compared by ids, since a list can arrive as a new array on every render.
+ */
+function useKept<T extends { _id: string }>(rows: T[] | undefined) {
+  const key = rows?.map((row) => row._id).join()
+  const [kept, setKept] = useState<{ key?: string; rows?: T[] }>({})
+  if (rows && key !== kept.key) setKept({ key, rows })
+  return rows ?? kept.rows
+}
+
+function withoutRepeats<T extends { _id: string }>(rows: T[]) {
+  return [...new Map(rows.map((row) => [row._id, row])).values()]
+}
+
+/**
+ * A batch's kind, date and energy. It's dated by its cooking session; one
+ * older than the loaded sessions is read here, so same-named batches from
+ * different days stay apart.
+ */
+function BatchDetail({
+  food,
+  cookedAt,
+}: {
+  food: CookedFood
+  cookedAt: number | undefined
+}) {
+  const locale = useLocale()
+  const t = messages[locale]
+  const session = useQuery(
+    api.cooking.getSession,
+    cookedAt === undefined ? { sessionId: food.cookSessionId } : 'skip',
+  )
+  const date = cookedAt ?? session?.cookedAt
+  return [
+    t.cookedBatch,
+    date === undefined ? undefined : formatDate(date, locale),
+    `${formatKcal(food.kcalPer100)} kcal/100 g`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
 const PAGE_SIZE = 50
 
 function isFrozen(item: TemplateItem): item is FrozenTemplateItem {
@@ -394,20 +441,72 @@ function MealEditorContent({
     { initialNumItems: PAGE_SIZE },
   )
   // A batch is dated by its cooking session, not by when it was entered.
-  // Sessions page with the foods; until a batch's session loads it shows no
-  // date rather than a wrong one.
+  // The latest sessions load here; BatchDetail reads older ones itself.
   const cookSessionsQuery = usePaginatedQuery(
     api.cooking.listSessions,
     { archived: false },
     { initialNumItems: PAGE_SIZE },
   )
+  // Search reaches the whole catalog through the server; the loaded pages
+  // still match by part of a word, or a brand, while it answers.
+  // Convex splits terms at punctuation too, and ignores it.
+  const searchTerm = (query.match(/[\p{L}\p{N}]+/gu) ?? [])
+    .slice(0, SEARCH_MAX_TERMS)
+    .join(' ')
+    .slice(0, SEARCH_MAX_LENGTH)
+  const liveSearchedIngredients = useQuery(
+    api.catalog.searchIngredients,
+    searchTerm
+      ? { archived: false, kcalBasisUnit: 'g', search: searchTerm }
+      : 'skip',
+  )
+  const liveSearchedCookedFoods = useQuery(
+    api.cooking.searchCookedFoods,
+    searchTerm ? { archived: false, search: searchTerm } : 'skip',
+  )
+  const templateSearch = usePaginatedQuery(
+    api.savedFoods.listTemplates,
+    searchTerm ? { search: searchTerm } : 'skip',
+    { initialNumItems: PAGE_SIZE },
+  )
+  // Until every search answers, no match doesn't mean there is none.
+  const searchPending =
+    Boolean(searchTerm) &&
+    (liveSearchedIngredients === undefined ||
+      liveSearchedCookedFoods === undefined ||
+      templateSearch.status === 'LoadingFirstPage')
+  const keptIngredients = useKept(liveSearchedIngredients)
+  const keptCookedFoods = useKept(liveSearchedCookedFoods)
+  const keptTemplates = useKept(
+    searchTerm && templateSearch.status !== 'LoadingFirstPage'
+      ? templateSearch.results
+      : undefined,
+  )
+  // Kept answers serve only the search. A food picked from them is read
+  // again on its own below, so one archived meanwhile can't be added.
+  const searchedIngredients = searchTerm ? keptIngredients : undefined
+  const searchedCookedFoods = searchTerm ? keptCookedFoods : undefined
+  const searchedTemplates = searchTerm ? keptTemplates : undefined
+  const catalogIngredients = useMemo(
+    () => withoutRepeats([...ingredients, ...(searchedIngredients ?? [])]),
+    [ingredients, searchedIngredients],
+  )
+  const cookedFoods = useMemo(
+    () =>
+      withoutRepeats([
+        ...cookedFoodsQuery.results,
+        ...(searchedCookedFoods ?? []),
+      ]),
+    [cookedFoodsQuery.results, searchedCookedFoods],
+  )
+  const templates = useMemo(
+    () =>
+      withoutRepeats([...templatesQuery.results, ...(searchedTemplates ?? [])]),
+    [templatesQuery.results, searchedTemplates],
+  )
   const cookedAtBySession = new Map(
     cookSessionsQuery.results.map((session) => [session._id, session.cookedAt]),
   )
-  const batchDate = (sessionId: Id<'cookSessions'>) => {
-    const cookedAt = cookedAtBySession.get(sessionId)
-    return cookedAt === undefined ? undefined : formatDate(cookedAt, locale)
-  }
 
   useEffect(() => {
     if (selectedPersonId) {
@@ -429,16 +528,16 @@ function MealEditorContent({
   const pointLoadedIngredient = useQuery(
     api.catalog.getIngredient,
     itemIngredientId &&
-      !ingredients.some((ingredient) => ingredient._id === itemIngredientId)
+      !catalogIngredients.some(
+        (ingredient) => ingredient._id === itemIngredientId,
+      )
       ? { ingredientId: itemIngredientId }
       : 'skip',
   )
   const pointLoadedCookedFoodDetail = useQuery(
     api.cooking.getCookedFoodDetail,
     itemCookedFoodId &&
-      !cookedFoodsQuery.results.some(
-        (cookedFood) => cookedFood._id === itemCookedFoodId,
-      )
+      !cookedFoods.some((cookedFood) => cookedFood._id === itemCookedFoodId)
       ? { cookedFoodId: itemCookedFoodId }
       : 'skip',
   )
@@ -464,28 +563,24 @@ function MealEditorContent({
       ((!pointLoadedIngredient.archived &&
         pointLoadedIngredient.kcalBasisUnit === 'g') ||
         Boolean(stableHistoricalIngredientItem)) &&
-      !ingredients.some(
+      !catalogIngredients.some(
         (ingredient) => ingredient._id === pointLoadedIngredient._id,
       )
-        ? [...ingredients, pointLoadedIngredient]
-        : ingredients,
-    [ingredients, pointLoadedIngredient, stableHistoricalIngredientItem],
+        ? [...catalogIngredients, pointLoadedIngredient]
+        : catalogIngredients,
+    [catalogIngredients, pointLoadedIngredient, stableHistoricalIngredientItem],
   )
   const selectableCookedFoods = useMemo(() => {
     const restoredCookedFood = pointLoadedCookedFoodDetail?.cookedFood
     return restoredCookedFood &&
       (!restoredCookedFood.archived ||
         Boolean(stableHistoricalCookedFoodItem)) &&
-      !cookedFoodsQuery.results.some(
+      !cookedFoods.some(
         (cookedFood) => cookedFood._id === restoredCookedFood._id,
       )
-      ? [restoredCookedFood, ...cookedFoodsQuery.results]
-      : cookedFoodsQuery.results
-  }, [
-    cookedFoodsQuery.results,
-    pointLoadedCookedFoodDetail,
-    stableHistoricalCookedFoodItem,
-  ])
+      ? [restoredCookedFood, ...cookedFoods]
+      : cookedFoods
+  }, [cookedFoods, pointLoadedCookedFoodDetail, stableHistoricalCookedFoodItem])
   const ingredientById = useMemo(
     () => new Map(selectableIngredients.map((item) => [item._id, item])),
     [selectableIngredients],
@@ -496,7 +591,7 @@ function MealEditorContent({
   )
   const usableTemplates = useMemo(
     () =>
-      templatesQuery.results.flatMap((template) => {
+      templates.flatMap((template) => {
         const items = template.items.filter(isFrozen)
         return items.length > 0 && items.length === template.items.length
           ? [
@@ -511,7 +606,7 @@ function MealEditorContent({
             ]
           : []
       }),
-    [templatesQuery.results],
+    [templates],
   )
   const getDraftItemCalories = (item: DraftMealItem) => {
     if (item.sourceType === 'ingredient') {
@@ -558,8 +653,13 @@ function MealEditorContent({
       : undefined
 
   const needle = query.trim().toLocaleLowerCase()
+  // Each word must appear somewhere, in any order, so a server match for
+  // "breast chicken" shows, and a loaded food still matches "mell".
+  const needleWords = needle.match(/[\p{L}\p{N}]+/gu) ?? [needle]
   const matches = (...texts: Array<string | undefined>) =>
-    texts.some((text) => text?.toLocaleLowerCase().includes(needle))
+    needleWords.every((word) =>
+      texts.some((text) => text?.toLocaleLowerCase().includes(word)),
+    )
   const matchingResults: SearchResult[] = needle
     ? [
         ...usableTemplates
@@ -1125,7 +1225,7 @@ function MealEditorContent({
   const resultRow = (
     key: string,
     title: string,
-    detail: string,
+    detail: ReactNode,
     onSelect: () => void,
     Icon = Plus,
   ) => (
@@ -1166,13 +1266,10 @@ function MealEditorContent({
         ? resultRow(
             `c-${result.food._id}`,
             result.food.name,
-            [
-              t.cookedBatch,
-              batchDate(result.food.cookSessionId),
-              `${formatKcal(result.food.kcalPer100)} kcal/100 g`,
-            ]
-              .filter(Boolean)
-              .join(' · '),
+            <BatchDetail
+              food={result.food}
+              cookedAt={cookedAtBySession.get(result.food.cookSessionId)}
+            />,
             () => pickResult(result),
           )
         : resultRow(
@@ -1321,7 +1418,9 @@ function MealEditorContent({
                       value={itemWeight}
                       onChange={(event) => setItemWeight(event.target.value)}
                       onKeyDown={(event) => {
-                        if (event.key === 'Enter') upsertDraftItem()
+                        // Like Add, waits for a food still loading.
+                        if (event.key === 'Enter' && activeFood)
+                          upsertDraftItem()
                       }}
                     />
                   </div>
@@ -1482,7 +1581,7 @@ function MealEditorContent({
                     if (event.key !== 'Enter' || !needle) return
                     event.preventDefault()
                     if (results[0]) pickResult(results[0])
-                    else openQuick(query.trim())
+                    else if (!searchPending) openQuick(query.trim())
                   }}
                 />
                 {needle ? (
@@ -1499,6 +1598,13 @@ function MealEditorContent({
                           {results.map(describe)}
                         </ul>
                       </>
+                    ) : searchPending ? (
+                      <p
+                        className="mt-5 type-footnote text-muted-foreground"
+                        role="status"
+                      >
+                        {t.searching}
+                      </p>
                     ) : null}
                     {matchingResults.length > results.length ? (
                       <Button
@@ -1511,7 +1617,9 @@ function MealEditorContent({
                       </Button>
                     ) : null}
                     <p id="add-yourself-label" className="mt-5 group-label">
-                      {results.length > 0 ? t.orAddYourself : t.noMatches}
+                      {results.length > 0 || searchPending
+                        ? t.orAddYourself
+                        : t.noMatches}
                     </p>
                     <ul
                       aria-labelledby="add-yourself-label"
@@ -1593,12 +1701,15 @@ function MealEditorContent({
                     ) : null}
                   </>
                 )}
-                {paging.ingredients.canLoadMore ||
-                cookedFoodsQuery.status === 'CanLoadMore' ||
-                templatesQuery.status === 'CanLoadMore' ||
-                cookSessionsQuery.status === 'CanLoadMore' ? (
+                {/* The server matches names from the start of a word; brands
+                    and word parts, like "mell" in "Csirkemell", match only in
+                    loaded pages. */}
+                {needle &&
+                (paging.ingredients.canLoadMore ||
+                  cookedFoodsQuery.status === 'CanLoadMore' ||
+                  templatesQuery.status === 'CanLoadMore') ? (
                   <p className="mt-2 px-4 type-footnote text-muted-foreground">
-                    {t.searchCoversLoaded}{' '}
+                    {t.partsMatchLoaded}{' '}
                     <button
                       type="button"
                       className="font-medium text-foreground underline underline-offset-4"
@@ -1609,8 +1720,6 @@ function MealEditorContent({
                           cookedFoodsQuery.loadMore(PAGE_SIZE)
                         if (templatesQuery.status === 'CanLoadMore')
                           templatesQuery.loadMore(PAGE_SIZE)
-                        if (cookSessionsQuery.status === 'CanLoadMore')
-                          cookSessionsQuery.loadMore(PAGE_SIZE)
                       }}
                     >
                       {t.loadMore}

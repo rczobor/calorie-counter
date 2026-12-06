@@ -43,7 +43,9 @@ let mockMealDashboardData: DashboardFixture = createDashboardFixture()
 let mockMealDetailItems: Doc<'mealItems'>[] = []
 let isMealDetailLoading = false
 let isMealDetailMissing = false
-let mockPointLoadedIngredient: Doc<'ingredients'> | null = null
+let mockPointLoadedIngredient: Doc<'ingredients'> | null | undefined = null
+// What the server's ingredient search finds beyond the loaded pages.
+let mockSearchedIngredients: Doc<'ingredients'>[] = []
 let mockPointLoadedCookSession: Doc<'cookSessions'> | null = null
 let mockPointLoadedCookedFoodDetail: {
   cookedFood: Doc<'cookedFoods'>
@@ -120,6 +122,7 @@ beforeEach(() => {
   isMealDetailLoading = false
   isMealDetailMissing = false
   mockPointLoadedIngredient = null
+  mockSearchedIngredients = []
   mockPointLoadedCookSession = null
   mockPointLoadedCookedFoodDetail = null
   mockPaginatedStatuses = {}
@@ -1112,7 +1115,7 @@ describe('Meal editor', () => {
     expect(results()).toHaveLength(8)
   })
 
-  it('exposes load-more controls for every paginated dashboard dataset', () => {
+  it('pages people, and pages foods for brand and word-part matches while searching', () => {
     mockMealDashboardData = createDashboardFixture({
       ingredients: [createIngredientDoc('ingredient-1', 'Rice')],
       cookSessions: [createCookSessionDoc('session-1', 'Sunday prep')],
@@ -1132,19 +1135,194 @@ describe('Meal editor', () => {
     renderMealsRoute()
 
     fireEvent.click(screen.getByRole('button', { name: 'Load more people' }))
-    // Search covers loaded foods only, so one control pages every source.
+    expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull()
+    // The server searches names, so a brand can match only a loaded food.
+    searchFoods('Alpine Dairy')
     expect(
-      screen.getByText(/Search covers the foods loaded so far/),
+      screen.getByText(/Brands and parts of words match only the foods/),
     ).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Load more' }))
-
     expect(mockLoadMore.mock.calls).toEqual([
       ['people:list', 20],
       ['catalog:listIngredients', 20],
       ['cooking:listCookedFoods', 50],
       ['savedFoods:listTemplates', 50],
-      ['cooking:listSessions', 50],
     ])
+  })
+
+  it('finds and adds a food beyond the loaded pages through server search', async () => {
+    mockMealDashboardData = createDashboardFixture({
+      ingredients: [createIngredientDoc('ingredient-1', 'Rice')],
+    })
+    const zucchini = createIngredientDoc('ingredient-far', 'Zucchini', {
+      kcalPer100: 17,
+    })
+    mockSearchedIngredients = [zucchini]
+    mockPointLoadedIngredient = zucchini
+    const mutations = configureMutationMocks()
+    renderMealsRoute()
+
+    searchFoods('zucc')
+    expect(mockUseQuery).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        archived: false,
+        kcalBasisUnit: 'g',
+        search: 'zucc',
+      }),
+    )
+    pickResult(/^Zucchini/)
+    fireEvent.change(screen.getByLabelText('Ingredient grams'), {
+      target: { value: '200' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    expect(mealItemText('Zucchini')).toContain('34 kcal')
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: /save meal \(1 food\)/i }),
+      )
+    })
+    expect(mutations.createMeal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        items: [
+          expect.objectContaining({
+            sourceType: 'ingredient',
+            ingredientId: 'ingredient-far',
+            consumedWeightGrams: 200,
+          }),
+        ],
+      }),
+    )
+  })
+
+  it('shows a server match whatever the word order, spacing or punctuation', () => {
+    mockSearchedIngredients = [
+      createIngredientDoc('ingredient-far', 'Chicken breast'),
+      createIngredientDoc('ingredient-other', 'Chicken soup'),
+    ]
+    configureMutationMocks()
+    renderMealsRoute()
+
+    for (const text of [
+      'breast chicken',
+      'Chicken  breast',
+      'chicken-breast',
+    ]) {
+      searchFoods(text)
+      const results = within(
+        screen.getByRole('list', { name: 'Search results' }),
+      )
+      expect(
+        results.getAllByRole('button').map((button) => button.textContent),
+      ).toEqual([expect.stringMatching(/^Chicken breast/)])
+    }
+  })
+
+  it('waits for the server search before Enter falls back to Quick calories', () => {
+    let answer: Doc<'ingredients'>[] | undefined = undefined
+    mockUseQuery.mockImplementation((reference, args) =>
+      args !== 'skip' &&
+      getFunctionName(reference as FunctionReference<'query'>) ===
+        'catalog:searchIngredients'
+        ? answer
+        : resolveQuery(reference, args),
+    )
+    configureMutationMocks()
+    const { rerender } = render(<EditorHost />)
+
+    searchFoods('zucchini')
+    expect(screen.getByRole('status').textContent).toBe('Searching…')
+    expect(screen.queryByText('No matches. Add it yourself')).toBeNull()
+    fireEvent.keyDown(screen.getByLabelText('Search foods'), { key: 'Enter' })
+    expect(screen.getByLabelText('Search foods')).toBeTruthy()
+
+    answer = [createIngredientDoc('ingredient-far', 'Zucchini')]
+    rerender(<EditorHost />)
+    const results = () =>
+      within(screen.getByRole('list', { name: 'Search results' }))
+    expect(results().getByRole('button', { name: /^Zucchini/ })).toBeTruthy()
+    // The answer stays up while the next term loads, so it doesn't blink.
+    answer = undefined
+    searchFoods('zucchin')
+    expect(results().getByRole('button', { name: /^Zucchini/ })).toBeTruthy()
+  })
+
+  it('rechecks a food picked from search, so one archived meanwhile cannot be added', () => {
+    const zucchini = createIngredientDoc('ingredient-far', 'Zucchini', {
+      kcalPer100: 17,
+    })
+    mockSearchedIngredients = [zucchini]
+    mockPointLoadedIngredient = undefined
+    configureMutationMocks()
+    const { rerender } = render(<EditorHost />)
+
+    searchFoods('zucchini')
+    pickResult(/^Zucchini/)
+    expect(mockUseQuery).toHaveBeenCalledWith(expect.anything(), {
+      ingredientId: 'ingredient-far',
+    })
+    // Not addable until the lookup answers.
+    expect(screen.getByText('Loading food…')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Ingredient grams'), {
+      target: { value: '200' },
+    })
+    expect(screen.getByRole('button', { name: 'Add' })).toHaveProperty(
+      'disabled',
+      true,
+    )
+    const error = vi.spyOn(toast, 'error')
+    fireEvent.keyDown(screen.getByLabelText('Ingredient grams'), {
+      key: 'Enter',
+    })
+    expect(error).not.toHaveBeenCalled()
+    mockPointLoadedIngredient = { ...zucchini, archived: true }
+    rerender(<EditorHost />)
+    expect(
+      screen.getByText('This food is no longer available. Choose another.'),
+    ).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Add' })).toHaveProperty(
+      'disabled',
+      true,
+    )
+  })
+
+  it('dates same-named batches from sessions older than the loaded ones', () => {
+    mockMealDashboardData = createDashboardFixture({
+      cookSessions: [createCookSessionDoc('new-session', 'Latest prep')],
+    })
+    const older = [
+      createCookSessionDoc('session-one', 'Prep', {
+        cookedAt: new Date('2026-03-01T12:00:00').getTime(),
+      }),
+      createCookSessionDoc('session-two', 'Prep', {
+        cookedAt: new Date('2026-03-08T12:00:00').getTime(),
+      }),
+    ]
+    mockUseQuery.mockImplementation((reference, args) => {
+      const name =
+        args === 'skip'
+          ? undefined
+          : getFunctionName(reference as FunctionReference<'query'>)
+      if (name === 'cooking:searchCookedFoods')
+        return [
+          createCookedFoodDoc('batch-one', 'session-one', 'Lasagna'),
+          createCookedFoodDoc('batch-two', 'session-two', 'Lasagna'),
+        ]
+      if (name === 'cooking:getSession')
+        return older.find(
+          (session) =>
+            session._id === (args as { sessionId: string }).sessionId,
+        )
+      return resolveQuery(reference, args)
+    })
+    renderMealsRoute()
+    searchFoods('lasagna')
+
+    const details = within(screen.getByRole('list', { name: 'Search results' }))
+      .getAllByRole('button', { name: /^Lasagna/ })
+      .map((button) => button.textContent)
+    expect(details).toHaveLength(2)
+    expect(new Set(details).size).toBe(2)
   })
 
   it('adds every food from a frozen meal template, names the meal after it and keeps sources through corrections', async () => {
@@ -1318,6 +1496,10 @@ function resolveQuery(reference: unknown, args: unknown) {
   if (functionName === 'catalog:getIngredient') {
     return mockPointLoadedIngredient
   }
+  if (functionName === 'catalog:searchIngredients') {
+    return mockSearchedIngredients
+  }
+  if (functionName === 'cooking:searchCookedFoods') return []
   if (functionName === 'cooking:getSession') {
     return (
       mockMealDashboardData.cookSessions.find(
