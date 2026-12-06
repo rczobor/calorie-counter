@@ -259,7 +259,7 @@ export function MacrosCardPlaceholder() {
     <div
       aria-hidden="true"
       className={cn(
-        'mt-3 h-19 inset-group py-3 pr-3 pl-4',
+        'mt-3 h-19 inset-group py-3 pr-3.5 pl-4',
         MACROS_PLACEHOLDER_CLASS,
       )}
     >
