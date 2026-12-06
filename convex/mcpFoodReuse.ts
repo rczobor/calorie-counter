@@ -267,6 +267,12 @@ function historyCursor(cursor: string | undefined, scope: string) {
   throw new ConvexError('Invalid history cursor for this search.')
 }
 
+// Lowercased words, for matching names the way the search index does: by
+// whole words, or the start of one.
+function searchWords(text: string) {
+  return text.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+}
+
 export const searchMealHistory = internalMutation({
   args: {
     user: vMcpUser(),
@@ -313,8 +319,89 @@ export const searchMealHistory = internalMutation({
         maximumRowsRead: 100,
       }
       const matches: Infer<typeof mealHistoryResult>['matches'] = []
+      const mealMatch = async (meal: Doc<'meals'>) => {
+        const { items, partial } = await historicalMealItems(
+          ctx,
+          owner,
+          meal._id,
+          { partial: true },
+        )
+        return {
+          kind: 'meal' as const,
+          mealId: meal._id,
+          personId: meal.personId,
+          eatenOn: meal.eatenOn,
+          name: meal.name,
+          totalCalories: meal.totalCalories,
+          items: items.map(describeHistoricalItem),
+          ...(partial
+            ? { omittedItemCount: meal.itemCount - items.length }
+            : {}),
+        }
+      }
       let next: string | null
-      if (search && state.phase === 'items') {
+      if (search && eatenOn) {
+        // A day holds few meals, so read them and match names here rather
+        // than filter a household-wide text search, which stops at 1024 hits
+        // and can page through mostly other days first. limit counts meals.
+        const words = searchWords(search)
+        const named = (name: string | undefined) => {
+          const nameWords = searchWords(name ?? '')
+          return words.some((word) =>
+            nameWords.some((nameWord) => nameWord.startsWith(word)),
+          )
+        }
+        const personId = args.personId
+        const dayMeals = personId
+          ? ctx.db
+              .query('meals')
+              .withIndex('by_householdId_and_personId_and_eatenOn', (q) =>
+                q
+                  .eq('householdId', owner.householdId)
+                  .eq('personId', personId)
+                  .eq('eatenOn', eatenOn),
+              )
+          : ctx.db
+              .query('meals')
+              .withIndex('by_householdId_and_eatenOn', (q) =>
+                q.eq('householdId', owner.householdId).eq('eatenOn', eatenOn),
+              )
+        const page = await dayMeals.order('desc').paginate({
+          ...pagination,
+          // A cursor from the item stream of an earlier version starts over.
+          cursor: state.phase === 'meals' ? state.cursor : null,
+        })
+        for (const meal of page.page) {
+          if (meal.archived) continue
+          const mealItems = await ctx.db
+            .query('mealItems')
+            .withIndex('by_householdId_and_mealId', (q) =>
+              q.eq('householdId', owner.householdId).eq('mealId', meal._id),
+            )
+            .take(meal.itemCount)
+          for (const item of mealItems) {
+            if (!named(item.nameSnapshot)) continue
+            await loadHistoricalItem(ctx.db, owner, item._id)
+            matches.push({
+              kind: 'mealItem',
+              mealId: meal._id,
+              personId: meal.personId,
+              eatenOn: meal.eatenOn,
+              name: meal.name,
+              totalCalories: meal.totalCalories,
+              items: [describeHistoricalItem(item)],
+            })
+          }
+          if (named(meal.name)) matches.push(await mealMatch(meal))
+        }
+        next = page.isDone
+          ? null
+          : JSON.stringify({
+              scope,
+              phase: 'meals',
+              cursor: page.continueCursor,
+            })
+      } else if (search && state.phase === 'items') {
         const page = await ctx.db
           .query('mealItems')
           .withSearchIndex('search_name', (q) =>
@@ -382,24 +469,7 @@ export const searchMealHistory = internalMutation({
         const page = await rows.paginate(pagination)
         for (const meal of page.page) {
           if (meal.archived || (eatenOn && meal.eatenOn !== eatenOn)) continue
-          const { items, partial } = await historicalMealItems(
-            ctx,
-            owner,
-            meal._id,
-            { partial: true },
-          )
-          matches.push({
-            kind: 'meal',
-            mealId: meal._id,
-            personId: meal.personId,
-            eatenOn: meal.eatenOn,
-            name: meal.name,
-            totalCalories: meal.totalCalories,
-            items: items.map(describeHistoricalItem),
-            ...(partial
-              ? { omittedItemCount: meal.itemCount - items.length }
-              : {}),
-          })
+          matches.push(await mealMatch(meal))
         }
         next = page.isDone
           ? null

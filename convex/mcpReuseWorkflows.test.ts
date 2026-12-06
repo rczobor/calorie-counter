@@ -578,6 +578,61 @@ describe('historical meal discovery and repeats', () => {
     ).rejects.toThrow('Invalid history cursor')
   })
 
+  it('finds a food on a known date in one page despite matches on many other days', async () => {
+    const { t, account, user, personId, mealId } = await fixture()
+    const otherPerson = await account.mutation(api.nutrition.createPerson, {
+      name: 'Other',
+      currentDailyGoalKcal: 1800,
+      effectiveDate: '2026-11-01',
+    })
+    for (let day = 10; day < 30; day++)
+      await account.mutation(api.nutrition.createMeal, {
+        personId,
+        eatenOn: `2026-11-${day}`,
+        items: [
+          { sourceType: 'fixedCalories', name: 'Chai latte', calories: 1 },
+        ],
+      })
+    await account.mutation(api.nutrition.createMeal, {
+      personId: otherPerson,
+      eatenOn: '2026-11-01',
+      name: 'Chai break',
+      items: [{ sourceType: 'fixedCalories', name: 'Chai latte', calories: 1 }],
+    })
+    const result = await t.mutation(internal.mcpFoodReuse.searchMealHistory, {
+      user,
+      search: 'lat',
+      personId,
+      eatenOn: '2026-11-01',
+      limit: 2,
+    })
+    expect(result).toMatchObject({
+      matches: [
+        {
+          kind: 'mealItem',
+          mealId,
+          items: [{ name: 'Chai latte powder' }],
+        },
+      ],
+      cursor: null,
+    })
+    // Without a person, the day's meal names match too.
+    const day = await t.mutation(internal.mcpFoodReuse.searchMealHistory, {
+      user,
+      search: 'chai',
+      eatenOn: '2026-11-01',
+    })
+    expect(
+      day.matches.map((match) => [match.kind, match.personId]).sort(),
+    ).toEqual(
+      [
+        ['meal', otherPerson],
+        ['mealItem', otherPerson],
+        ['mealItem', personId],
+      ].sort(),
+    )
+  })
+
   it('bounds pages, isolates people, excludes archived meals, and checks foreign scopes', async () => {
     const { t, account, user, personId, mealId } = await fixture()
     const otherPerson = await account.mutation(api.nutrition.createPerson, {
