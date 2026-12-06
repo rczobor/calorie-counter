@@ -909,7 +909,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
     set_goal: tool({
       title: 'Change the daily goal',
       description:
-        'Save a daily goal change after the user approves preview_goal_change. Send the exact input it returned. Saving a goal, plan and profile already in place changes nothing, so retry an uncertain save with the same input. If the person changed since the preview, read with get_goal and preview again for new approval. The previous calorie goal stays in goal history; macro goals keep no history.',
+        'Save a daily goal change after the user approves preview_goal_change. Send the exact input it returned. Saving a goal, plan and profile already in place changes nothing, so retry an uncertain save with the same input. If the person changed since the preview, read with get_goal and preview again for new approval. The previous calorie goal stays in goal history; macro goals keep no history. The change applies from effectiveDate, except the calorie goal applies from calorieGoalFrom when it is present.',
       args: {
         householdId: v.optional(v.id('households')),
         input: goalChangeInput,

@@ -924,6 +924,8 @@ export const goalChangeResult = v.object({
   current: goalState,
   editRevision: v.number(),
   effectiveDate: v.string(),
+  // Present when another change already dated the calorie goal later.
+  calorieGoalFrom: v.optional(v.string()),
   path: v.string(),
   url: v.string(),
 })

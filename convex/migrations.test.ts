@@ -104,11 +104,16 @@ describe('template fixed macro repair', () => {
       }),
     ).toEqual({ repaired: 0, skipped: 1 })
     await t.run((ctx) => ctx.db.patch(itemId, { caloriesSnapshot: 400 }))
+    const revisionOf = () =>
+      t.run(async (ctx) => (await ctx.db.get(saved.mealId))?.editRevision ?? 0)
+    const revision = await revisionOf()
     expect(
       await t.mutation(internal.migrations.repairTemplateFixedMacros, {
         items: found.items,
       }),
     ).toEqual({ repaired: 1, skipped: 0 })
+    // An editor opened before the repair must refresh before saving.
+    expect(await revisionOf()).toBe(revision + 1)
     expect(await macrosOf()).toEqual({ proteinG: 40, carbsG: 40, fatG: 10 })
     const day = await account.query(api.meals.getDaySummary, {
       personId,

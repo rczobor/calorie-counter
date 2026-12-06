@@ -543,8 +543,9 @@ export const setGoal = internalMutation({
             : (input.goalPlan ?? undefined),
         macroGoals: nextMacroGoals(person, input),
       }
-      // A calorie goal can start after today (see goalStartDate), as the
-      // preview warned; a retry reports the same date.
+      // The calorie goal can start after today (see goalStartDate), as the
+      // preview warned. It comes from saved history, so a save and its retry
+      // report the same dates.
       const startsOn = await goalStartDate(
         ctx.db,
         owner,
@@ -555,7 +556,8 @@ export const setGoal = internalMutation({
         householdId: owner.householdId,
         personId: person._id,
         person: person.name,
-        effectiveDate: startsOn,
+        effectiveDate,
+        ...(startsOn !== effectiveDate && { calorieGoalFrom: startsOn }),
         ...weightPath(owner, person),
       }
       // A retry after a save that went through finds its state in place.
@@ -588,11 +590,6 @@ export const setGoal = internalMutation({
       )
       return {
         ...result,
-        // Macro goals and the profile apply at once.
-        effectiveDate:
-          input.goalKcal === person.currentDailyGoalKcal
-            ? effectiveDate
-            : startsOn,
         change: 'updated' as const,
         previous: goalState(previous),
         current: requested,

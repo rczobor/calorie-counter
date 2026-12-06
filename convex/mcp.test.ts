@@ -3166,25 +3166,30 @@ describe('MCP goal tools', () => {
     )
     const save = () =>
       call(t, own.token, 'set_goal', { input: previewed.input })
+    const dates = { effectiveDate: today, calorieGoalFrom: tomorrow }
     expect(await output(await save(), goalChangeResult)).toMatchObject({
       change: 'updated',
-      effectiveDate: tomorrow,
+      ...dates,
     })
     expect(await output(await save(), goalChangeResult)).toMatchObject({
       change: 'unchanged',
-      effectiveDate: tomorrow,
+      ...dates,
     })
-    // Macro goals apply at once.
+    // Macro goals apply at once; the calorie goal keeps its later start.
     const macros = await output(
       await preview({ expectedEditRevision: 1, macroGoals: { proteinG: 120 } }),
       goalChangePreview,
     )
-    expect(
-      await output(
-        await call(t, own.token, 'set_goal', { input: macros.input }),
-        goalChangeResult,
-      ),
-    ).toMatchObject({ change: 'updated', effectiveDate: today })
+    const saveMacros = () =>
+      call(t, own.token, 'set_goal', { input: macros.input })
+    expect(await output(await saveMacros(), goalChangeResult)).toMatchObject({
+      change: 'updated',
+      ...dates,
+    })
+    expect(await output(await saveMacros(), goalChangeResult)).toMatchObject({
+      change: 'unchanged',
+      ...dates,
+    })
   })
 
   it('sets a stated goal after a preview and keeps it in goal history', async () => {

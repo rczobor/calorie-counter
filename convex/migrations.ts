@@ -3,7 +3,11 @@ import type { Doc, Id } from './_generated/dataModel'
 import { internalMutation, internalQuery } from './_generated/server'
 import { scaleMacros } from './lib/macros'
 import { macroGramsValidator } from './validators'
-import { refreshDailySummary, sumMealItemMacros } from './nutrition'
+import {
+  nextEditRevision,
+  refreshDailySummary,
+  sumMealItemMacros,
+} from './nutrition'
 
 // One-off repair. Before the fix, an assistant's template preview with a
 // portion multiplier scaled a fixed item's calories but kept the template's
@@ -18,8 +22,8 @@ import { refreshDailySummary, sumMealItemMacros } from './nutrition'
 // Repair the checked items, passing their rows from the list unchanged:
 //   pnpm exec convex run --prod migrations:repairTemplateFixedMacros '{"items":[...]}'
 
-const TEMPLATES_PER_BATCH = 20
-const ITEMS_PER_NAME = 500
+const ITEMS_PER_BATCH = 200
+const TEMPLATES_PER_HOUSEHOLD = 1000
 const MAX_REPAIRS = 100
 
 type Grams = Doc<'mealItems'>['macrosSnapshot'] & {}
@@ -36,6 +40,33 @@ const candidate = v.object({
   multiplier: v.number(),
 })
 
+// The template fixed item a logged item looks scaled from, if any.
+function scaledFrom(item: Doc<'mealItems'>, template: Doc<'mealTemplates'>) {
+  const macros = item.macrosSnapshot
+  if (!macros || item._creationTime < template._creationTime) return
+  for (const templateItem of template.items) {
+    if (
+      templateItem.sourceType !== 'fixedCalories' ||
+      templateItem.name !== item.nameSnapshot ||
+      !templateItem.macros ||
+      templateItem.calories <= 0 ||
+      item.caloriesSnapshot === templateItem.calories ||
+      !sameGrams(macros, templateItem.macros)
+    )
+      continue
+    const multiplier = item.caloriesSnapshot / templateItem.calories
+    // The preview scaled the serving count by the same multiple.
+    if (
+      templateItem.servingCount !== undefined &&
+      item.servingCount !== undefined &&
+      Math.abs(item.servingCount - templateItem.servingCount * multiplier) >
+        1e-6
+    )
+      continue
+    return { macros, multiplier }
+  }
+}
+
 export const findTemplateFixedMacros = internalQuery({
   args: { cursor: v.optional(v.string()) },
   returns: v.object({
@@ -50,85 +81,56 @@ export const findTemplateFixedMacros = internalQuery({
     ),
   }),
   handler: async (ctx, { cursor }) => {
-    // Every household's templates, in index order.
+    // Every logged item, in index order, so following the cursor covers all.
     const page = await ctx.db
-      .query('mealTemplates')
-      .withIndex('by_householdId_and_name')
-      .paginate({ numItems: TEMPLATES_PER_BATCH, cursor: cursor ?? null })
-    const found = new Map<
-      Id<'mealItems'>,
-      {
-        item: Doc<'mealItems'>
-        macros: Grams
-        multiplier: number
-        meal: Doc<'meals'>
-        template: string
-      }
+      .query('mealItems')
+      .withIndex('by_householdId_and_nameSnapshot')
+      .paginate({ numItems: ITEMS_PER_BATCH, cursor: cursor ?? null })
+    const templatesByHousehold = new Map<
+      Id<'households'>,
+      Doc<'mealTemplates'>[]
     >()
-    for (const template of page.page)
-      for (const templateItem of template.items) {
-        if (templateItem.sourceType !== 'fixedCalories') continue
-        const macros = templateItem.macros
-        if (!macros || templateItem.calories <= 0) continue
-        const logged = await ctx.db
-          .query('mealItems')
-          .withIndex('by_householdId_and_nameSnapshot', (q) =>
-            q
-              .eq('householdId', template.householdId)
-              .eq('nameSnapshot', templateItem.name),
+    const items = []
+    for (const item of page.page) {
+      if (item.sourceType !== 'fixedCalories' || !item.macrosSnapshot) continue
+      let templates = templatesByHousehold.get(item.householdId)
+      if (!templates) {
+        templates = await ctx.db
+          .query('mealTemplates')
+          .withIndex('by_householdId_and_name', (q) =>
+            q.eq('householdId', item.householdId),
           )
-          .take(ITEMS_PER_NAME)
-        for (const item of logged) {
-          if (
-            item.sourceType !== 'fixedCalories' ||
-            !item.macrosSnapshot ||
-            item._creationTime < template._creationTime ||
-            item.caloriesSnapshot === templateItem.calories ||
-            !sameGrams(item.macrosSnapshot, macros)
+          .take(TEMPLATES_PER_HOUSEHOLD)
+        if (templates.length === TEMPLATES_PER_HOUSEHOLD)
+          throw new Error(
+            `Household ${item.householdId} has too many templates.`,
           )
-            continue
-          const multiplier = item.caloriesSnapshot / templateItem.calories
-          // The preview scaled the serving count by the same multiple.
-          if (
-            templateItem.servingCount !== undefined &&
-            item.servingCount !== undefined &&
-            Math.abs(
-              item.servingCount - templateItem.servingCount * multiplier,
-            ) > 1e-6
-          )
-            continue
-          const meal = await ctx.db.get(item.mealId)
-          // Templates are previewed only by assistants.
-          if (!meal || meal.source === 'web') continue
-          found.set(item._id, {
-            item,
-            macros: item.macrosSnapshot,
-            multiplier,
-            meal,
+        templatesByHousehold.set(item.householdId, templates)
+      }
+      for (const template of templates) {
+        const match = scaledFrom(item, template)
+        if (!match) continue
+        const meal = await ctx.db.get(item.mealId)
+        // Templates are previewed only by assistants.
+        if (meal && meal.source !== 'web')
+          items.push({
+            itemId: item._id,
+            name: item.nameSnapshot,
+            calories: item.caloriesSnapshot,
+            macros: {
+              proteinG: match.macros.proteinG,
+              carbsG: match.macros.carbsG,
+              fatG: match.macros.fatG,
+            },
+            multiplier: match.multiplier,
+            mealId: meal._id,
+            eatenOn: meal.eatenOn,
             template: template.name,
           })
-        }
+        break
       }
-    return {
-      isDone: page.isDone,
-      continueCursor: page.continueCursor,
-      items: [...found.values()].map(
-        ({ item, macros, multiplier, meal, template }) => ({
-          itemId: item._id,
-          macros: {
-            proteinG: macros.proteinG,
-            carbsG: macros.carbsG,
-            fatG: macros.fatG,
-          },
-          multiplier,
-          mealId: meal._id,
-          eatenOn: meal.eatenOn,
-          name: item.nameSnapshot,
-          calories: item.caloriesSnapshot,
-          template,
-        }),
-      ),
     }
+    return { isDone: page.isDone, continueCursor: page.continueCursor, items }
   },
 })
 
@@ -176,7 +178,12 @@ export const repairTemplateFixedMacros = internalMutation({
           q.eq('householdId', meal.householdId).eq('mealId', mealId),
         )
         .take(meal.itemCount)
-      await ctx.db.patch(mealId, { macros: sumMealItemMacros(mealItems) })
+      // A new revision makes an editor opened before the repair refresh
+      // instead of saving the old macros back.
+      await ctx.db.patch(mealId, {
+        macros: sumMealItemMacros(mealItems),
+        editRevision: nextEditRevision(meal, 'Meal'),
+      })
       await refreshDailySummary(
         ctx.db,
         { householdId: meal.householdId, userId: meal.ownerUserId },

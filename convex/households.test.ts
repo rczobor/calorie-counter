@@ -654,6 +654,36 @@ describe('household sharing', () => {
     ).rejects.toThrow('access denied')
   })
 
+  it('makes no new household for a creator who leaves theirs for another', async () => {
+    const { robi, viki, householdId } = await setupHousehold()
+    const vikiHouseholdId = await viki.mutation(
+      api.households.ensurePersonal,
+      {},
+    )
+    await robi.mutation(api.households.acceptInvitation, {
+      token: await viki.mutation(api.households.invite, {
+        householdId: vikiHouseholdId,
+      }),
+    })
+    const members = await robi.query(api.households.members, { householdId })
+    await robi.mutation(api.households.updateMember, {
+      householdId,
+      memberId: members.find((row) => !row.isYou)!._id,
+      role: 'admin',
+    })
+    await robi.mutation(api.households.updateMember, {
+      householdId,
+      memberId: members.find((row) => row.isYou)!._id,
+      role: 'remove',
+    })
+    expect(await robi.mutation(api.households.ensurePersonal, {})).toBe(
+      vikiHouseholdId,
+    )
+    expect(await robi.query(api.households.list, {})).toEqual([
+      expect.objectContaining({ _id: vikiHouseholdId }),
+    ])
+  })
+
   it('paginates past newer revoked invitations so an older active link can be revoked', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-10-31T10:00:00Z'))

@@ -40,6 +40,10 @@ export async function ensurePersonalHousehold(
     household = null
   }
   if (!household) {
+    // Still in another household, so they need no empty one. Invitations
+    // run this before joining, so a new account still gets its own.
+    const [membership] = await listMemberships(ctx, userId, 1)
+    if (membership) return membership.householdId
     const householdId = await ctx.db.insert('households', {
       name,
       personalOwnerUserId: userId,
@@ -187,7 +191,8 @@ export const updateMember = mutation({
     if (args.role === 'remove') {
       await ctx.db.delete(member._id)
       await releaseLinkedPerson(ctx, args.householdId, member.userId)
-      // No longer theirs, so their next launch makes them a new one.
+      // No longer theirs. Without another household, their next launch makes
+      // them a new one.
       const household = await ctx.db.get(args.householdId)
       if (household?.personalOwnerUserId === member.userId)
         await ctx.db.patch(household._id, { personalOwnerUserId: undefined })
