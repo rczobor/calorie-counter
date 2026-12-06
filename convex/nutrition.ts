@@ -2063,7 +2063,7 @@ export function calculateDailySummaryChange(
 // Recomputes a day's summary from its meals instead of applying deltas, so
 // float error never accumulates and the summary is always a pure function of
 // the day's non-archived meals. Call it after the meal writes.
-export async function refreshDailySummary(
+async function refreshDailySummary(
   db: DatabaseWriter,
   owner: AuthenticatedOwner,
   key: { personId: Id<'people'>; eatenOn: string },
