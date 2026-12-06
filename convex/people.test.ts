@@ -188,8 +188,8 @@ describe('nutrition people mutations', () => {
       effectiveDate: '2026-04-04',
     })
     // A change on the 5th, then two on the 6th, all "today" somewhere at
-    // 06:00 UTC on the 6th. (A change dated before a later one replaces it;
-    // see invariants-people.test.ts.)
+    // 06:00 UTC on the 6th. (A change dated before a later one applies from
+    // that later date; see invariants-people.test.ts.)
     vi.setSystemTime(new Date('2026-04-06T06:00:00Z'))
     for (const [goalKcal, effectiveDate] of [
       [2150, '2026-04-05'],

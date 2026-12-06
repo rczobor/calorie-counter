@@ -54,10 +54,10 @@ const STATED_REASON = 'Set through an AI assistant'
 
 /**
  * Goals apply from today, so earlier days keep the goal they had. "Today" is
- * the local date in the time zone the caller gives, otherwise the saved one.
- * A change must name one, because without it any date within a day of UTC
- * would pass and could rewrite yesterday's goal. A read without one accepts
- * any date within a day of the UTC date, which covers every time zone.
+ * the local date in the saved time zone, otherwise the one a change gives. A
+ * change must have one, because otherwise any date within a day of UTC would
+ * pass and could rewrite yesterday's goal. A read without one accepts any
+ * date within a day of the UTC date, which covers every time zone.
  */
 async function requireToday(
   ctx: MutationCtx,
@@ -74,13 +74,14 @@ async function requireToday(
     preferences?.householdId === owner.householdId
       ? preferences.timeZone
       : undefined
-  const timeZone = change?.timeZone ?? saved
+  // The saved zone wins, so a caller can't pick a zone where it's yesterday.
+  const timeZone = saved ?? change?.timeZone
   if (timeZone) {
     // Named, so a caller who passed another zone can correct the date.
     const today = localCalendarDate(timeZone, now)
     if (day !== today)
       throw new DomainError(
-        `${field} must be today, ${today} in the ${change?.timeZone ? '' : 'saved '}time zone ${timeZone}. Goal changes apply from today and earlier days keep their goals.`,
+        `${field} must be today, ${today} in the ${saved ? 'saved ' : ''}time zone ${timeZone}. Goal changes apply from today and earlier days keep their goals.`,
       )
     return day
   }
@@ -553,10 +554,8 @@ export const setGoal = internalMutation({
         key: owner.userId,
         throws: true,
       })
-      const { previous, editRevision } = await updatePersonForOwner(
-        ctx,
-        owner,
-        {
+      const { previous, editRevision, goalEffectiveDate } =
+        await updatePersonForOwner(ctx, owner, {
           personId: person._id,
           expectedEditRevision: input.expectedEditRevision,
           name: person.name,
@@ -566,10 +565,11 @@ export const setGoal = internalMutation({
           energyProfile: input.energyProfile,
           goalPlan: input.goalPlan,
           macroGoals: input.macroGoals,
-        },
-      )
+        })
       return {
         ...result,
+        // Later when another change is already dated after today.
+        effectiveDate: goalEffectiveDate ?? effectiveDate,
         change: 'updated' as const,
         previous: goalState(previous),
         current: requested,

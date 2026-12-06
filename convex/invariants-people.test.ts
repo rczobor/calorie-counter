@@ -143,10 +143,10 @@ describe('goal history invariants', () => {
     expect(await goalOn(yesterday)).toBe(2000)
   })
 
-  // Invariant: the newest goal change is the current goal and the goal of
-  // every day from its date, even when an earlier change was dated a day
-  // later in another time zone.
-  it('lets a newer goal change replace one dated after it', async () => {
+  // Invariant: the newest goal change is the current goal, even when an
+  // earlier change was dated a day later in another time zone, and earlier
+  // days keep their goals.
+  it('keeps the newest goal change current when an earlier one is dated later', async () => {
     vi.setSystemTime(new Date(`${TODAY}T22:30:00Z`))
     const { t, user, personId, goalOn } = await setup(TODAY)
     const tomorrow = shiftDay(TODAY, 1)
@@ -162,8 +162,9 @@ describe('goal history invariants', () => {
     await change(2100, TODAY)
     const person = await t.run((ctx) => ctx.db.get(personId))
     expect(person?.currentDailyGoalKcal).toBe(2100)
-    expect(await goalOn(TODAY)).toBe(2100)
     expect(await goalOn(tomorrow)).toBe(2100)
+    expect(await goalOn(TODAY)).toBe(2000)
+    expect(await goalOn(shiftDay(TODAY, -1))).toBe(2000)
   })
 
   // Invariant: a goal plan is only saved for an adult (energyPlanIssue

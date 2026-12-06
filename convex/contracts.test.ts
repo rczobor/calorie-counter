@@ -237,8 +237,7 @@ describe('Hard deletes', () => {
     'households.ts': 1,
     'mcpContext.ts': 1,
     'mcpFoodReuse.ts': 1, // meal templates are copies, never referenced
-    // A newer goal change replaces goals dated after it (a day ahead at most).
-    'nutrition.ts': 14,
+    'nutrition.ts': 13,
     'weight.ts': 2, // privacy: a departed member's own weigh-ins
     'widgets.ts': 1,
   }

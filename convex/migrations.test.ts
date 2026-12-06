@@ -18,8 +18,8 @@ const user = {
   scopes: ['nutrition:read', 'meals:write'],
 }
 
-describe('repairTemplateFixedMacros', () => {
-  it('scales the macros a template multiplier left unscaled, and nothing else', async () => {
+describe('template fixed macro repair', () => {
+  it('lists items a template multiplier left unscaled and repairs only those passed back', async () => {
     const t = createConvexTest()
     rateLimiterTest.register(t)
     const account = asTestUser(t)
@@ -80,19 +80,27 @@ describe('repairTemplateFixedMacros', () => {
     const macrosOf = () =>
       t.run(async (ctx) => (await ctx.db.get(itemId))?.macrosSnapshot)
 
-    const dryRun = await t.mutation(
-      internal.migrations.repairTemplateFixedMacros,
-      { dryRun: true },
-    )
-    expect(dryRun).toMatchObject({
+    const found = await t.query(internal.migrations.findTemplateFixedMacros, {})
+    expect(found).toMatchObject({
       isDone: true,
-      items: [{ mealId: saved.mealId, itemId, multiplier: 2 }],
+      items: [
+        {
+          itemId,
+          mealId: saved.mealId,
+          macros: bar.macros,
+          multiplier: 2,
+          calories: 400,
+          template: 'Bar',
+        },
+      ],
     })
+    // Listing changes nothing; only the items passed back are repaired.
     expect(await macrosOf()).toEqual(bar.macros)
-
-    await t.mutation(internal.migrations.repairTemplateFixedMacros, {
-      dryRun: false,
-    })
+    expect(
+      await t.mutation(internal.migrations.repairTemplateFixedMacros, {
+        items: found.items,
+      }),
+    ).toEqual({ repaired: 1, skipped: 0 })
     expect(await macrosOf()).toEqual({ proteinG: 40, carbsG: 40, fatG: 10 })
     const day = await account.query(api.meals.getDaySummary, {
       personId,
@@ -104,11 +112,14 @@ describe('repairTemplateFixedMacros', () => {
       mealId: sourceMealId,
     })
     expect(source?.items[0].macrosSnapshot).toEqual(bar.macros)
-    // A repaired item no longer matches, so a rerun changes nothing.
+    // A repaired item no longer matches, and a repeated repair skips it.
+    expect(
+      await t.query(internal.migrations.findTemplateFixedMacros, {}),
+    ).toMatchObject({ items: [] })
     expect(
       await t.mutation(internal.migrations.repairTemplateFixedMacros, {
-        dryRun: true,
+        items: found.items,
       }),
-    ).toMatchObject({ items: [] })
+    ).toEqual({ repaired: 0, skipped: 1 })
   })
 })

@@ -1,45 +1,55 @@
 import { v } from 'convex/values'
-import { internal } from './_generated/api'
 import type { Doc, Id } from './_generated/dataModel'
-import { internalMutation } from './_generated/server'
+import { internalMutation, internalQuery } from './_generated/server'
 import { scaleMacros } from './lib/macros'
+import { macroGramsValidator } from './validators'
 import { refreshDailySummary, sumMealItemMacros } from './nutrition'
 
 // One-off repair. Before the fix, an assistant's template preview with a
 // portion multiplier scaled a fixed item's calories but kept the template's
 // whole-item macros, so those meals under- or over-count macros. An affected
-// item still has the template item's exact macros, its name, and calories at
-// a multiple of the template's, so the repair scales its macros by that
-// multiple and recomputes the meal and its day. Idempotent: a repaired item
-// no longer matches. Remove in the next cleanup.
+// item still has the template item's name and exact macros, with calories at
+// a multiple of the template's. A meal logged separately can look the same,
+// so the finder only lists candidates, and the repair changes only the items
+// a person checked and passes back. Remove in the next cleanup.
 //
-// Dry run, repeating with continueCursor until isDone:
-//   pnpm exec convex run --prod migrations:repairTemplateFixedMacros '{"dryRun":true}'
-// Repair (continues on its own):
-//   pnpm exec convex run --prod migrations:repairTemplateFixedMacros '{"dryRun":false}'
+// List, repeating with continueCursor until isDone:
+//   pnpm exec convex run --prod migrations:findTemplateFixedMacros '{}'
+// Repair the checked items, passing their rows from the list unchanged:
+//   pnpm exec convex run --prod migrations:repairTemplateFixedMacros '{"items":[...]}'
 
 const TEMPLATES_PER_BATCH = 20
 const ITEMS_PER_NAME = 500
+const MAX_REPAIRS = 100
 
-type Grams = { proteinG: number; carbsG: number; fatG: number }
+type Grams = Doc<'mealItems'>['macrosSnapshot'] & {}
 
 const sameGrams = (a: Grams, b: Grams) =>
   a.proteinG === b.proteinG && a.carbsG === b.carbsG && a.fatG === b.fatG
 
-export const repairTemplateFixedMacros = internalMutation({
-  args: { dryRun: v.boolean(), cursor: v.optional(v.string()) },
+const candidate = v.object({
+  itemId: v.id('mealItems'),
+  // The item's current macros, so a rerun or a later edit is left alone.
+  macros: macroGramsValidator,
+  multiplier: v.number(),
+})
+
+export const findTemplateFixedMacros = internalQuery({
+  args: { cursor: v.optional(v.string()) },
   returns: v.object({
     isDone: v.boolean(),
     continueCursor: v.string(),
     items: v.array(
-      v.object({
+      candidate.extend({
         mealId: v.id('meals'),
-        itemId: v.id('mealItems'),
-        multiplier: v.number(),
+        eatenOn: v.string(),
+        name: v.string(),
+        calories: v.number(),
+        template: v.string(),
       }),
     ),
   }),
-  handler: async (ctx, { dryRun, cursor }) => {
+  handler: async (ctx, { cursor }) => {
     // Every household's templates, in index order.
     const page = await ctx.db
       .query('mealTemplates')
@@ -47,7 +57,13 @@ export const repairTemplateFixedMacros = internalMutation({
       .paginate({ numItems: TEMPLATES_PER_BATCH, cursor: cursor ?? null })
     const found = new Map<
       Id<'mealItems'>,
-      { item: Doc<'mealItems'>; multiplier: number; macros: Grams }
+      {
+        item: Doc<'mealItems'>
+        macros: Grams
+        multiplier: number
+        meal: Doc<'meals'>
+        template: string
+      }
     >()
     for (const template of page.page)
       for (const templateItem of template.items) {
@@ -86,49 +102,88 @@ export const repairTemplateFixedMacros = internalMutation({
           if (!meal || meal.source === 'web') continue
           found.set(item._id, {
             item,
+            macros: item.macrosSnapshot,
             multiplier,
-            macros: scaleMacros(macros, multiplier),
+            meal,
+            template: template.name,
           })
         }
       }
-    if (!dryRun) {
-      const meals = new Set<Id<'meals'>>()
-      for (const { item, macros } of found.values()) {
-        await ctx.db.patch(item._id, { macrosSnapshot: macros })
-        meals.add(item.mealId)
-      }
-      for (const mealId of meals) {
-        const meal = await ctx.db.get(mealId)
-        if (!meal) continue
-        const items = await ctx.db
-          .query('mealItems')
-          .withIndex('by_householdId_and_mealId', (q) =>
-            q.eq('householdId', meal.householdId).eq('mealId', mealId),
-          )
-          .take(meal.itemCount)
-        await ctx.db.patch(mealId, { macros: sumMealItemMacros(items) })
-        await refreshDailySummary(
-          ctx.db,
-          { householdId: meal.householdId, userId: meal.ownerUserId },
-          { personId: meal.personId, eatenOn: meal.eatenOn },
-          Date.now(),
-        )
-      }
-      if (!page.isDone)
-        await ctx.scheduler.runAfter(
-          0,
-          internal.migrations.repairTemplateFixedMacros,
-          { dryRun, cursor: page.continueCursor },
-        )
-    }
     return {
       isDone: page.isDone,
       continueCursor: page.continueCursor,
-      items: [...found.values()].map(({ item, multiplier }) => ({
-        mealId: item.mealId,
-        itemId: item._id,
-        multiplier,
-      })),
+      items: [...found.values()].map(
+        ({ item, macros, multiplier, meal, template }) => ({
+          itemId: item._id,
+          macros: {
+            proteinG: macros.proteinG,
+            carbsG: macros.carbsG,
+            fatG: macros.fatG,
+          },
+          multiplier,
+          mealId: meal._id,
+          eatenOn: meal.eatenOn,
+          name: item.nameSnapshot,
+          calories: item.caloriesSnapshot,
+          template,
+        }),
+      ),
     }
+  },
+})
+
+export const repairTemplateFixedMacros = internalMutation({
+  // Rows from findTemplateFixedMacros; extra fields are ignored.
+  args: {
+    items: v.array(
+      candidate.extend({
+        mealId: v.optional(v.id('meals')),
+        eatenOn: v.optional(v.string()),
+        name: v.optional(v.string()),
+        calories: v.optional(v.number()),
+        template: v.optional(v.string()),
+      }),
+    ),
+  },
+  returns: v.object({ repaired: v.number(), skipped: v.number() }),
+  handler: async (ctx, { items }) => {
+    if (items.length > MAX_REPAIRS)
+      throw new Error(`Repair at most ${MAX_REPAIRS} items at a time.`)
+    const meals = new Set<Id<'meals'>>()
+    let skipped = 0
+    for (const { itemId, macros, multiplier } of items) {
+      const item = await ctx.db.get(itemId)
+      if (
+        item?.sourceType !== 'fixedCalories' ||
+        !item.macrosSnapshot ||
+        !sameGrams(item.macrosSnapshot, macros) ||
+        !(multiplier > 0)
+      ) {
+        skipped += 1
+        continue
+      }
+      await ctx.db.patch(itemId, {
+        macrosSnapshot: scaleMacros(macros, multiplier),
+      })
+      meals.add(item.mealId)
+    }
+    for (const mealId of meals) {
+      const meal = await ctx.db.get(mealId)
+      if (!meal) continue
+      const mealItems = await ctx.db
+        .query('mealItems')
+        .withIndex('by_householdId_and_mealId', (q) =>
+          q.eq('householdId', meal.householdId).eq('mealId', mealId),
+        )
+        .take(meal.itemCount)
+      await ctx.db.patch(mealId, { macros: sumMealItemMacros(mealItems) })
+      await refreshDailySummary(
+        ctx.db,
+        { householdId: meal.householdId, userId: meal.ownerUserId },
+        { personId: meal.personId, eatenOn: meal.eatenOn },
+        Date.now(),
+      )
+    }
+    return { repaired: items.length - skipped, skipped }
   },
 })

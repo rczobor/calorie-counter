@@ -3598,7 +3598,8 @@ describe('MCP goal tools', () => {
           expectedEditRevision: 0,
           goalKcal: 1900,
           effectiveDate: shiftDay(today, 1),
-          timeZone: undefined,
+          // The saved zone wins over one the caller names.
+          timeZone: 'Pacific/Kiritimati',
         }),
       ),
     ).toContain(
