@@ -35,7 +35,7 @@ jobs:
         run: |
           # The CLI resolves a preview name to its deployment; the Management API cannot
           # with this key. It prints the deployment's dashboard URL.
-          if ! url=$(npx --yes convex@1.49.0 dashboard --no-open --preview-name "$BRANCH" 2>err.log); then
+          if ! url=$(npx --yes convex@1.51.1 dashboard --no-open --preview-name "$BRANCH" 2>err.log); then
             if grep -q PreviewNotFound err.log; then
               echo "$BRANCH has no preview deployment."
               exit 0

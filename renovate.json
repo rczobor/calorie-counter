@@ -3,12 +3,24 @@
   "extends": [
     "config:recommended",
     ":configMigration",
-    "security:minimumReleaseAgeNpm"
+    "security:minimumReleaseAgeNpm",
+    "schedule:earlyMondays"
   ],
+  "timezone": "Europe/Budapest",
   "labels": ["dependencies"],
   "prConcurrentLimit": 5,
   "prHourlyLimit": 2,
   "rangeStrategy": "bump",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Update the Convex CLI that workflows run through npx without a checkout.",
+      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": ["npx --yes convex@(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "convex",
+      "datasourceTemplate": "npm"
+    }
+  ],
   "packageRules": [
     {
       "description": "Follow Nitro's dated prereleases.",
@@ -22,23 +34,17 @@
       "minimumReleaseAge": "1 day"
     },
     {
-      "description": "Do not delay Docker pinning updates.",
-      "matchDatasources": ["docker"],
-      "matchUpdateTypes": ["pinDigest"],
-      "minimumReleaseAge": null
-    },
-    {
-      "description": "Group TanStack packages.",
+      "description": "Group TanStack major updates. Minor and patch updates join the non-major group below.",
       "matchPackageNames": ["@tanstack/**"],
       "groupName": "TanStack packages"
     },
     {
-      "description": "Group Convex packages.",
+      "description": "Group Convex major updates. Minor and patch updates join the non-major group below.",
       "matchPackageNames": ["convex", "convex-test", "@convex-dev/**"],
       "groupName": "Convex packages"
     },
     {
-      "description": "Group React core packages.",
+      "description": "Group React core major updates. Minor and patch updates join the non-major group below.",
       "matchPackageNames": [
         "react",
         "react-dom",
@@ -48,7 +54,7 @@
       "groupName": "React core"
     },
     {
-      "description": "Group Tailwind packages.",
+      "description": "Group Tailwind major updates. Minor and patch updates join the non-major group below.",
       "matchPackageNames": [
         "tailwindcss",
         "@tailwindcss/**",
@@ -58,7 +64,7 @@
       "groupName": "Tailwind CSS"
     },
     {
-      "description": "Group all non-major dependency updates.",
+      "description": "Put every minor and patch update, including the groups above, in one weekly pull request.",
       "matchUpdateTypes": ["minor", "patch"],
       "groupName": "All non-major dependencies"
     }
