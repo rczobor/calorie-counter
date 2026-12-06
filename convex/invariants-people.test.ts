@@ -143,6 +143,29 @@ describe('goal history invariants', () => {
     expect(await goalOn(yesterday)).toBe(2000)
   })
 
+  // Invariant: the newest goal change is the current goal and the goal of
+  // every day from its date, even when an earlier change was dated a day
+  // later in another time zone.
+  it('lets a newer goal change replace one dated after it', async () => {
+    vi.setSystemTime(new Date(`${TODAY}T22:30:00Z`))
+    const { t, user, personId, goalOn } = await setup(TODAY)
+    const tomorrow = shiftDay(TODAY, 1)
+    const change = async (goalKcal: number, effectiveDate: string) =>
+      user.mutation(api.nutrition.updatePersonGoal, {
+        personId,
+        expectedEditRevision: await readEditRevision(t, personId),
+        goalKcal,
+        effectiveDate,
+      })
+    // Already tomorrow east of UTC+1:30.
+    await change(1800, tomorrow)
+    await change(2100, TODAY)
+    const person = await t.run((ctx) => ctx.db.get(personId))
+    expect(person?.currentDailyGoalKcal).toBe(2100)
+    expect(await goalOn(TODAY)).toBe(2100)
+    expect(await goalOn(tomorrow)).toBe(2100)
+  })
+
   // Invariant: a goal plan is only saved for an adult (energyPlanIssue
   // adultsOnly), whatever effectiveDate the client sends.
   it('refuses a weight-loss plan for a child whatever effectiveDate says', async () => {

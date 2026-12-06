@@ -101,6 +101,8 @@ function HouseholdSession({
   // The device's copy of the list is enough to draw the household; setting up
   // the personal one waits for the session.
   const householdsLoaded = households !== undefined && !preview
+  // Removed from every household, the account gets a new personal one.
+  const noHouseholds = householdsLoaded && households.length === 0
   useEffect(() => {
     if (!householdsLoaded) return
     let current = true
@@ -117,7 +119,7 @@ function HouseholdSession({
     return () => {
       current = false
     }
-  }, [ensurePersonal, householdsLoaded])
+  }, [ensurePersonal, householdsLoaded, noHouseholds])
 
   const household = households?.find((row) => row._id === selected)
   // A launch from the device's copy draws the household long before the live

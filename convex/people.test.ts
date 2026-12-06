@@ -187,13 +187,14 @@ describe('nutrition people mutations', () => {
       currentDailyGoalKcal: 2200,
       effectiveDate: '2026-04-04',
     })
-    // Two changes on one later date and an earlier one, all "today"
-    // somewhere at 06:00 UTC on the 6th.
+    // A change on the 5th, then two on the 6th, all "today" somewhere at
+    // 06:00 UTC on the 6th. (A change dated before a later one replaces it;
+    // see invariants-people.test.ts.)
     vi.setSystemTime(new Date('2026-04-06T06:00:00Z'))
     for (const [goalKcal, effectiveDate] of [
+      [2150, '2026-04-05'],
       [2100, '2026-04-06'],
       [2000, '2026-04-06'],
-      [2150, '2026-04-05'],
     ] as const) {
       vi.advanceTimersByTime(1000)
       await user.mutation(api.nutrition.updatePersonGoal, {

@@ -25,10 +25,9 @@ export function HouseholdInvitation({
     window.addEventListener('hashchange', updateToken)
     return () => window.removeEventListener('hashchange', updateToken)
   }, [])
-  const [now] = useState(Date.now)
   const invitation = useQuery(
     api.households.inspectInvitation,
-    token ? { token, now } : 'skip',
+    token ? { token } : 'skip',
   )
   const accept = useMutation(api.households.acceptInvitation)
   const [pending, setPending] = useState(false)

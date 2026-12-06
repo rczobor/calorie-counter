@@ -1002,10 +1002,12 @@ export const previewMealTemplate = internalMutation({
                   ? undefined
                   : item.servingCount * multiplier,
             }
+          // A fixed item's macros are for the whole item, like its calories.
           if (item.sourceType === 'fixedCalories')
             return {
               ...item,
               calories: item.calories * multiplier,
+              macros: scaleOptionalMacros(item.macros, multiplier),
               servingCount:
                 item.servingCount === undefined
                   ? undefined

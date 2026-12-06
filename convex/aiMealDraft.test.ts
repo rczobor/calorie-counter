@@ -3,7 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import rateLimiterTest from '@convex-dev/rate-limiter/test'
 import { api } from './_generated/api'
 import type { Id } from './_generated/dataModel'
-import { toDraftItems, type ClaudeMealOutput } from './aiMealDraft'
+import {
+  ALL_DRAFTS_PER_DAY,
+  limiter,
+  toDraftItems,
+  type ClaudeMealOutput,
+} from './aiMealDraft'
 import {
   asTestUser,
   asTestUserWithToken,
@@ -321,5 +326,53 @@ describe('draft', () => {
       }),
     ).toEqual({ status: 'limited' })
     expect(parse).toHaveBeenCalledTimes(30)
+  })
+
+  it('stops every account once the day’s total is used up', async () => {
+    const { t, account } = await fixture()
+    await t.run((ctx) =>
+      limiter.limit(ctx, 'allAiMealDrafts', { count: ALL_DRAFTS_PER_DAY }),
+    )
+    expect(
+      await account.action(api.aiMealDraft.draft, {
+        locale: 'en',
+        text: 'water',
+      }),
+    ).toEqual({ status: 'limited' })
+    expect(parse).not.toHaveBeenCalled()
+  })
+
+  it('offers a food the description names even past the first candidates', async () => {
+    const { t, account } = await fixture()
+    await t.run(async (ctx) => {
+      const household = await ctx.db.query('households').first()
+      const member = await ctx.db.query('householdMembers').first()
+      for (let index = 0; index < 200; index++)
+        await ctx.db.insert('ingredients', {
+          householdId: household!._id,
+          ownerUserId: member!.userId,
+          name: `Aa ${String(index).padStart(3, '0')}`,
+          kcalPer100: 100,
+          kcalBasisUnit: 'g',
+          ignoreCalories: false,
+          archived: false,
+          createdAt: 0,
+        })
+    })
+    await account.mutation(api.nutrition.createIngredient, {
+      name: 'Zucchini',
+      kcalPer100: 17,
+      ignoreCalories: false,
+    })
+    parse.mockResolvedValue({
+      stop_reason: 'end_turn',
+      parsed_output: { mealName: '', items: [] },
+    })
+    await account.action(api.aiMealDraft.draft, {
+      locale: 'en',
+      text: 'grilled zucchini',
+    })
+    const [request] = parse.mock.calls[0]
+    expect(request.messages[0].content.at(-1).text).toContain('Zucchini')
   })
 })

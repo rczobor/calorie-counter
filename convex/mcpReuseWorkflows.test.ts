@@ -251,6 +251,56 @@ describe('review regressions', () => {
     })
   })
 
+  it('scales a fixed template item’s whole-item macros with its calories', async () => {
+    const { t, account, user, personId } = await fixture()
+    const mealId = await account.mutation(api.nutrition.createMeal, {
+      personId,
+      eatenOn: '2026-11-01',
+      items: [
+        {
+          sourceType: 'fixedCalories',
+          name: 'Protein bar',
+          calories: 200,
+          servingCount: 1,
+          macros: { proteinG: 20, carbsG: 20, fatG: 5 },
+        },
+      ],
+    })
+    const template = await t.mutation(
+      internal.mcpFoodReuse.manageMealTemplate,
+      {
+        user,
+        input: { action: 'save', mealId, name: 'Bar' },
+        operationKey: 'fixed-template',
+      },
+    )
+    const preview = await t.mutation(
+      internal.mcpFoodReuse.previewMealTemplate,
+      {
+        user,
+        templateId: template.templateId,
+        personId,
+        eatenOn: '2026-11-02',
+        multiplier: 2,
+      },
+    )
+    expect(preview.input.items[0]).toMatchObject({
+      calories: 400,
+      servingCount: 2,
+      macros: { proteinG: 40, carbsG: 40, fatG: 10 },
+    })
+    await t.mutation(internal.mcpOperations.logMeal, {
+      user,
+      input: preview.input,
+      operationKey: 'approved-fixed-template',
+    })
+    const day = await account.query(api.meals.getDaySummary, {
+      personId,
+      eatenOn: '2026-11-02',
+    })
+    expect(day?.macros).toMatchObject({ proteinG: 40, carbsG: 40, fatG: 10 })
+  })
+
   it('corrects a fixed portion count explicitly and keeps reusable per-serving calories accurate', async () => {
     const { t, user, personId, mealId, items } = await fixture()
     const calorieOnly = await t.mutation(

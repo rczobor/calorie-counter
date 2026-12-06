@@ -32,6 +32,13 @@ export async function ensurePersonalHousehold(
 ) {
   const userId = await ensureUserId(ctx, tokenIdentifier)
   let household = await findPersonalHousehold(ctx, userId)
+  // An account removed from, or that left, the household it created would
+  // otherwise keep finding it and never get a household of its own again.
+  // The household stays with its members.
+  if (household && !(await findMembership(ctx, userId, household._id))) {
+    await ctx.db.patch(household._id, { personalOwnerUserId: undefined })
+    household = null
+  }
   if (!household) {
     const householdId = await ctx.db.insert('households', {
       name,
@@ -180,6 +187,10 @@ export const updateMember = mutation({
     if (args.role === 'remove') {
       await ctx.db.delete(member._id)
       await releaseLinkedPerson(ctx, args.householdId, member.userId)
+      // No longer theirs, so their next launch makes them a new one.
+      const household = await ctx.db.get(args.householdId)
+      if (household?.personalOwnerUserId === member.userId)
+        await ctx.db.patch(household._id, { personalOwnerUserId: undefined })
     } else await ctx.db.patch(member._id, { role: args.role })
     return null
   },
@@ -278,7 +289,8 @@ async function findInvitation(ctx: Pick<QueryCtx, 'db'>, token: string) {
 }
 
 export const inspectInvitation = query({
-  args: { token: v.string(), now: v.number() },
+  // `now` is ignored; clients from before the server checked expiry send it.
+  args: { token: v.string(), now: v.optional(v.number()) },
   returns: v.union(
     v.null(),
     v.object({ householdId: v.id('households'), name: v.string() }),
@@ -290,7 +302,7 @@ export const inspectInvitation = query({
       !invitation ||
       invitation.revokedAt ||
       invitation.acceptedAt ||
-      invitation.expiresAt <= args.now
+      invitation.expiresAt <= Date.now()
     )
       return null
     const household = await ctx.db.get(invitation.householdId)

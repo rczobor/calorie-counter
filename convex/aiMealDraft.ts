@@ -29,12 +29,23 @@ const MAX_ITEM_CALORIES = 10_000
 const MAX_AMOUNT = 10_000
 const MAX_MACRO_GRAMS = 1_000
 // Candidates Claude can match against, so "my usual yogurt" reuses the
-// household's food instead of becoming an estimate.
+// household's food instead of becoming an estimate. Foods named in the
+// description come first, so a large catalog still offers them.
 const INGREDIENT_CANDIDATES = 200
 const COOKED_FOOD_CANDIDATES = 40
+const MATCHED_CANDIDATES = 50
+// Convex full text search reads at most 16 terms.
+const SEARCH_TERMS = 16
+// Every account together, so throwaway sign-ups can't run up the API bill.
+export const ALL_DRAFTS_PER_DAY = 500
 
-const limiter = new RateLimiter(components.rateLimiter, {
+export const limiter = new RateLimiter(components.rateLimiter, {
   aiMealDrafts: { kind: 'fixed window', rate: 30, period: DAY },
+  allAiMealDrafts: {
+    kind: 'fixed window',
+    rate: ALL_DRAFTS_PER_DAY,
+    period: DAY,
+  },
 })
 
 const candidateValidator = v.union(
@@ -308,7 +319,7 @@ export const isEnabled = query({
 })
 
 export const prepare = internalMutation({
-  args: { householdId: v.optional(v.id('households')) },
+  args: { householdId: v.optional(v.id('households')), text: v.string() },
   returns: v.union(
     v.object({ limited: v.literal(true) }),
     v.object({
@@ -318,30 +329,64 @@ export const prepare = internalMutation({
   ),
   handler: async (ctx, args) => {
     const owner = await requireAuthenticatedHousehold(ctx, args.householdId)
-    const { ok } = await limiter.limit(ctx, 'aiMealDrafts', {
-      key: owner.userId,
-    })
-    if (!ok) return { limited: true as const }
+    const own = await limiter.limit(ctx, 'aiMealDrafts', { key: owner.userId })
+    if (!own.ok) return { limited: true as const }
+    const all = await limiter.limit(ctx, 'allAiMealDrafts')
+    if (!all.ok) return { limited: true as const }
+    const search = args.text.split(/\s+/).slice(0, SEARCH_TERMS).join(' ')
     // Meals take ingredients by weight only; other units are for recipes.
-    const ingredients = await ctx.db
-      .query('ingredients')
-      .withIndex(
-        'by_householdId_and_archived_and_kcalBasisUnit_and_name',
-        (q) =>
-          q
-            .eq('householdId', owner.householdId)
-            .eq('archived', false)
-            .eq('kcalBasisUnit', 'g'),
-      )
-      .take(INGREDIENT_CANDIDATES)
-    // Newest batches first: older ones are likely eaten up.
-    const cookedFoods = await ctx.db
-      .query('cookedFoods')
-      .withIndex('by_householdId_and_archived', (q) =>
-        q.eq('householdId', owner.householdId).eq('archived', false),
-      )
-      .order('desc')
-      .take(COOKED_FOOD_CANDIDATES)
+    const ingredients = withoutRepeats(
+      [
+        ...(search
+          ? await ctx.db
+              .query('ingredients')
+              .withSearchIndex('search_name', (q) =>
+                q
+                  .search('name', search)
+                  .eq('householdId', owner.householdId)
+                  .eq('archived', false)
+                  .eq('kcalBasisUnit', 'g'),
+              )
+              .take(MATCHED_CANDIDATES)
+          : []),
+        ...(await ctx.db
+          .query('ingredients')
+          .withIndex(
+            'by_householdId_and_archived_and_kcalBasisUnit_and_name',
+            (q) =>
+              q
+                .eq('householdId', owner.householdId)
+                .eq('archived', false)
+                .eq('kcalBasisUnit', 'g'),
+          )
+          .take(INGREDIENT_CANDIDATES)),
+      ],
+      INGREDIENT_CANDIDATES,
+    )
+    const cookedFoods = withoutRepeats(
+      [
+        ...(search
+          ? await ctx.db
+              .query('cookedFoods')
+              .withSearchIndex('search_name', (q) =>
+                q
+                  .search('name', search)
+                  .eq('householdId', owner.householdId)
+                  .eq('archived', false),
+              )
+              .take(MATCHED_CANDIDATES)
+          : []),
+        // Newest batches first: older ones are likely eaten up.
+        ...(await ctx.db
+          .query('cookedFoods')
+          .withIndex('by_householdId_and_archived', (q) =>
+            q.eq('householdId', owner.householdId).eq('archived', false),
+          )
+          .order('desc')
+          .take(COOKED_FOOD_CANDIDATES)),
+      ],
+      COOKED_FOOD_CANDIDATES,
+    )
     const macroGrams = (macros?: Infer<typeof macroGramsValidator>) =>
       macros
         ? {
@@ -372,6 +417,13 @@ export const prepare = internalMutation({
     return { limited: false as const, candidates }
   },
 })
+
+function withoutRepeats<T extends { _id: string }>(rows: T[], limit: number) {
+  return [...new Map(rows.map((row) => [row._id, row])).values()].slice(
+    0,
+    limit,
+  )
+}
 
 export const draft = action({
   args: {
@@ -405,6 +457,7 @@ export const draft = action({
 
     const prepared = await ctx.runMutation(internal.aiMealDraft.prepare, {
       householdId: args.householdId,
+      text,
     })
     if (prepared.limited) return { status: 'limited' }
     const { candidates } = prepared

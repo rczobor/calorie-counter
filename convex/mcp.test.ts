@@ -3112,7 +3112,7 @@ describe('MCP goal tools', () => {
     const own = await credential(t)
     const preview = async (input: Record<string, unknown>) =>
       call(t, own.token, 'preview_goal_change', {
-        input: { personId, effectiveDate: today, ...input },
+        input: { personId, effectiveDate: today, timeZone: 'UTC', ...input },
       })
     return { t, personId, own, preview }
   }
@@ -3350,7 +3350,12 @@ describe('MCP goal tools', () => {
     await logFourWeeks(t, personId, 41.4)
     const previewed = await output(
       await call(t, own.token, 'preview_goal_change', {
-        input: { personId, expectedEditRevision: 0, effectiveDate: today },
+        input: {
+          personId,
+          expectedEditRevision: 0,
+          effectiveDate: today,
+          timeZone: 'UTC',
+        },
       }),
       goalChangePreview,
     )
@@ -3381,7 +3386,12 @@ describe('MCP goal tools', () => {
     })
     const previewed = await output(
       await call(t, own.token, 'preview_goal_change', {
-        input: { personId, expectedEditRevision: 0, effectiveDate: today },
+        input: {
+          personId,
+          expectedEditRevision: 0,
+          effectiveDate: today,
+          timeZone: 'UTC',
+        },
       }),
       goalChangePreview,
     )
@@ -3431,6 +3441,7 @@ describe('MCP goal tools', () => {
             personId,
             expectedEditRevision,
             effectiveDate: today,
+            timeZone: 'UTC',
             ...input,
           },
         }),
@@ -3494,7 +3505,17 @@ describe('MCP goal tools', () => {
           effectiveDate: shiftDay(today, -7),
         }),
       ),
-    ).toContain('Effective date must be today.')
+    ).toContain(`Effective date must be today, ${today} in the time zone UTC.`)
+    // Without a saved zone, a change must name one.
+    expect(
+      await error(
+        await preview({
+          expectedEditRevision: 0,
+          goalKcal: 1900,
+          timeZone: undefined,
+        }),
+      ),
+    ).toContain('Give timeZone')
     expect(
       await error(
         await preview({
@@ -3577,6 +3598,7 @@ describe('MCP goal tools', () => {
           expectedEditRevision: 0,
           goalKcal: 1900,
           effectiveDate: shiftDay(today, 1),
+          timeZone: undefined,
         }),
       ),
     ).toContain(

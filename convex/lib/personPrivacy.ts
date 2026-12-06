@@ -34,6 +34,17 @@ export function assertCanChangeGoal(
     )
 }
 
+/** Archiving or deleting a linked person would take them from their member. */
+export function assertCanArchive(
+  person: Pick<Doc<'people'>, 'userId'>,
+  owner: AuthenticatedOwner,
+) {
+  if (isAnotherMembers(person, owner))
+    throw new DomainError(
+      'Only the member linked to this person can archive or delete them.',
+    )
+}
+
 /**
  * A goal-history reason as a viewer may see it: none for another member's
  * person, because a check-in's maintenance figure, with the goal and plan,
