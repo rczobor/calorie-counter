@@ -4180,6 +4180,42 @@ export const setMealArchived = mutation({
   },
 })
 
+const MAX_TEMPLATES_CHECKED = 1_000
+
+// A template refreshes from the meal items it names (mcpFoodReuse
+// templateSources), which may come from any meal once it is edited, so those
+// items must stay.
+async function assertNoTemplateUses(
+  db: MutationCtx['db'],
+  owner: AuthenticatedOwner,
+  items: Doc<'mealItems'>[],
+) {
+  if (items.length === 0) return
+  const itemIds = new Set<Id<'mealItems'>>(items.map((item) => item._id))
+  const templates = await db
+    .query('mealTemplates')
+    .withIndex('by_householdId_and_name', (q) =>
+      q.eq('householdId', owner.householdId),
+    )
+    .take(MAX_TEMPLATES_CHECKED + 1)
+  if (templates.length > MAX_TEMPLATES_CHECKED)
+    throw new Error('Meal has too many templates to check. Archive instead.')
+  const used = templates.some((template) =>
+    // Templates saved before itemSources existed name the items they were
+    // saved from.
+    template.itemSources
+      ? template.itemSources.some(
+          (source) =>
+            source?.kind === 'mealItem' && itemIds.has(source.mealItemId),
+        )
+      : template.sourceItemIds.some((itemId) => itemIds.has(itemId)),
+  )
+  if (used)
+    throw new Error(
+      'Meal is in a template. Archive instead or delete the template first.',
+    )
+}
+
 export const deleteMeal = mutation({
   args: {
     householdId: v.optional(v.id('households')),
@@ -4195,17 +4231,6 @@ export const deleteMeal = mutation({
       'Meal not found.',
     )
     assertExpectedEditRevision(meal, args.expectedEditRevision, 'Meal')
-    // A template refreshes from the meal's items, so they must stay.
-    const template = await ctx.db
-      .query('mealTemplates')
-      .withIndex('by_householdId_and_sourceMealId', (q) =>
-        q.eq('householdId', owner.householdId).eq('sourceMealId', args.mealId),
-      )
-      .first()
-    if (template)
-      throw new Error(
-        'Meal is saved as a template. Archive instead or delete the template first.',
-      )
     const items = await ctx.db
       .query('mealItems')
       .withIndex('by_householdId_and_mealId', (q) =>
@@ -4217,6 +4242,7 @@ export const deleteMeal = mutation({
         'Meal has too many items to delete safely. Archive instead.',
       )
     }
+    await assertNoTemplateUses(ctx.db, owner, items)
     await Promise.all(items.map((item) => ctx.db.delete(item._id)))
     await ctx.db.delete(args.mealId)
     if (!meal.archived) {
