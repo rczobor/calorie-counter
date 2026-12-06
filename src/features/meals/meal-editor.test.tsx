@@ -902,6 +902,52 @@ describe('Meal editor', () => {
     expect(window.sessionStorage.length).toBe(1)
   })
 
+  it("shows a saved food's recorded serving amount, kept through a correction and never sent", async () => {
+    const mutations = configureMutationMocks()
+    const meal = createMealDoc('meal-oats', 'person-1', { name: 'Breakfast' })
+    mockMealDashboardData = createDashboardFixture({ meals: [meal] })
+    mockMealDetailItems = [
+      createMealItemDoc('meal-item-oats', meal._id, {
+        sourceType: 'fixedCalories',
+        nameSnapshot: 'Oatmeal',
+        caloriesSnapshot: 250,
+        servingCount: 2,
+        foodIdentity: { basis: 'serving', servingLabel: 'bowl' },
+      }),
+    ]
+    render(<MealEditor mealId={meal._id} />)
+    // As Today's opened meal lists it: name, amount, kcal.
+    expect(mealItemText('Oatmeal')).toBe('Oatmeal2 bowl250 kcal')
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Edit Oatmeal, 2 bowl · 250 kcal' }),
+    )
+    fireEvent.change(screen.getByLabelText('Quick add calories'), {
+      target: { value: '300' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Update' }))
+    expect(mealItemText('Oatmeal')).toBe('Oatmeal2 bowl300 kcal')
+
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Save meal (1 food)' }),
+      )
+    })
+    // Only the correction is sent; the server keeps the amount it recorded.
+    expect(mutations.updateMeal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        items: [
+          {
+            sourceType: 'fixedCalories',
+            existingMealItemId: 'meal-item-oats',
+            name: 'Oatmeal',
+            calories: 300,
+          },
+        ],
+      }),
+    )
+  })
+
   it('names the edited meal and previews a corrected amount with the recorded nutrition', () => {
     const ingredient = createIngredientDoc('ingredient-rice', 'Rice', {
       kcalPer100: 200,

@@ -39,6 +39,7 @@ import { formatDate } from '@/lib/dates'
 import { formatKcal, toLocalDateString } from '@/lib/nutrition'
 import { cn, isPlainEnter } from '@/lib/utils'
 import { Balance, Value } from '@/components/nutrition/value'
+import { formatAmount } from '@/i18n/format'
 import { useLocale } from '@/i18n/locale'
 import { messages } from './meal-editor.messages'
 import { DescribeMealPanel } from './describe-meal-panel'
@@ -1820,10 +1821,21 @@ function MealEditorContent({
                       item.sourceType === 'cookedFood'
                         ? item.nameSnapshot
                         : item.name
-                    const grams =
+                    // A saved food logged by its calories shows its recorded
+                    // amount ("2 bowl"), as on Today: the server keeps it
+                    // through a correction.
+                    const saved =
                       item.sourceType === 'fixedCalories'
-                        ? null
-                        : `${item.consumedWeightGrams.toFixed(0)} g`
+                        ? loadedMeal?.items.find(
+                            (row) => row._id === item.existingMealItemId,
+                          )
+                        : undefined
+                    const amount =
+                      item.sourceType !== 'fixedCalories'
+                        ? `${item.consumedWeightGrams.toFixed(0)} g`
+                        : saved?.foodIdentity?.servingLabel
+                          ? `${formatAmount(saved.servingCount ?? 1, locale)} ${saved.foodIdentity.servingLabel}`
+                          : null
                     const kcal = `${itemCalories.toFixed(0)} kcal`
                     return (
                       <li
@@ -1838,25 +1850,25 @@ function MealEditorContent({
                           type="button"
                           aria-label={t.editItem(
                             label,
-                            grams ? `${grams} · ${kcal}` : kcal,
+                            amount ? `${amount} · ${kcal}` : kcal,
                           )}
                           onClick={() => editDraftItem(index)}
                           className="col-span-3 grid min-h-12 grid-cols-subgrid items-center gap-x-3 py-2.5 pr-2 pl-4 text-left type-callout transition-colors hover:bg-accent active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                         >
-                          {/* A food without a weight lets its name run into
+                          {/* A food without an amount lets its name run into
                               that column. A long name wraps: cut short, two
                               foods can read alike. */}
                           <span
                             className={cn(
                               'wrap-break-word',
-                              !grams && 'col-span-2',
+                              !amount && 'col-span-2',
                             )}
                           >
                             {label}
                           </span>
-                          {grams ? (
-                            <span className="text-right text-muted-foreground tabular-nums">
-                              <span className="type-footnote">{grams}</span>
+                          {amount ? (
+                            <span className="max-w-28 truncate text-right text-muted-foreground tabular-nums">
+                              <span className="type-footnote">{amount}</span>
                             </span>
                           ) : null}
                           <Value
