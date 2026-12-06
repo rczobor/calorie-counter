@@ -1696,14 +1696,26 @@ function MealEditorContent({
                     ) : null}
                   </>
                 )}
-                {/* The server searches names; brands match in loaded pages. */}
-                {needle && paging.ingredients.canLoadMore ? (
+                {/* The server matches names from the start of a word; brands
+                    and word parts, like "mell" in "Csirkemell", match only in
+                    loaded pages. */}
+                {needle &&
+                (paging.ingredients.canLoadMore ||
+                  cookedFoodsQuery.status === 'CanLoadMore' ||
+                  templatesQuery.status === 'CanLoadMore') ? (
                   <p className="mt-2 px-4 type-footnote text-muted-foreground">
-                    {t.brandsMatchLoaded}{' '}
+                    {t.partsMatchLoaded}{' '}
                     <button
                       type="button"
                       className="font-medium text-foreground underline underline-offset-4"
-                      onClick={() => paging.ingredients.loadMore()}
+                      onClick={() => {
+                        if (paging.ingredients.canLoadMore)
+                          paging.ingredients.loadMore()
+                        if (cookedFoodsQuery.status === 'CanLoadMore')
+                          cookedFoodsQuery.loadMore(PAGE_SIZE)
+                        if (templatesQuery.status === 'CanLoadMore')
+                          templatesQuery.loadMore(PAGE_SIZE)
+                      }}
                     >
                       {t.loadMore}
                     </button>

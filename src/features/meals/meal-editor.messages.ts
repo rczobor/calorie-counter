@@ -69,7 +69,8 @@ export const messages = defineMessages({
     newFoodQuery: (query: string) => `New food “${query}”`,
     enterKcalPer100: 'Enter calories per 100 g',
     suggestions: 'Templates and recent batches',
-    brandsMatchLoaded: 'Brands match only the foods loaded so far.',
+    partsMatchLoaded:
+      'Brands and parts of words match only the foods loaded so far.',
     loadMore: 'Load more',
     foodsInMeal: 'Foods in this meal',
     inThisMeal: (count: number) =>
@@ -159,7 +160,8 @@ export const messages = defineMessages({
     newFoodQuery: (query: string) => `Új étel: „${query}”`,
     enterKcalPer100: 'Add meg a 100 g-ra jutó kalóriát',
     suggestions: 'Sablonok és legutóbbi főtt ételek',
-    brandsMatchLoaded: 'Márka szerint csak a betöltött ételek között keres.',
+    partsMatchLoaded:
+      'Márka és szórészlet szerint csak a betöltött ételek között keres.',
     loadMore: 'Továbbiak betöltése',
     foodsInMeal: 'Az étkezés ételei',
     inThisMeal: (count: number) => `Az étkezésben · ${count} étel`,

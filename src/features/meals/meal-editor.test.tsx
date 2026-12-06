@@ -1115,7 +1115,7 @@ describe('Meal editor', () => {
     expect(results()).toHaveLength(8)
   })
 
-  it('pages people, and pages foods only for brand matches while searching', () => {
+  it('pages people, and pages foods for brand and word-part matches while searching', () => {
     mockMealDashboardData = createDashboardFixture({
       ingredients: [createIngredientDoc('ingredient-1', 'Rice')],
       cookSessions: [createCookSessionDoc('session-1', 'Sunday prep')],
@@ -1139,12 +1139,14 @@ describe('Meal editor', () => {
     // The server searches names, so a brand can match only a loaded food.
     searchFoods('Alpine Dairy')
     expect(
-      screen.getByText(/Brands match only the foods loaded so far/),
+      screen.getByText(/Brands and parts of words match only the foods/),
     ).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Load more' }))
     expect(mockLoadMore.mock.calls).toEqual([
       ['people:list', 20],
       ['catalog:listIngredients', 20],
+      ['cooking:listCookedFoods', 50],
+      ['savedFoods:listTemplates', 50],
     ])
   })
 
@@ -1213,8 +1215,13 @@ describe('Meal editor', () => {
 
     answer = [createIngredientDoc('ingredient-far', 'Zucchini')]
     rerender(<EditorHost />)
-    const results = within(screen.getByRole('list', { name: 'Search results' }))
-    expect(results.getByRole('button', { name: /^Zucchini/ })).toBeTruthy()
+    const results = () =>
+      within(screen.getByRole('list', { name: 'Search results' }))
+    expect(results().getByRole('button', { name: /^Zucchini/ })).toBeTruthy()
+    // The answer stays up while the next term loads, so it doesn't blink.
+    answer = undefined
+    searchFoods('zucchin')
+    expect(results().getByRole('button', { name: /^Zucchini/ })).toBeTruthy()
   })
 
   it('rechecks a food picked from search, so one archived meanwhile cannot be added', () => {
