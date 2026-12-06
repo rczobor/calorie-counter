@@ -81,3 +81,21 @@ test('focus rings stay light on the night sky', async ({ page }) => {
     await expect.poll(lightness).toBeGreaterThan(200)
   }
 })
+
+test('a ghost button keeps a white label on the sky until it fills', async ({
+  page,
+}) => {
+  // The seed has too few people for Today's "Load more people" button, so add
+  // a button with the ghost variant's classes beside the title.
+  await page.locator('.sky-ink h1').evaluate((title) => {
+    const button = document.createElement('button')
+    button.className = 'hover:bg-muted hover:text-foreground'
+    button.textContent = 'Load more people'
+    title.after(button)
+  })
+  const button = page.getByRole('button', { name: 'Load more people' })
+  const color = () => button.evaluate((b) => getComputedStyle(b).color)
+  expect(await color()).toMatch(/^oklch\(0\.99 /)
+  await button.hover()
+  expect(await color()).toMatch(/^oklch\(0\.17 /)
+})

@@ -580,16 +580,27 @@ html.winter .day-sky-snowbank {
     --tint: oklch(1 0 0);
     color: var(--foreground);
   }
+  /* Match a surface class only at the start of a class name, so a fill that
+     needs a state first (a ghost button's hover:bg-muted) leaves the label
+     white until that state shows the fill. */
   html:not(.dark)
     .sky-ink
     :is(
-      [class*='bg-control'],
-      [class*='bg-card'],
-      [class*='bg-segment'],
-      [class*='bg-muted'],
-      [class*='bg-secondary'],
-      [class*='bg-field'],
-      [class*='bg-popover'],
+      [class^='bg-control'],
+      [class*=' bg-control'],
+      [class^='bg-card'],
+      [class*=' bg-card'],
+      [class^='bg-segment'],
+      [class*=' bg-segment'],
+      [class^='bg-muted'],
+      [class*=' bg-muted'],
+      [class^='bg-secondary'],
+      [class*=' bg-secondary'],
+      [class^='bg-field'],
+      [class*=' bg-field'],
+      [class^='bg-popover'],
+      [class*=' bg-popover'],
+      [class*='hover:bg-muted']:hover,
       .inset-group
     ) {
     --foreground: oklch(0.17 0.004 286);
