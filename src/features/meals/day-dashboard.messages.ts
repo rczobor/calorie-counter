@@ -50,6 +50,7 @@ export const messages = defineMessages({
     noArchivedMeals: 'No archived meals on this day.',
     editMeal: 'Edit meal',
     // A food in an opened meal: the row opens the editor on that food.
+    tapToEdit: 'Tap a food to edit',
     editFood: (name: string, amount: string) => `Edit ${name}, ${amount}`,
     meal: 'Meal',
     foodCount: (count: number) => `${count} food${count === 1 ? '' : 's'}`,
@@ -114,6 +115,7 @@ export const messages = defineMessages({
     logMeal: 'Étkezés rögzítése',
     noArchivedMeals: 'Ezen a napon nincs archivált étkezés.',
     editMeal: 'Étkezés szerkesztése',
+    tapToEdit: 'Koppints a szerkesztéshez',
     editFood: (name: string, amount: string) =>
       `Szerkesztés: ${name}, ${amount}`,
     meal: 'Étkezés',

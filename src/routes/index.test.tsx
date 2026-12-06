@@ -365,9 +365,11 @@ describe('Today intake dashboard', () => {
     expect(await screen.findByText('Editor meal-lunch')).toBeTruthy()
     expect(screen.getByText('Editor food none')).toBeTruthy()
   })
-  it('opens the editor on the food tapped in an opened meal', async () => {
+  it('opens the editor on the food tapped in an opened meal, and says a tap does', async () => {
     show()
+    expect(screen.queryByText('Tap a food to edit')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Lunch/ }))
+    expect(screen.getByText('Tap a food to edit')).toBeTruthy()
     fireEvent.click(
       screen.getByRole('button', { name: 'Edit Chili, 250 kcal' }),
     )

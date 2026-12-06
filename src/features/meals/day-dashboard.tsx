@@ -1019,13 +1019,21 @@ function MealDetails({
     confirmPendingAction,
     pendingConfirmation,
   } = useConfirmableAction()
-  // A row per food, as tall as it will be (one line each), the meal's note,
-  // which the row already has, and room for the actions row, so the foods
-  // replace it in place and the meals below stay. A food's own note isn't
-  // known yet; those are rare enough to leave.
+  // The Log meal sheet's cue, above the same kind of rows: a food's row
+  // opens it for correcting. It ends on the kcal column.
+  const tapToEdit = (
+    <p className="mr-3.5 ml-4 group-label pr-5.5 text-right font-normal">
+      {t.tapToEdit}
+    </p>
+  )
+  // The cue, a row per food, as tall as it will be (one line each), the
+  // meal's note, which the row already has, and room for the actions row, so
+  // the foods replace it in place and the meals below stay. A food's own note
+  // isn't known yet; those are rare enough to leave.
   if (detail === undefined)
     return (
       <div className="pb-0.5">
+        {tapToEdit}
         <div
           role="status"
           aria-label={t.loadingMealDetails}
@@ -1052,6 +1060,7 @@ function MealDetails({
   // row's kcal does (its chevron column, 14 + 16 + 6px, from the cell edge).
   return (
     <div className="pb-0.5">
+      {tapToEdit}
       {/* One line per food, as the assistant's meal card lists them: name,
           amount, kcal. The rows share the group's columns, so amounts and
           kcal line up down the meal. */}
