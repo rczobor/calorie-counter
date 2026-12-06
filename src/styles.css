@@ -277,12 +277,14 @@ html.dark .inset-group:not(.elevated .inset-group) {
  * (a fixed canvas at z-index -10), so page backgrounds above it stay clear.
  */
 
-/* The calorie bar's logged stretch as a candy cane. */
+/* The calorie bar's logged stretch as a candy cane. The stripes stay faint
+   and narrower than the clear bands between them, so the 2px slits between
+   meals still read as breaks rather than one more stripe. */
 html.christmas .intake-fill {
   background-image: repeating-linear-gradient(
     -45deg,
-    transparent 0 5px,
-    oklch(1 0 0 / 50%) 5px 10px
+    transparent 0 6px,
+    oklch(1 0 0 / 32%) 6px 9px
   );
 }
 
