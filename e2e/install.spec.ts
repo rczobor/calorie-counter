@@ -29,7 +29,11 @@ test('a return visit introduces installation, respects dismissal, and keeps help
   await expect(suggestion).toBeVisible()
   await page.getByRole('button', { name: 'Log meal', exact: true }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
-  await expect(suggestion).toHaveCount(0)
+  // The sheet makes the page behind it inert rather than hiding it from
+  // role queries, so check the suggestion is out of reach that way.
+  await expect
+    .poll(() => suggestion.evaluate((el) => el.closest('[inert]') !== null))
+    .toBe(true)
   await page.getByRole('button', { name: 'Close editor' }).click()
   await expect(suggestion).toBeVisible()
   await suggestion.getByRole('button', { name: 'Dismiss', exact: true }).click()

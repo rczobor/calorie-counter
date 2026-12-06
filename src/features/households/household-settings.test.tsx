@@ -97,10 +97,7 @@ describe('household settings', () => {
     role = 'member'
     render(<HouseholdSettings />)
     fireEvent.click(screen.getByRole('combobox', { name: 'Switch household' }))
-    fireEvent.keyDown(
-      await screen.findByRole('option', { name: 'Other home' }),
-      { key: 'Enter' },
-    )
+    fireEvent.click(await screen.findByRole('option', { name: 'Other home' }))
     expect(selectHousehold).toHaveBeenCalledWith('other')
   })
 

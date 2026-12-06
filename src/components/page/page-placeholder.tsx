@@ -310,7 +310,7 @@ function HistoryPlaceholder() {
       <div className="mt-4 space-y-6">
         <SegmentedTrack>
           <div className={SEGMENT_LIST_CLASS}>
-            <span data-active="" className={SEGMENT_CLASS}>
+            <span data-selected="" className={SEGMENT_CLASS}>
               {t.days(7)}
             </span>
             <span className={SEGMENT_CLASS}>{t.days(30)}</span>

@@ -15,7 +15,7 @@ Clerk authentication.
 - TanStack Start (React 19 + file-based TanStack Router)
 - Vite + TypeScript
 - Tailwind CSS v4
-- shadcn/ui + `@base-ui/react` primitives
+- shadcn/ui styling on `@ui-sdk/react` primitives
 - Convex (backend, schema, queries, mutations)
 - Clerk (required authentication and Convex identity)
 

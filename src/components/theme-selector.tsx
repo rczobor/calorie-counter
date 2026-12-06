@@ -1,4 +1,4 @@
-import { Select as SelectPrimitive } from '@base-ui/react/select'
+import { Select, SelectTrigger } from '@ui-sdk/react/select'
 import { ChevronRight, Monitor, Moon, Sun } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { useSyncExternalStore } from 'react'
@@ -40,13 +40,13 @@ export default function ThemeSelector({ row = false }: { row?: boolean }) {
   const selectedLabel = t[selectedOption.value]
 
   return (
-    <SelectPrimitive.Root
+    <Select
       value={selectedOption.value}
       onValueChange={(value) => {
         if (value) setTheme(value)
       }}
     >
-      <SelectPrimitive.Trigger
+      <SelectTrigger
         render={
           row ? (
             <button
@@ -81,7 +81,7 @@ export default function ThemeSelector({ row = false }: { row?: boolean }) {
         ) : (
           <Icon aria-hidden="true" />
         )}
-      </SelectPrimitive.Trigger>
+      </SelectTrigger>
       <SelectContent align="end" alignItemWithTrigger={false}>
         {THEME_OPTIONS.map((option) => (
           <SelectItem key={option.value} value={option.value}>
@@ -90,6 +90,6 @@ export default function ThemeSelector({ row = false }: { row?: boolean }) {
           </SelectItem>
         ))}
       </SelectContent>
-    </SelectPrimitive.Root>
+    </Select>
   )
 }

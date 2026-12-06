@@ -1,3 +1,5 @@
+/* Declares the ui-sdk cascade layer first, so every style here wins over it. */
+@import '@ui-sdk/core/layer.css';
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';

@@ -1,4 +1,8 @@
-import { Drawer } from '@base-ui/react/drawer'
+import {
+  DrawerClose,
+  DrawerDescription,
+  DrawerTitle,
+} from '@ui-sdk/react/drawer'
 import { useBlocker } from '@tanstack/react-router'
 import { X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
@@ -54,13 +58,13 @@ export function EditorDialog({
       className="h-[88dvh] max-h-[92dvh] md:h-auto md:max-h-[calc(100dvh-5rem)] md:max-w-2xl"
     >
       <div className="flex shrink-0 items-center justify-between gap-2 pt-1 pr-2 pb-2 pl-4 md:pt-3">
-        <Drawer.Title className="min-w-0 truncate type-title">
+        <DrawerTitle className="min-w-0 truncate type-title">
           {title}
-        </Drawer.Title>
-        <Drawer.Description className="sr-only">
+        </DrawerTitle>
+        <DrawerDescription className="sr-only">
           {description ?? t.description}
-        </Drawer.Description>
-        <Drawer.Close
+        </DrawerDescription>
+        <DrawerClose
           disabled={pending}
           render={
             <Button
@@ -72,7 +76,7 @@ export function EditorDialog({
           }
         >
           <X />
-        </Drawer.Close>
+        </DrawerClose>
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4">
         {children}

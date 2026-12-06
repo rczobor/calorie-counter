@@ -27,3 +27,16 @@ vi.mock('@number-flow/react', () => ({
 // it. Convex suites run without a DOM at all.
 if (typeof Element !== 'undefined')
   Element.prototype.scrollIntoView ??= () => {}
+
+// ui-sdk popups open in the browser's top layer, which jsdom lacks. These
+// stubs only let a popup render; the browser suites cover the real thing.
+if (typeof HTMLElement !== 'undefined') {
+  HTMLElement.prototype.showPopover ??= function () {}
+  HTMLElement.prototype.hidePopover ??= function () {}
+  Element.prototype.getAnimations ??= () => []
+  document.head.append(
+    Object.assign(document.createElement('style'), {
+      textContent: '[popover] { display: block !important }',
+    }),
+  )
+}

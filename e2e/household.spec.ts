@@ -45,15 +45,16 @@ test('device selections and unsaved meals stay with their household after switch
   await page.goto('/')
   await page.getByRole('button', { name: 'Log meal', exact: true }).click()
   await expect(page.getByLabel('Meal name')).toHaveValue('')
-  await expect(
-    page.getByRole('combobox', { name: /^Switch person/ }),
-  ).toContainText('Alex')
+  // The page behind the sheet is inert, which role queries still match, so
+  // name the sheet's own person picker.
+  const sheetPerson = page
+    .getByRole('dialog')
+    .getByRole('combobox', { name: /^Switch person/ })
+  await expect(sheetPerson).toContainText('Alex')
   await page.getByLabel('Meal name').fill('Shared draft')
   await page.reload()
   await page.getByRole('button', { name: 'Continue draft' }).click()
-  await expect(
-    page.getByRole('combobox', { name: /^Switch person/ }),
-  ).toContainText('Alex')
+  await expect(sheetPerson).toContainText('Alex')
   await expect(page.getByLabel('Meal name')).toHaveValue('Shared draft')
   await page.goto('/household')
   await household.click()
@@ -61,12 +62,8 @@ test('device selections and unsaved meals stay with their household after switch
   await page.goto('/')
   await page.getByRole('button', { name: 'Continue draft' }).click()
   await expect(page.getByLabel('Meal name')).toHaveValue('Home draft')
-  await expect(
-    page.getByRole('combobox', { name: /^Switch person/ }),
-  ).toContainText('Viki')
+  await expect(sheetPerson).toContainText('Viki')
   await page.reload()
   await page.getByRole('button', { name: 'Continue draft' }).click()
-  await expect(
-    page.getByRole('combobox', { name: /^Switch person/ }),
-  ).toContainText('Viki')
+  await expect(sheetPerson).toContainText('Viki')
 })

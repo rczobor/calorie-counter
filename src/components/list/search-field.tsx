@@ -8,8 +8,8 @@ import { cn } from '@/lib/utils'
 import { messages } from './search-field.messages'
 
 type SearchFieldProps = Omit<
-  ComponentProps<'input'>,
-  'value' | 'onChange' | 'type' | 'aria-label'
+  ComponentProps<typeof Input>,
+  'value' | 'onValueChange' | 'onChange' | 'type' | 'aria-label'
 > & {
   label: string
   value: string

@@ -1,4 +1,4 @@
-import { Select as SelectPrimitive } from '@base-ui/react/select'
+import { Select, SelectTrigger } from '@ui-sdk/react/select'
 import { useMutation, useQuery } from 'convex/react'
 import { ChevronRight } from 'lucide-react'
 import { toast } from 'sonner'
@@ -41,13 +41,13 @@ export function LanguageSetting() {
   }
 
   return (
-    <SelectPrimitive.Root
+    <Select
       value={locale}
       onValueChange={(value) => {
         if (value && value !== locale) void choose(value)
       }}
     >
-      <SelectPrimitive.Trigger
+      <SelectTrigger
         render={
           <button
             type="button"
@@ -65,7 +65,7 @@ export function LanguageSetting() {
             className="size-4 shrink-0 text-muted-foreground"
           />
         </span>
-      </SelectPrimitive.Trigger>
+      </SelectTrigger>
       <SelectContent align="end" alignItemWithTrigger={false}>
         {LOCALES.map((value) => (
           <SelectItem key={value} value={value} lang={value}>
@@ -73,6 +73,6 @@ export function LanguageSetting() {
           </SelectItem>
         ))}
       </SelectContent>
-    </SelectPrimitive.Root>
+    </Select>
   )
 }

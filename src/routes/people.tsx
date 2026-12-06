@@ -664,8 +664,6 @@ function PeopleContent() {
                       id="person-is-me"
                       aria-describedby="person-is-me-note"
                       checked={isMe}
-                      // A span, so the fieldset's disabled doesn't reach it.
-                      disabled={isRunning}
                       onCheckedChange={(checked) => {
                         // Back at the saved value, follow it again.
                         setIsMeChoice(checked === savedIsMe ? null : checked)

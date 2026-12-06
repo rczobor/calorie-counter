@@ -1,6 +1,5 @@
 import * as React from 'react'
-import { mergeProps } from '@base-ui/react/merge-props'
-import { useRender } from '@base-ui/react/use-render'
+import { renderElement, type PartProps } from '@ui-sdk/react/primitive'
 import { useMessages } from '@/i18n/messages'
 import { cn } from '@/lib/utils'
 import { ChevronRightIcon, MoreHorizontalIcon } from 'lucide-react'
@@ -45,20 +44,16 @@ function BreadcrumbLink({
   className,
   render,
   ...props
-}: useRender.ComponentProps<'a'>) {
-  return useRender({
-    defaultTagName: 'a',
-    props: mergeProps<'a'>(
-      {
-        className: cn('transition-colors hover:text-foreground', className),
-      },
-      props,
-    ),
-    render,
-    state: {
-      slot: 'breadcrumb-link',
+}: Omit<PartProps<'a'>, 'className'> & { className?: string }) {
+  return renderElement(
+    'a',
+    {
+      'data-slot': 'breadcrumb-link',
+      ...props,
+      className: cn('transition-colors hover:text-foreground', className),
     },
-  })
+    render,
+  )
 }
 
 function BreadcrumbPage({ className, ...props }: React.ComponentProps<'span'>) {

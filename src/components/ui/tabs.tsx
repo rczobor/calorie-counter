@@ -1,4 +1,10 @@
-import { Tabs as TabsPrimitive } from '@base-ui/react/tabs'
+import type { ComponentProps } from 'react'
+import {
+  Tabs as TabsPrimitive,
+  TabsList as TabsListPrimitive,
+  TabsPanel,
+  TabsTab,
+} from '@ui-sdk/react/tabs'
 
 import {
   SEGMENT_CLASS,
@@ -7,10 +13,14 @@ import {
 } from '@/components/ui/segmented'
 import { cn } from '@/lib/utils'
 
-function Tabs({ className, ...props }: TabsPrimitive.Root.Props) {
+type StringClass<T> = Omit<T, 'className'> & { className?: string }
+
+function Tabs({
+  className,
+  ...props
+}: StringClass<ComponentProps<typeof TabsPrimitive>>) {
   return (
-    <TabsPrimitive.Root
-      data-slot="tabs"
+    <TabsPrimitive
       className={cn('flex flex-col gap-2', className)}
       {...props}
     />
@@ -21,32 +31,27 @@ function Tabs({ className, ...props }: TabsPrimitive.Root.Props) {
 function TabsList({
   className,
   ...props
-}: Omit<TabsPrimitive.List.Props, 'className'> & { className?: string }) {
+}: StringClass<ComponentProps<typeof TabsListPrimitive>>) {
   return (
     <SegmentedTrack className={className}>
-      <TabsPrimitive.List
-        data-slot="tabs-list"
-        className={SEGMENT_LIST_CLASS}
-        {...props}
-      />
+      <TabsListPrimitive className={SEGMENT_LIST_CLASS} {...props} />
     </SegmentedTrack>
   )
 }
 
-function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
-  return (
-    <TabsPrimitive.Tab
-      data-slot="tabs-trigger"
-      className={cn(SEGMENT_CLASS, className)}
-      {...props}
-    />
-  )
+function TabsTrigger({
+  className,
+  ...props
+}: StringClass<ComponentProps<typeof TabsTab>>) {
+  return <TabsTab className={cn(SEGMENT_CLASS, className)} {...props} />
 }
 
-function TabsContent({ className, ...props }: TabsPrimitive.Panel.Props) {
+function TabsContent({
+  className,
+  ...props
+}: StringClass<ComponentProps<typeof TabsPanel>>) {
   return (
-    <TabsPrimitive.Panel
-      data-slot="tabs-content"
+    <TabsPanel
       className={cn('flex-1 text-sm outline-none', className)}
       {...props}
     />

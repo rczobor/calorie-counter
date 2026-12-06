@@ -1,4 +1,8 @@
-import { Drawer } from '@base-ui/react/drawer'
+import {
+  DrawerClose,
+  DrawerDescription,
+  DrawerTitle,
+} from '@ui-sdk/react/drawer'
 import type { FunctionReturnType } from 'convex/server'
 import { Trash2, TriangleAlert, X } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
@@ -118,16 +122,16 @@ export function RecordWeightDialog({
           what it is about under it, and a quiet close. */}
       <div className="flex shrink-0 items-start justify-between gap-2 pt-1 pr-2 pb-2 pl-4 md:pt-3">
         <div className="min-w-0 pt-2">
-          <Drawer.Title className="truncate type-title">
+          <DrawerTitle className="truncate type-title">
             {editing ? t.editTitle : t.recordTitle}
-          </Drawer.Title>
-          <Drawer.Description className="mt-0.5 truncate type-subhead text-muted-foreground">
+          </DrawerTitle>
+          <DrawerDescription className="mt-0.5 truncate type-subhead text-muted-foreground">
             {editing
               ? `${personName} · ${datedLabel(editing.measuredOn, today, locale)}`
               : personName}
-          </Drawer.Description>
+          </DrawerDescription>
         </div>
-        <Drawer.Close
+        <DrawerClose
           disabled={pending}
           render={
             <Button
@@ -139,9 +143,9 @@ export function RecordWeightDialog({
           }
         >
           <X />
-        </Drawer.Close>
+        </DrawerClose>
       </div>
-      {/* The popup's overshoot fill would add scroll height, so scroll here. */}
+      {/* The sheet's overshoot fill would add scroll height, so scroll here. */}
       <form
         className="flex min-h-0 flex-col overflow-y-auto px-4"
         noValidate

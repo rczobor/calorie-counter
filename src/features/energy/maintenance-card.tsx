@@ -1,4 +1,4 @@
-import { Drawer } from '@base-ui/react/drawer'
+import { DrawerClose, DrawerTitle } from '@ui-sdk/react/drawer'
 import { parseISO } from 'date-fns'
 import type { FunctionReturnType } from 'convex/server'
 import { ArrowRight, Check, ChevronRight, Info, X } from 'lucide-react'
@@ -524,10 +524,10 @@ function Ready({
           className="max-h-[85dvh] md:max-w-lg"
         >
           <div className="flex shrink-0 items-center justify-between gap-2 pt-1 pr-2 pb-2 pl-4 md:pt-3">
-            <Drawer.Title className="min-w-0 truncate type-title">
+            <DrawerTitle className="min-w-0 truncate type-title">
               {t.heading}
-            </Drawer.Title>
-            <Drawer.Close
+            </DrawerTitle>
+            <DrawerClose
               render={
                 <Button
                   variant="ghost"
@@ -538,7 +538,7 @@ function Ready({
               }
             >
               <X />
-            </Drawer.Close>
+            </DrawerClose>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
             <p className="tabular-nums">

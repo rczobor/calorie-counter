@@ -336,6 +336,17 @@ test.describe('on a touch phone', () => {
       .click()
     const sheet = page.getByRole('dialog')
     await expect(sheet.getByLabel('Search foods')).toBeFocused()
+    // The field takes focus while the sheet is still sliding up, so wait for
+    // it to rest before taking the position a short swipe must return to.
+    let previousY: number | undefined
+    await expect
+      .poll(async () => {
+        const y = (await sheet.boundingBox())?.y
+        const resting = y === previousY
+        previousY = y
+        return resting
+      })
+      .toBe(true)
     const box = await sheet.boundingBox()
     if (!box) throw new Error('The sheet has no layout box.')
     const cdp = await page.context().newCDPSession(page)

@@ -1,3 +1,4 @@
+import '@/testing/resize-observer'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { getFunctionName } from 'convex/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'

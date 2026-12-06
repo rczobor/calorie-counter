@@ -1,3 +1,4 @@
+import '@/testing/resize-observer'
 import {
   act,
   cleanup,
@@ -95,9 +96,7 @@ function show() {
 }
 async function switchPerson(name: string) {
   fireEvent.click(screen.getByRole('combobox', { name: /^Switch person/ }))
-  fireEvent.keyDown(await screen.findByRole('option', { name }), {
-    key: 'Enter',
-  })
+  fireEvent.click(await screen.findByRole('option', { name }))
 }
 beforeEach(() => {
   vi.clearAllMocks()

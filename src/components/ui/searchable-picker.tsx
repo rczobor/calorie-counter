@@ -1,10 +1,19 @@
-import { Combobox } from '@base-ui/react/combobox'
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxItemIndicator,
+  ComboboxList,
+  ComboboxStatus,
+} from '@ui-sdk/react/combobox'
 import { Check, LoaderCircle, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { Input } from '@/components/ui/input'
 import { useMessages } from '@/i18n/messages'
-import { cn } from '@/lib/utils'
+import { cn, popupContainer } from '@/lib/utils'
 import { messages } from './searchable-picker.messages'
 
 const DEFAULT_RESULT_LIMIT = 40
@@ -98,37 +107,42 @@ export function SearchablePicker({
   }
 
   return (
-    <Combobox.Root<SearchableOption>
-      items={options}
-      filteredItems={visibleOptions}
+    <Combobox<SearchableOption>
+      // The options are already narrowed and capped above, or by the server.
+      filter={false}
       open={open}
       onOpenChange={setOpen}
       value={selected}
-      onValueChange={(nextOption) => {
+      onValueChange={(nextOption, details) => {
+        // Emptying the search text is not a request to drop the selection.
         if (!nextOption) {
+          details.cancel()
           return
         }
 
         onValueChange(nextOption.value)
       }}
-      inputValue={currentSearchValue}
-      onInputValueChange={(nextValue, eventDetails) => {
-        if (eventDetails.reason === 'input-change') {
+      query={currentSearchValue}
+      onQueryChange={(nextValue, details) => {
+        // Typing, or closing with nothing selected, which empties the field.
+        if (details.reason === 'input-change' || nextValue === '') {
           updateSearchValue(nextValue)
-        } else if (
-          eventDetails.reason === 'input-clear' ||
-          eventDetails.reason === 'item-press'
-        ) {
+          return
+        }
+
+        // Everything else asks to show the selected label in the field. The
+        // selection has its own line below, so the field stays a search box:
+        // empty after a choice, untouched otherwise. Refusing has to be said,
+        // or ui-sdk warns that a controlled query did not follow.
+        details.cancel()
+        if (details.reason === 'item-press') {
           updateSearchValue('')
         }
       }}
-      itemToStringLabel={(option) => option.label}
-      itemToStringValue={(option) => option.value}
-      isItemEqualToValue={(option, selectedOption) =>
-        option.value === selectedOption.value
-      }
+      itemToLabel={(option) => option.label}
+      itemToValue={(option) => option.value}
       autoHighlight
-      loopFocus={false}
+      loop={false}
     >
       <div className={cn('w-full min-w-0 space-y-2', className)}>
         <div className="relative">
@@ -143,12 +157,13 @@ export function SearchablePicker({
               className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
             />
           )}
-          <Combobox.Input
+          <ComboboxInput
             render={<Input />}
             aria-label={ariaLabel ?? placeholderText}
             aria-busy={loading}
             placeholder={placeholderText}
             className="pl-9"
+            // ui-sdk opens on a press, a key or typing, not when Tab lands here.
             onFocus={() => setOpen(true)}
           />
         </div>
@@ -169,38 +184,35 @@ export function SearchablePicker({
         ) : null}
       </div>
 
-      <Combobox.Portal>
-        <Combobox.Positioner
-          align="start"
-          side="bottom"
-          sideOffset={4}
-          className="isolate z-50"
-        >
-          <Combobox.Popup className="elevated w-(--anchor-width) min-w-40 rounded-2xl bg-popover text-popover-foreground shadow-[0_12px_40px_-8px_oklch(0_0_0/0.25),0_2px_6px_-1px_oklch(0_0_0/0.1)] ring-1 ring-foreground/10 outline-hidden">
-            <Combobox.Status className="text-muted-foreground px-3 py-2 text-sm">
-              {loading ? (loadingMessage ?? t.loading) : null}
-            </Combobox.Status>
-            <Combobox.Empty className="text-muted-foreground px-3 py-2 text-sm">
-              {loading ? null : (emptyMessage ?? t.empty)}
-            </Combobox.Empty>
-            <Combobox.List className="max-h-64 overflow-y-auto p-1.5">
-              {visibleOptions.map((option, index) => (
-                <Combobox.Item
-                  key={option.value}
-                  value={option}
-                  index={index}
-                  className="relative flex min-h-11 w-full cursor-default items-center justify-between rounded-md px-3 py-2 text-left text-base outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-selected:font-medium md:min-h-10 md:text-sm"
-                >
-                  <span className="pr-2 wrap-break-word">{option.label}</span>
-                  <Combobox.ItemIndicator className="shrink-0">
-                    <Check className="size-4 text-foreground" />
-                  </Combobox.ItemIndicator>
-                </Combobox.Item>
-              ))}
-            </Combobox.List>
-          </Combobox.Popup>
-        </Combobox.Positioner>
-      </Combobox.Portal>
-    </Combobox.Root>
+      <ComboboxContent
+        container={popupContainer}
+        align="start"
+        side="bottom"
+        sideOffset={4}
+        className="elevated w-(--anchor-width) min-w-40 rounded-2xl border-0 bg-popover p-0 text-popover-foreground shadow-[0_12px_40px_-8px_oklch(0_0_0/0.25),0_2px_6px_-1px_oklch(0_0_0/0.1)] ring-1 ring-foreground/10 outline-hidden"
+      >
+        <ComboboxStatus className="text-muted-foreground px-3 py-2 text-sm">
+          {loading ? (loadingMessage ?? t.loading) : null}
+        </ComboboxStatus>
+        <ComboboxEmpty className="text-muted-foreground px-3 py-2 text-sm">
+          {loading ? null : (emptyMessage ?? t.empty)}
+        </ComboboxEmpty>
+        <ComboboxList className="max-h-64 overflow-y-auto p-1.5">
+          {visibleOptions.map((option) => (
+            <ComboboxItem
+              key={option.value}
+              value={option}
+              label={option.label}
+              className="relative flex min-h-11 w-full cursor-default items-center justify-between rounded-md px-3 py-2 text-left text-base outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-selected:font-medium md:min-h-10 md:text-sm"
+            >
+              <span className="pr-2 wrap-break-word">{option.label}</span>
+              <ComboboxItemIndicator className="shrink-0">
+                <Check className="size-4 text-foreground" />
+              </ComboboxItemIndicator>
+            </ComboboxItem>
+          ))}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
   )
 }

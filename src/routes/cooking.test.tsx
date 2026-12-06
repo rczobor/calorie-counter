@@ -1,3 +1,4 @@
+import '@/testing/resize-observer'
 import {
   cleanup,
   fireEvent,

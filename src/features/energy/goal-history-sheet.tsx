@@ -1,4 +1,4 @@
-import { Drawer } from '@base-ui/react/drawer'
+import { DrawerClose, DrawerTitle } from '@ui-sdk/react/drawer'
 import { X } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { api } from '../../../convex/_generated/api'
@@ -64,10 +64,10 @@ export function GoalHistorySheet({
   return (
     <Sheet onClose={onClose} className="max-h-[80dvh] md:max-w-lg">
       <div className="flex shrink-0 items-center justify-between gap-2 pt-1 pr-2 pb-2 pl-4 md:pt-3">
-        <Drawer.Title className="min-w-0 truncate type-title">
+        <DrawerTitle className="min-w-0 truncate type-title">
           {t.title}
-        </Drawer.Title>
-        <Drawer.Close
+        </DrawerTitle>
+        <DrawerClose
           render={
             <Button
               variant="ghost"
@@ -78,7 +78,7 @@ export function GoalHistorySheet({
           }
         >
           <X />
-        </Drawer.Close>
+        </DrawerClose>
       </div>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <RecordList

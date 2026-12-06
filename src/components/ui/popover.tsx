@@ -1,50 +1,39 @@
-import { Popover as PopoverPrimitive } from '@base-ui/react/popover'
+import type { ComponentProps } from 'react'
+import {
+  Popover,
+  PopoverContent as PopoverContentPrimitive,
+  PopoverDescription as PopoverDescriptionPrimitive,
+  PopoverTitle as PopoverTitlePrimitive,
+  PopoverTrigger,
+} from '@ui-sdk/react/popover'
 
-import { cn } from '@/lib/utils'
+import { cn, popupContainer } from '@/lib/utils'
 
-function Popover({ ...props }: PopoverPrimitive.Root.Props) {
-  return <PopoverPrimitive.Root data-slot="popover" {...props} />
-}
-
-function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
-  return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />
-}
+type StringClass<T> = Omit<T, 'className'> & { className?: string }
 
 function PopoverContent({
   className,
   align = 'center',
-  alignOffset = 0,
   side = 'bottom',
   sideOffset = 4,
   ...props
-}: PopoverPrimitive.Popup.Props &
-  Pick<
-    PopoverPrimitive.Positioner.Props,
-    'align' | 'alignOffset' | 'side' | 'sideOffset'
-  >) {
+}: StringClass<ComponentProps<typeof PopoverContentPrimitive>>) {
   return (
-    <PopoverPrimitive.Portal>
-      <PopoverPrimitive.Positioner
-        align={align}
-        alignOffset={alignOffset}
-        side={side}
-        sideOffset={sideOffset}
-        className="isolate z-50"
-      >
-        <PopoverPrimitive.Popup
-          data-slot="popover-content"
-          className={cn(
-            'elevated z-50 flex w-72 origin-(--transform-origin) flex-col gap-4 rounded-2xl bg-popover p-3 text-sm text-popover-foreground shadow-[0_12px_40px_-8px_oklch(0_0_0/0.25),0_2px_6px_-1px_oklch(0_0_0/0.1)] ring-1 ring-foreground/10 outline-hidden duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
-            className,
-          )}
-          {...props}
-        />
-      </PopoverPrimitive.Positioner>
-    </PopoverPrimitive.Portal>
+    <PopoverContentPrimitive
+      container={popupContainer}
+      align={align}
+      side={side}
+      sideOffset={sideOffset}
+      className={cn(
+        'elevated flex w-72 origin-(--transform-origin) flex-col gap-4 rounded-2xl bg-popover p-3 text-sm text-popover-foreground shadow-[0_12px_40px_-8px_oklch(0_0_0/0.25),0_2px_6px_-1px_oklch(0_0_0/0.1)] ring-1 ring-foreground/10 outline-hidden duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+        className,
+      )}
+      {...props}
+    />
   )
 }
 
-function PopoverHeader({ className, ...props }: React.ComponentProps<'div'>) {
+function PopoverHeader({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="popover-header"
@@ -54,10 +43,12 @@ function PopoverHeader({ className, ...props }: React.ComponentProps<'div'>) {
   )
 }
 
-function PopoverTitle({ className, ...props }: PopoverPrimitive.Title.Props) {
+function PopoverTitle({
+  className,
+  ...props
+}: StringClass<ComponentProps<typeof PopoverTitlePrimitive>>) {
   return (
-    <PopoverPrimitive.Title
-      data-slot="popover-title"
+    <PopoverTitlePrimitive
       className={cn('type-headline', className)}
       {...props}
     />
@@ -67,10 +58,9 @@ function PopoverTitle({ className, ...props }: PopoverPrimitive.Title.Props) {
 function PopoverDescription({
   className,
   ...props
-}: PopoverPrimitive.Description.Props) {
+}: StringClass<ComponentProps<typeof PopoverDescriptionPrimitive>>) {
   return (
-    <PopoverPrimitive.Description
-      data-slot="popover-description"
+    <PopoverDescriptionPrimitive
       className={cn('text-muted-foreground', className)}
       {...props}
     />

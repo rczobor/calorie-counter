@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { settle } from '@ui-sdk/core/testing'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { SearchablePicker } from '@/components/ui/searchable-picker'
@@ -15,7 +16,7 @@ afterEach(() => {
 })
 
 describe('SearchablePicker', () => {
-  it('exposes combobox semantics and supports keyboard selection', () => {
+  it('exposes combobox semantics and supports keyboard selection', async () => {
     const onValueChange = vi.fn()
     const onSearchValueChange = vi.fn()
     render(
@@ -40,6 +41,12 @@ describe('SearchablePicker', () => {
     expect(screen.getByRole('listbox')).toBeTruthy()
     expect(screen.getByRole('option', { name: 'Banana' })).toBeTruthy()
     expect(screen.queryByRole('option', { name: 'Apple' })).toBeNull()
+
+    // The first match is highlighted a microtask after the list changes.
+    await act(settle)
+    expect(input.getAttribute('aria-activedescendant')).toBe(
+      screen.getByRole('option', { name: 'Banana' }).id,
+    )
 
     fireEvent.keyDown(input, { key: 'Enter' })
 

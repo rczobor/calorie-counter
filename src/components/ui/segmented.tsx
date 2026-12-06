@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 
 /**
  * The one segmented control: History's range, Cooking, AI assistants and the
- * recipe line mode. Tabs (`data-active`, from `TabsTrigger`) and toggle
+ * recipe line mode. Tabs (`data-selected`, from `TabsTrigger`) and toggle
  * groups (`aria-pressed`) share the look, so the selected segment is raised
  * the same way in both. Labels use the control text size, like buttons.
  */
@@ -12,9 +12,9 @@ export const SEGMENT_LIST_CLASS = 'flex w-max min-w-full'
 
 export const SEGMENT_CLASS = cn(
   'inline-flex min-h-9 flex-1 items-center justify-center rounded-full px-3 type-subhead font-medium whitespace-nowrap text-foreground transition-[background-color,box-shadow] sm:flex-none sm:px-5',
-  'outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50',
-  'not-data-active:not-aria-pressed:hover:bg-foreground/5',
-  'data-active:bg-segment data-active:font-semibold data-active:shadow-(--segment-shadow)',
+  'outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 data-disabled:pointer-events-none data-disabled:opacity-50',
+  'not-data-selected:not-aria-pressed:hover:bg-foreground/5',
+  'data-selected:bg-segment data-selected:font-semibold data-selected:shadow-(--segment-shadow)',
   'aria-pressed:bg-segment aria-pressed:font-semibold aria-pressed:shadow-(--segment-shadow)',
 )
 
@@ -49,7 +49,7 @@ export function SegmentedTrack({
     const reveal = (animate: boolean) => {
       if (scroller.scrollWidth <= scroller.clientWidth) return
       const selected = scroller.querySelector<HTMLElement>(
-        '[data-active], [aria-pressed="true"]',
+        '[data-selected], [aria-pressed="true"]',
       )
       if (!selected) return
       const behavior =
@@ -70,7 +70,7 @@ export function SegmentedTrack({
     const selection = new MutationObserver(() => reveal(true))
     selection.observe(scroller, {
       subtree: true,
-      attributeFilter: ['data-active', 'aria-pressed'],
+      attributeFilter: ['data-selected', 'aria-pressed'],
     })
     const resize =
       typeof ResizeObserver === 'undefined'

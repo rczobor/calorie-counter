@@ -189,7 +189,12 @@ describe('installation discovery', () => {
       window.localStorage.setItem(engagedKey, 'true')
       show()
       fireEvent.click(screen.getByRole('button', { name: 'Show me how' }))
-      expect(await screen.findByRole('dialog')).toBeTruthy()
+      expect(
+        await screen.findByRole('dialog', {
+          name: 'Add to your device',
+          description: 'Open Calorie Counter like an app next time.',
+        }),
+      ).toBeTruthy()
       expect(screen.getByText('Share')).toBeTruthy()
       expect(screen.getByText('Add to Home Screen')).toBeTruthy()
       expect(screen.getByText('Open as Web App')).toBeTruthy()
