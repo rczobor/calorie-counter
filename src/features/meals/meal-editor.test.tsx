@@ -819,7 +819,7 @@ describe('Meal editor', () => {
     })
     expect(screen.getByText('150 kcal')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Update' }))
-    // Grams are the secondary line; kcal sits in the row's right column.
+    // Grams and kcal sit in the row's own columns, after the name.
     expect(mealItemText('Rice')).toContain('150 g')
     expect(mealItemText('Rice')).toContain('150 kcal')
   })

@@ -1734,7 +1734,9 @@ function MealEditorContent({
                   <span>{t.inThisMeal(mealItems.length)}</span>
                   <span className="font-normal">{t.tapToEdit}</span>
                 </p>
-                <ul className="inset-group inset-rows">
+                {/* One line per food, as an opened meal lists them: name,
+                    amount, kcal, in columns the rows share. */}
+                <ul className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] inset-group inset-rows">
                   {mealItems.map((item, index) => {
                     const itemCalories = getDraftItemCalories(item)
                     const label =
@@ -1751,53 +1753,57 @@ function MealEditorContent({
                       <li
                         key={`draft-item-${index}`}
                         className={cn(
-                          'flex items-start gap-1 pr-0.5',
+                          'col-span-full grid grid-cols-subgrid items-start pr-0.5',
                           editingDraftItemIndex === index && 'bg-accent',
                         )}
                       >
                         {/* Tapping a food edits it; removal stays a separate, quieter action. */}
-                        <div className="min-w-0 flex-1">
-                          <button
-                            type="button"
-                            aria-label={t.editItem(
-                              label,
-                              grams ? `${grams} · ${kcal}` : kcal,
+                        <button
+                          type="button"
+                          aria-label={t.editItem(
+                            label,
+                            grams ? `${grams} · ${kcal}` : kcal,
+                          )}
+                          onClick={() => editDraftItem(index)}
+                          className="col-span-3 grid min-h-12 grid-cols-subgrid content-center gap-x-3 py-2.5 pr-2 pl-4 text-left type-callout transition-colors hover:bg-accent active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                        >
+                          {/* A food without a weight lets its name run into
+                              that column. A long name wraps: cut short, two
+                              foods can read alike. */}
+                          <span
+                            className={cn(
+                              'wrap-break-word',
+                              !grams && 'col-span-2',
                             )}
-                            onClick={() => editDraftItem(index)}
-                            className="flex min-h-14 w-full items-center gap-3 py-2.5 pr-2 pl-4 text-left transition-colors hover:bg-accent active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                           >
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate type-callout">
-                                {label}
-                              </span>
-                              {grams ? (
-                                <span className="mt-0.5 block type-footnote text-muted-foreground tabular-nums">
-                                  {grams}
-                                </span>
-                              ) : null}
+                            {label}
+                          </span>
+                          {grams ? (
+                            <span className="text-right text-muted-foreground tabular-nums">
+                              <span className="type-footnote">{grams}</span>
                             </span>
-                            <Value
-                              size="nested"
-                              value={itemCalories.toFixed(0)}
-                              className="shrink-0 text-right"
-                            />
-                          </button>
-                          {item.nutritionProvenance ? (
-                            <div className="px-4 pb-2.5">
-                              <EstimateNotice
-                                provenance={item.nutritionProvenance}
-                              />
-                            </div>
                           ) : null}
-                        </div>
-                        {/* Centred on the row's first 56px, beside the kcal. */}
+                          <Value
+                            size="nested"
+                            value={itemCalories.toFixed(0)}
+                            className="text-right"
+                          />
+                        </button>
+                        {/* Centred on the row's first 48px, beside the kcal. */}
                         <RowRemoveButton
-                          className="mt-1.5"
+                          className="mt-0.5"
                           label={t.removeItem(label)}
                           onClick={() => removeDraftItem(index)}
                         >
                           <Trash2 />
                         </RowRemoveButton>
+                        {item.nutritionProvenance ? (
+                          <div className="col-span-full px-4 pb-2.5">
+                            <EstimateNotice
+                              provenance={item.nutritionProvenance}
+                            />
+                          </div>
+                        ) : null}
                       </li>
                     )
                   })}

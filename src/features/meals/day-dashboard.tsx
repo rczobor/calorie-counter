@@ -85,7 +85,6 @@ import { useConfirmableAction } from '@/hooks/use-confirmable-action'
 import { formatDate, linkedDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import {
-  formatKcal,
   toErrorMessage,
   toLocalDateString,
   toTimestampFromDate,
@@ -1007,10 +1006,10 @@ function MealDetails({ meal, onEdit }: { meal: Meal; onEdit: () => void }) {
     confirmPendingAction,
     pendingConfirmation,
   } = useConfirmableAction()
-  // A row per food, as tall as it will be (with or without its amount
-  // line), the meal's note, which the row already has, and room for the
-  // actions row, so the foods replace it in place and the meals below stay.
-  // A food's own note isn't known yet; those are rare enough to leave.
+  // A row per food, as tall as it will be (one line each), the meal's note,
+  // which the row already has, and room for the actions row, so the foods
+  // replace it in place and the meals below stay. A food's own note isn't
+  // known yet; those are rare enough to leave.
   if (detail === undefined)
     return (
       <div className="pb-0.5">
@@ -1019,11 +1018,7 @@ function MealDetails({ meal, onEdit }: { meal: Meal; onEdit: () => void }) {
           aria-label={t.loadingMealDetails}
           className={cn(foodGroupClass, 'divide-y pr-5.5 pl-4')}
         >
-          <SkeletonRows rows={meal.amountLineCount} className="h-15.5" />
-          <SkeletonRows
-            rows={meal.itemCount - meal.amountLineCount}
-            className="h-10.5"
-          />
+          <SkeletonRows rows={meal.itemCount} className="h-10" />
         </div>
         {meal.notes ? (
           <p className="py-2.5 pr-4 pl-8 type-subhead whitespace-pre-wrap text-muted-foreground">
@@ -1044,35 +1039,49 @@ function MealDetails({ meal, onEdit }: { meal: Meal; onEdit: () => void }) {
   // row's kcal does (its chevron column, 14 + 16 + 6px, from the cell edge).
   return (
     <div className="pb-0.5">
-      <div className={cn(foodGroupClass, 'inset-rows')}>
-        {detail.items.map((item) => (
-          <div
-            key={item._id}
-            className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 py-2.5 pr-5.5 pl-4"
-          >
-            <p className="type-subhead">
-              {item.nameSnapshot}{' '}
-              <EstimateNoticeIcon provenance={item.nutritionProvenance} />
-            </p>
-            <p className="text-right">
-              <Value size="child" value={item.caloriesSnapshot.toFixed(0)} />
-            </p>
-            {item.sourceType !== 'fixedCalories' ? (
-              <p className="type-footnote text-muted-foreground tabular-nums">
-                {`${formatAmount(item.consumedWeightGrams, locale)} g · ${formatKcal(item.kcalPer100Snapshot)} kcal/100 ${item.kcalBasisUnitSnapshot}`}
+      {/* One line per food, as the assistant's meal card lists them: name,
+          amount, kcal. The rows share the group's columns, so amounts and
+          kcal line up down the meal. */}
+      <div
+        className={cn(
+          foodGroupClass,
+          'grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-3 inset-rows',
+        )}
+      >
+        {detail.items.map((item) => {
+          const amount =
+            item.sourceType !== 'fixedCalories'
+              ? `${formatAmount(item.consumedWeightGrams, locale)} g`
+              : item.foodIdentity?.servingLabel
+                ? `${formatAmount(item.servingCount ?? 1, locale)} ${item.foodIdentity.servingLabel}`
+                : null
+          return (
+            <div
+              key={item._id}
+              className="col-span-full grid grid-cols-subgrid py-2.5 pr-5.5 pl-4 type-subhead"
+            >
+              {/* A food without an amount lets its name run into that
+                  column. */}
+              <p className={cn(!amount && 'col-span-2')}>
+                {item.nameSnapshot}{' '}
+                <EstimateNoticeIcon provenance={item.nutritionProvenance} />
               </p>
-            ) : item.foodIdentity?.servingLabel ? (
-              <p className="type-footnote text-muted-foreground tabular-nums">
-                {`${formatAmount(item.servingCount ?? 1, locale)} ${item.foodIdentity.servingLabel}`}
+              {amount ? (
+                <p className="max-w-28 truncate text-right text-muted-foreground tabular-nums">
+                  <span className="type-footnote">{amount}</span>
+                </p>
+              ) : null}
+              <p className="text-right">
+                <Value size="child" value={item.caloriesSnapshot.toFixed(0)} />
               </p>
-            ) : null}
-            {item.notes ? (
-              <p className="col-span-full mt-0.5 whitespace-pre-wrap type-footnote text-muted-foreground">
-                {item.notes}
-              </p>
-            ) : null}
-          </div>
-        ))}
+              {item.notes ? (
+                <p className="col-span-full mt-0.5 whitespace-pre-wrap type-footnote text-muted-foreground">
+                  {item.notes}
+                </p>
+              ) : null}
+            </div>
+          )
+        })}
       </div>
       {detail.meal.notes ? (
         <p className="py-2.5 pr-4 pl-8 type-subhead whitespace-pre-wrap text-muted-foreground">

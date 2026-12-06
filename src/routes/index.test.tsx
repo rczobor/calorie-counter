@@ -10,6 +10,7 @@ import {
 import type { ComponentType, ReactNode } from 'react'
 import { getFunctionName, type FunctionReference } from 'convex/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Doc } from '../../convex/_generated/dataModel'
 import {
   createMealDoc,
   createMealItemDoc,
@@ -81,6 +82,7 @@ const item = createMealItemDoc('item-chili', meal._id, {
 })
 // As meals:listForDay returns them: each with its count of estimated foods.
 let dayMeals = [{ ...meal, estimateCount: 0, amountLineCount: 1 }]
+let mealItems: Doc<'mealItems'>[] = [item]
 let loaded = [alex, sam]
 let peopleLoading = false
 let personLookupLoading = false
@@ -105,6 +107,7 @@ beforeEach(() => {
   window.sessionStorage.clear()
   window.history.replaceState(null, '', '/')
   dayMeals = [{ ...meal, estimateCount: 0, amountLineCount: 1 }]
+  mealItems = [item]
   loaded = [alex, sam]
   peopleLoading = false
   personLookupLoading = false
@@ -165,7 +168,7 @@ beforeEach(() => {
               remainingCalories: 2200 - consumedCalories,
               mealCount: 4,
             }
-      if (nameOf(ref) === 'meals:getDetail') return { meal, items: [item] }
+      if (nameOf(ref) === 'meals:getDetail') return { meal, items: mealItems }
       return undefined
     },
   )
@@ -327,6 +330,24 @@ describe('Today intake dashboard', () => {
         .map(([ref]) => nameOf(ref))
         .some((name) => name.startsWith('cooking:')),
     ).toBe(false)
+  })
+  it("lists an opened meal's foods one to a line: name, amount, kcal", () => {
+    mealItems = [
+      createMealItemDoc('item-rice', meal._id, {
+        sourceType: 'ingredient',
+        nameSnapshot: 'Rice',
+        consumedWeightGrams: 150,
+        caloriesSnapshot: 195,
+      }),
+      item,
+    ]
+    show()
+    fireEvent.click(screen.getByRole('button', { name: /Lunch/ }))
+    const line = (name: string) =>
+      screen.getByText(name).closest('div')?.textContent
+    expect(line('Rice')).toBe('Rice 150 g195 kcal')
+    // A food logged by its calories alone has no amount to show.
+    expect(line('Chili')).toBe('Chili 250 kcal')
   })
   it('opens recorded nutrition before editing and loads its editor only on request', async () => {
     show()
