@@ -37,7 +37,7 @@ import {
 import { useConfirmableAction } from '@/hooks/use-confirmable-action'
 import { formatDate } from '@/lib/dates'
 import { formatKcal, toLocalDateString } from '@/lib/nutrition'
-import { cn } from '@/lib/utils'
+import { cn, isPlainEnter } from '@/lib/utils'
 import { Value } from '@/components/nutrition/value'
 import { useLocale } from '@/i18n/locale'
 import { messages } from './meal-editor.messages'
@@ -1419,8 +1419,7 @@ function MealEditorContent({
                       onChange={(event) => setItemWeight(event.target.value)}
                       onKeyDown={(event) => {
                         // Like Add, waits for a food still loading.
-                        if (event.key === 'Enter' && activeFood)
-                          upsertDraftItem()
+                        if (isPlainEnter(event) && activeFood) upsertDraftItem()
                       }}
                     />
                   </div>
@@ -1480,7 +1479,7 @@ function MealEditorContent({
                         setItemQuickCalories(event.target.value)
                       }
                       onKeyDown={(event) => {
-                        if (event.key === 'Enter' && canQuickAdd) addQuickItem()
+                        if (isPlainEnter(event) && canQuickAdd) addQuickItem()
                       }}
                     />
                   </div>
@@ -1537,7 +1536,7 @@ function MealEditorContent({
                     value={itemWeight}
                     onChange={(event) => setItemWeight(event.target.value)}
                     onKeyDown={(event) => {
-                      if (event.key === 'Enter') upsertDraftItem()
+                      if (isPlainEnter(event)) upsertDraftItem()
                     }}
                   />
                   <Button
@@ -1578,7 +1577,7 @@ function MealEditorContent({
                     setExpandedQuery(null)
                   }}
                   onKeyDown={(event) => {
-                    if (event.key !== 'Enter' || !needle) return
+                    if (!isPlainEnter(event) || !needle) return
                     event.preventDefault()
                     if (results[0]) pickResult(results[0])
                     else if (!searchPending) openQuick(query.trim())

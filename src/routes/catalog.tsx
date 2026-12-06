@@ -57,6 +57,7 @@ import {
 import { useLocale, type Locale } from '@/i18n/locale'
 import { useMessages } from '@/i18n/messages'
 import { EmptyState } from '@/components/page/empty-state'
+import { isPlainEnter } from '@/lib/utils'
 import { messages } from './catalog.messages'
 
 const SEARCH_MAX_LENGTH = 100
@@ -900,7 +901,7 @@ function ManagePageContent({ section }: { section: LibrarySection }) {
   }
 
   const blurOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') {
+    if (isPlainEnter(event)) {
       event.currentTarget.blur()
     }
   }
