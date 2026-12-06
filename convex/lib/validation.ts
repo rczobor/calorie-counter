@@ -138,8 +138,12 @@ const HOUR_MS = 3_600_000
  */
 export function isTodaySomewhere(day: string, now = Date.now()) {
   const earliest = new Date(now - 12 * HOUR_MS).toISOString().slice(0, 10)
-  const latest = new Date(now + 14 * HOUR_MS).toISOString().slice(0, 10)
-  return day >= earliest && day <= latest
+  return day >= earliest && !isAfterTodayEverywhere(day, now)
+}
+
+/** Whether `day` is still to come everywhere on Earth at `now`. */
+export function isAfterTodayEverywhere(day: string, now = Date.now()) {
+  return day > new Date(now + 14 * HOUR_MS).toISOString().slice(0, 10)
 }
 
 /** A goal change applies from today, so earlier days keep their goals. */

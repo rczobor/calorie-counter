@@ -50,6 +50,7 @@ import {
   assertPositive,
   assertSafeTimestamp,
   DomainError,
+  isAfterTodayEverywhere,
   MAX_CHILD_ROWS,
   MAX_DESCRIPTION_LENGTH,
   MAX_INSTRUCTIONS_LENGTH,
@@ -2278,6 +2279,10 @@ export const createPerson = mutation({
       args.effectiveDate,
       'Effective date',
     )
+    // Later goal changes start no earlier than it (goalStartDate), so a
+    // future one would hide every change until that date.
+    if (isAfterTodayEverywhere(effectiveDate))
+      throw new DomainError('Effective date can’t be after today.')
     // A new person has no weigh-ins, so the plan is checked without a weight.
     assertEnergyPlan({
       profile: args.energyProfile,
@@ -4175,6 +4180,42 @@ export const setMealArchived = mutation({
   },
 })
 
+const MAX_TEMPLATES_CHECKED = 1_000
+
+// A template refreshes from the meal items it names (mcpFoodReuse
+// templateSources), which may come from any meal once it is edited, so those
+// items must stay.
+async function assertNoTemplateUses(
+  db: MutationCtx['db'],
+  owner: AuthenticatedOwner,
+  items: Doc<'mealItems'>[],
+) {
+  if (items.length === 0) return
+  const itemIds = new Set<Id<'mealItems'>>(items.map((item) => item._id))
+  const templates = await db
+    .query('mealTemplates')
+    .withIndex('by_householdId_and_name', (q) =>
+      q.eq('householdId', owner.householdId),
+    )
+    .take(MAX_TEMPLATES_CHECKED + 1)
+  if (templates.length > MAX_TEMPLATES_CHECKED)
+    throw new Error('Meal has too many templates to check. Archive instead.')
+  const used = templates.some((template) =>
+    // Templates saved before itemSources existed name the items they were
+    // saved from.
+    template.itemSources
+      ? template.itemSources.some(
+          (source) =>
+            source?.kind === 'mealItem' && itemIds.has(source.mealItemId),
+        )
+      : template.sourceItemIds.some((itemId) => itemIds.has(itemId)),
+  )
+  if (used)
+    throw new Error(
+      'Meal is in a template. Archive instead or delete the template first.',
+    )
+}
+
 export const deleteMeal = mutation({
   args: {
     householdId: v.optional(v.id('households')),
@@ -4201,6 +4242,7 @@ export const deleteMeal = mutation({
         'Meal has too many items to delete safely. Archive instead.',
       )
     }
+    await assertNoTemplateUses(ctx.db, owner, items)
     await Promise.all(items.map((item) => ctx.db.delete(item._id)))
     await ctx.db.delete(args.mealId)
     if (!meal.archived) {

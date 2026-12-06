@@ -3,6 +3,7 @@ import rateLimiterTest from '@convex-dev/rate-limiter/test'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { api, internal } from './_generated/api'
+import type { Id } from './_generated/dataModel'
 import {
   asTestUser,
   createConvexTest,
@@ -170,5 +171,57 @@ describe('catalog invariants', () => {
       return missing
     })
     expect(dangling).toEqual([])
+  })
+
+  // Invariant: the meal items a template refreshes from stay
+  // (mcpFoodReuse templateSources), from whichever meal they came.
+  it('keeps the meal items a template refreshes from', async () => {
+    const t = setup()
+    const user = asTestUser(t)
+    const personId = await user.mutation(api.nutrition.createPerson, {
+      name: 'Alex',
+      currentDailyGoalKcal: 2000,
+      effectiveDate: '2026-04-04',
+    })
+    const logMeal = (name: string) =>
+      user.mutation(api.nutrition.createMeal, {
+        personId,
+        eatenOn: '2026-04-04',
+        items: [{ sourceType: 'fixedCalories', name, calories: 300 }],
+      })
+    const deleteMeal = async (mealId: Id<'meals'>) =>
+      user.mutation(api.nutrition.deleteMeal, {
+        mealId,
+        expectedEditRevision: await readEditRevision(t, mealId),
+      })
+    const soup = await logMeal('Soup')
+    const salad = await logMeal('Salad')
+    const { templateId } = await user.mutation(api.savedFoods.updateTemplate, {
+      input: { action: 'save', mealId: soup, name: 'Lunch' },
+    })
+    await expect(deleteMeal(soup)).rejects.toThrow('Archive instead')
+
+    // Swapping the soup for the salad moves the template onto the salad.
+    const saladItem = await t.run(async (ctx) =>
+      ctx.db
+        .query('mealItems')
+        .withIndex('by_householdId_and_mealId', (q) =>
+          q.eq('householdId', testHouseholdId(t)).eq('mealId', salad),
+        )
+        .first(),
+    )
+    await user.mutation(api.savedFoods.updateTemplate, {
+      input: {
+        action: 'edit',
+        templateId,
+        expectedEditRevision: 0,
+        items: [
+          { sourceType: 'historical', itemId: saladItem!._id, multiplier: 1 },
+        ],
+      },
+    })
+    await expect(deleteMeal(salad)).rejects.toThrow('Archive instead')
+    await deleteMeal(soup)
+    expect(await t.run((ctx) => ctx.db.get(soup))).toBeNull()
   })
 })
