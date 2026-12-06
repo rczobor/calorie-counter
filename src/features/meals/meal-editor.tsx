@@ -653,8 +653,13 @@ function MealEditorContent({
       : undefined
 
   const needle = query.trim().toLocaleLowerCase()
+  // Each word must appear somewhere, in any order, so a server match for
+  // "breast chicken" shows, and a loaded food still matches "mell".
+  const needleWords = needle.match(/[\p{L}\p{N}]+/gu) ?? [needle]
   const matches = (...texts: Array<string | undefined>) =>
-    texts.some((text) => text?.toLocaleLowerCase().includes(needle))
+    needleWords.every((word) =>
+      texts.some((text) => text?.toLocaleLowerCase().includes(word)),
+    )
   const matchingResults: SearchResult[] = needle
     ? [
         ...usableTemplates

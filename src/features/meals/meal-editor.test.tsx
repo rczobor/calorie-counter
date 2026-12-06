@@ -1195,6 +1195,29 @@ describe('Meal editor', () => {
     )
   })
 
+  it('shows a server match whatever the word order, spacing or punctuation', () => {
+    mockSearchedIngredients = [
+      createIngredientDoc('ingredient-far', 'Chicken breast'),
+      createIngredientDoc('ingredient-other', 'Chicken soup'),
+    ]
+    configureMutationMocks()
+    renderMealsRoute()
+
+    for (const text of [
+      'breast chicken',
+      'Chicken  breast',
+      'chicken-breast',
+    ]) {
+      searchFoods(text)
+      const results = within(
+        screen.getByRole('list', { name: 'Search results' }),
+      )
+      expect(
+        results.getAllByRole('button').map((button) => button.textContent),
+      ).toEqual([expect.stringMatching(/^Chicken breast/)])
+    }
+  })
+
   it('waits for the server search before Enter falls back to Quick calories', () => {
     let answer: Doc<'ingredients'>[] | undefined = undefined
     mockUseQuery.mockImplementation((reference, args) =>
