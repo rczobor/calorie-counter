@@ -1200,13 +1200,17 @@ function MealEditorContent({
   // once this meal is saved. An edited meal already counts towards its own
   // day, so its saved total comes off first. An archived meal counts towards
   // no day, and a meal that no longer exists has no saved total to take off.
+  // A day without a goal has no balance, as on the assistant's meal card.
   const editedMealOnDay =
     loadedMeal?.meal.personId === effectiveSelectedPersonId &&
     loadedMeal.meal.eatenOn === mealDate
       ? loadedMeal.meal.totalCalories
       : 0
   const dayBalance =
-    day && !loadedMeal?.meal.archived && isEditingMealHydrated ? (
+    day &&
+    day.goalKcal > 0 &&
+    !loadedMeal?.meal.archived &&
+    isEditingMealHydrated ? (
       <Balance
         remaining={
           mealItems.length > 0

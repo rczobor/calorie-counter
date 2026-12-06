@@ -55,8 +55,10 @@ let mockPointLoadedCookedFoodDetail: {
   linkedRecipe: null
 } | null = null
 let mockPaginatedStatuses: Record<string, string> = {}
-// What the selected person's day has left before this meal, once it loads.
+// What the selected person's day has left before this meal, once it loads,
+// and that day's goal.
 let mockDayRemaining: number | undefined = undefined
+let mockDayGoal = 2000
 
 vi.mock('convex/react', () => ({
   useAction: (reference: unknown) => mockUseAction(reference),
@@ -129,6 +131,7 @@ beforeEach(() => {
   mockPointLoadedCookedFoodDetail = null
   mockPaginatedStatuses = {}
   mockDayRemaining = undefined
+  mockDayGoal = 2000
   mockAiEnabled = false
   paginatedQueryCalls.length = 0
   mockUsePaginatedQuery.mockImplementation(resolvePaginatedQuery)
@@ -792,10 +795,6 @@ describe('Meal editor', () => {
   })
 
   it('says in the footer where the day stands, then where the meal leaves it, counting an edited meal once', () => {
-    // The line above the total, as it reads.
-    const dayLine = () =>
-      screen.getByText('Meal total:').closest('p')?.previousElementSibling
-        ?.textContent
     const quickAdd = (name: string, calories: string) => {
       openQuickCalories()
       fireEvent.change(screen.getByLabelText('Quick add name'), {
@@ -843,6 +842,27 @@ describe('Meal editor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove Toast' }))
     fireEvent.click(screen.getByRole('button', { name: 'Remove Jam' }))
     expect(dayLine()).toBe('+50 kcal over')
+  })
+
+  it('gives no balance in the footer for a day without a goal', () => {
+    // Without a goal the day's "remaining" is only what was eaten, negated.
+    mockDayRemaining = -300
+    mockDayGoal = 0
+    renderMealsRoute()
+    expect(dayLine()).toBe('')
+    openQuickCalories()
+    fireEvent.change(screen.getByLabelText('Quick add name'), {
+      target: { value: 'Banana' },
+    })
+    fireEvent.change(screen.getByLabelText('Quick add calories'), {
+      target: { value: '105' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    expect(dayLine()).toBe('')
+    // The meal's own total is still there.
+    expect(screen.getByText('Meal total:').closest('p')?.textContent).toBe(
+      'Meal total: 105 kcal',
+    )
   })
 
   it('arrives on the food tapped in an opened meal, and keeps no draft until it changes', () => {
@@ -1607,7 +1627,7 @@ function resolveQuery(reference: unknown, args: unknown) {
   if (functionName === 'meals:getDayNutrition') {
     return mockDayRemaining === undefined
       ? undefined
-      : { remainingCalories: mockDayRemaining }
+      : { remainingCalories: mockDayRemaining, goalKcal: mockDayGoal }
   }
   if (functionName === 'catalog:getIngredient') {
     return mockPointLoadedIngredient
@@ -1694,6 +1714,12 @@ function pickResult(name: RegExp) {
 }
 
 /** The full row text of a food already in the meal, e.g. "Banana105 kcal". */
+/** The footer's line above the total, as it reads. */
+function dayLine() {
+  return screen.getByText('Meal total:').closest('p')?.previousElementSibling
+    ?.textContent
+}
+
 function mealItemText(name: string) {
   return within(screen.getByRole('region', { name: 'Foods in this meal' }))
     .getByText(name)
