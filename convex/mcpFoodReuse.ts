@@ -267,8 +267,9 @@ function historyCursor(cursor: string | undefined, scope: string) {
   throw new ConvexError('Invalid history cursor for this search.')
 }
 
-// Lowercased words, for matching names the way the search index does: by
-// whole words, or the start of one.
+// Lowercased words, for matching names by the start of a word. The index
+// prefix-matches only the last search word; this is looser on purpose, as it
+// only scans one day.
 function searchWords(text: string) {
   return text.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
 }
@@ -306,11 +307,15 @@ export const searchMealHistory = internalMutation({
         args.eatenOn === undefined
           ? undefined
           : normalizeRequiredDate(args.eatenOn, 'Meal date')
+      // A day search pages a different index, so cursors from the text
+      // search, including ones from before it existed, don't carry over.
+      const daySearch = Boolean(search && eatenOn)
       const scope = canonical({
         householdId: owner.householdId,
         search,
         personId: args.personId,
         eatenOn,
+        ...(daySearch && { day: true }),
       })
       const state = historyCursor(args.cursor, scope)
       const pagination = {
@@ -340,7 +345,7 @@ export const searchMealHistory = internalMutation({
         }
       }
       let next: string | null
-      if (search && eatenOn) {
+      if (daySearch && eatenOn) {
         // A day holds few meals, so read them and match names here rather
         // than filter a household-wide text search, which stops at 1024 hits
         // and can page through mostly other days first. limit counts meals.
@@ -366,11 +371,7 @@ export const searchMealHistory = internalMutation({
               .withIndex('by_householdId_and_eatenOn', (q) =>
                 q.eq('householdId', owner.householdId).eq('eatenOn', eatenOn),
               )
-        const page = await dayMeals.order('desc').paginate({
-          ...pagination,
-          // A cursor from the item stream of an earlier version starts over.
-          cursor: state.phase === 'meals' ? state.cursor : null,
-        })
+        const page = await dayMeals.order('desc').paginate(pagination)
         for (const meal of page.page) {
           if (meal.archived) continue
           const mealItems = await ctx.db

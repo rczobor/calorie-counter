@@ -616,14 +616,23 @@ describe('historical meal discovery and repeats', () => {
       ],
       cursor: null,
     })
-    // Without a person, the day's meal names match too.
-    const day = await t.mutation(internal.mcpFoodReuse.searchMealHistory, {
-      user,
-      search: 'chai',
-      eatenOn: '2026-11-01',
+    // Without a person, the day's meal names match too, a page of meals at
+    // a time.
+    const search = { user, search: 'chai', eatenOn: '2026-11-01', limit: 1 }
+    const first = await t.mutation(
+      internal.mcpFoodReuse.searchMealHistory,
+      search,
+    )
+    expect(first.cursor).not.toBeNull()
+    const second = await t.mutation(internal.mcpFoodReuse.searchMealHistory, {
+      ...search,
+      cursor: first.cursor!,
     })
+    expect(second.cursor).toBeNull()
     expect(
-      day.matches.map((match) => [match.kind, match.personId]).sort(),
+      [...first.matches, ...second.matches]
+        .map((match) => [match.kind, match.personId])
+        .sort(),
     ).toEqual(
       [
         ['meal', otherPerson],
