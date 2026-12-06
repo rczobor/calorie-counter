@@ -38,6 +38,8 @@ export const messages = defineMessages({
       data: string
     }) =>
       `Page ${steps.page} · App ${steps.app} · Sign-in ${steps.signIn} · Data ${steps.data} · `,
+    // When Today first showed the device's copy of the last-seen day.
+    fromDevice: (time: string) => `Shown from device ${time} · `,
     homeScreenApp: 'Home Screen app',
     browser: 'Browser',
     cachedFiles: ' · Cached files',
@@ -78,6 +80,7 @@ export const messages = defineMessages({
       data: string
     }) =>
       `Oldal ${steps.page} · Alkalmazás ${steps.app} · Bejelentkezés ${steps.signIn} · Adatok ${steps.data} · `,
+    fromDevice: (time: string) => `Eszközről megjelenítve ${time} · `,
     homeScreenApp: 'Kezdőképernyős alkalmazás',
     browser: 'Böngésző',
     cachedFiles: ' · Gyorsítótárazott fájlok',

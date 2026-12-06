@@ -2,8 +2,6 @@ import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react'
 import { useTheme } from 'next-themes'
 import { useRouterState } from '@tanstack/react-router'
 
-import { Switch } from '@/components/ui/switch'
-import { useMessages } from '@/i18n/messages'
 import { toLocalDateString } from '@/lib/nutrition'
 import { cn } from '@/lib/utils'
 import {
@@ -12,7 +10,6 @@ import {
   seasonFor,
   snowmanStage,
 } from './season'
-import { messages } from './seasonal.messages'
 
 const Snowfall = lazy(async () => ({
   default: (await import('./snowfall')).Snowfall,
@@ -37,7 +34,7 @@ function readTurnedOff() {
   }
 }
 
-function setTurnedOff(off: boolean) {
+export function setTurnedOff(off: boolean) {
   try {
     if (off) window.localStorage.setItem(SEASONAL_THEME_KEY, 'off')
     else window.localStorage.removeItem(SEASONAL_THEME_KEY)
@@ -178,22 +175,6 @@ export function SeasonalEffects() {
         <Snowfall dark={resolvedTheme === 'dark'} />
       </Suspense>
     </>
-  )
-}
-
-/** The Settings row that turns the season off on this device. */
-export function SeasonalSetting() {
-  const t = useMessages(messages)
-  const { winter, inSeason } = useSeason()
-  if (!inSeason) return null
-  return (
-    <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 py-2 pr-3.5 pl-4">
-      <span>{t.winterTheme}</span>
-      <Switch
-        checked={winter}
-        onCheckedChange={(next) => setTurnedOff(!next)}
-      />
-    </label>
   )
 }
 

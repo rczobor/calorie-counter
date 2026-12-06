@@ -273,11 +273,11 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
     { archived: false, eatenOn: date },
     { initialNumItems: PAGE_SIZE },
   )
+  // Read even when the day's list has them: the device keeps this lookup, so
+  // the next day's launch starts the meals before the new day's list arrives.
   const pointPerson = useQuery(
     api.people.get,
-    selectedPersonId && !people.results.some((p) => p._id === selectedPersonId)
-      ? { personId: selectedPersonId }
-      : 'skip',
+    selectedPersonId ? { personId: selectedPersonId } : 'skip',
   )
   useEffect(() => {
     // A device without a saved choice opens on the member's own person.

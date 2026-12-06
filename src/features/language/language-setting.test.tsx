@@ -9,7 +9,8 @@ import { getFunctionName } from 'convex/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { applySavedLocale, useLocale } from '@/i18n/locale'
-import { AccountLocaleSync, LanguageSetting } from './language-setting'
+import { AccountLocaleSync } from './account-locale-sync'
+import { LanguageSetting } from './language-setting'
 
 const { save, toastError } = vi.hoisted(() => ({
   save: vi.fn(),

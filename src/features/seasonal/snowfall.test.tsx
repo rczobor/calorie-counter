@@ -32,13 +32,22 @@ beforeEach(() => {
     return frames.length
   })
   vi.stubGlobal('cancelAnimationFrame', cancelAnimationFrame)
+  // The page clock starts at 0, as at the start of a launch.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
 })
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
+
+function settleLaunch() {
+  act(() => {
+    vi.advanceTimersByTime(3000)
+  })
+}
 
 function runFrame(time: number) {
   const next = frames.shift()
@@ -47,8 +56,30 @@ function runFrame(time: number) {
 }
 
 describe('Snowfall', () => {
+  it('waits for the launch to settle before it starts', () => {
+    render(<Snowfall dark />)
+    act(() => {
+      vi.advanceTimersByTime(2999)
+    })
+    expect(frames).toHaveLength(0)
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(frames).toHaveLength(1)
+  })
+
+  it('starts at once when turned on after the launch', () => {
+    settleLaunch()
+    render(<Snowfall dark />)
+    act(() => {
+      vi.advanceTimersByTime(0)
+    })
+    expect(frames).toHaveLength(1)
+  })
+
   it('keeps falling until it unmounts', () => {
     const { unmount } = render(<Snowfall dark />)
+    settleLaunch()
     expect(runFrame(1000)).toBe(true)
     expect(drawImage).toHaveBeenCalled()
     // Each frame asks for the next one.
@@ -65,12 +96,16 @@ describe('Snowfall', () => {
       vi.fn(() => query),
     )
     render(<Snowfall dark={false} />)
+    settleLaunch()
     expect(runFrame(1000)).toBe(true)
     expect(frames).toHaveLength(1)
 
     query.matches = true
     act(() => {
       query.dispatchEvent(new Event('change'))
+    })
+    act(() => {
+      vi.advanceTimersByTime(0)
     })
     expect(cancelAnimationFrame).toHaveBeenCalled()
     // One still frame from the restarted scene, then nothing more.

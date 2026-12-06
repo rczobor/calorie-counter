@@ -1,31 +1,53 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import type { PropsWithChildren } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 
 const mockConvexConfig = vi.hoisted(() => ({ isConvexConfigured: false }))
-const mockClerk = vi.hoisted(() => ({ failed: false }))
+// The sign-in service: loading until `auth` is set; `failed` when its script
+// could not load.
+const mockClerk = vi.hoisted(() => ({
+  failed: false,
+  auth: { isLoaded: true, isSignedIn: false, userId: null } as {
+    isLoaded: boolean
+    isSignedIn?: boolean
+    userId?: string | null
+  },
+}))
+const mockLaunch = vi.hoisted(() => ({
+  owner: null as string | null,
+  begin: vi.fn(),
+  forget: vi.fn(),
+}))
+const mockPathname = vi.hoisted(() => ({ value: '/' }))
 
-const mockUseConvexAuth = vi.fn(() => {
+const mockUseConvexAuth = vi.fn<
+  () => { isLoading: boolean; isAuthenticated: boolean }
+>(() => {
   throw new Error('useConvexAuth must not run without a Convex provider')
 })
 
 vi.mock('@clerk/react', () => ({
-  ClerkFailed: ({ children }: PropsWithChildren) =>
-    mockClerk.failed ? children : null,
-  ClerkLoaded: ({ children }: PropsWithChildren) =>
-    mockClerk.failed ? null : children,
-  ClerkLoading: () => null,
   ClerkProvider: ({ children }: PropsWithChildren) => children,
-  Show: ({ children, when }: PropsWithChildren<{ when: string }>) =>
-    when === 'signed-out' ? children : null,
   SignInButton: ({ children }: PropsWithChildren) => children,
   SignOutButton: ({ children }: PropsWithChildren) => children,
   UserButton: () => null,
+  useAuth: () => mockClerk.auth,
+  useClerk: () => ({
+    status: mockClerk.failed ? 'error' : 'ready',
+    on: () => {},
+    off: () => {},
+  }),
 }))
 
 vi.mock('convex/react', () => ({
   useConvexAuth: () => mockUseConvexAuth(),
+}))
+
+vi.mock('@/features/launch/launch-cache', () => ({
+  launchOwner: () => mockLaunch.owner,
+  beginLaunchSession: mockLaunch.begin,
+  forgetLaunch: mockLaunch.forget,
 }))
 
 vi.mock('../integrations/clerk/config', () => ({
@@ -43,6 +65,11 @@ vi.mock('../integrations/convex/config', () => ({
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   Link: ({ children }: PropsWithChildren) => children,
+  useRouterState: ({
+    select,
+  }: {
+    select: (state: { location: { pathname: string } }) => unknown
+  }) => select({ location: { pathname: mockPathname.value } }),
 }))
 
 vi.mock('@/features/demo/demo-mode', () => ({
@@ -60,12 +87,36 @@ vi.mock('../integrations/convex/provider', () => ({
 }))
 
 import { allowsDemo, AuthGate } from './__root'
+import { useLaunchPreview } from '@/features/launch/launch-preview'
+import { useDraftPersistenceIdentity } from '@/features/cooking/draft-persistence-identity'
 
 afterEach(() => {
+  cleanup()
   mockConvexConfig.isConvexConfigured = false
   mockClerk.failed = false
+  mockClerk.auth = { isLoaded: true, isSignedIn: false, userId: null }
+  mockLaunch.owner = null
+  mockLaunch.begin.mockClear()
+  mockLaunch.forget.mockClear()
+  mockPathname.value = '/'
+  mockUseConvexAuth.mockReset()
   window.location.hash = ''
 })
+
+function Probe() {
+  const preview = useLaunchPreview()
+  const { userId } = useDraftPersistenceIdentity()
+  return <p>{`${preview ? 'From the copy' : 'Live'} for ${userId}`}</p>
+}
+
+function signedIn(userId: string, convex: 'loading' | 'ready' | 'failed') {
+  mockConvexConfig.isConvexConfigured = true
+  mockClerk.auth = { isLoaded: true, isSignedIn: true, userId }
+  mockUseConvexAuth.mockReturnValue({
+    isLoading: convex === 'loading',
+    isAuthenticated: convex === 'ready',
+  })
+}
 
 it('shows Convex setup guidance without invoking auth outside a provider', () => {
   render(
@@ -82,6 +133,10 @@ it('shows Convex setup guidance without invoking auth outside a provider', () =>
 
 it('shows signed-out visitors the demo, or sign-in when a link needs an account', () => {
   mockConvexConfig.isConvexConfigured = true
+  mockUseConvexAuth.mockReturnValue({
+    isLoading: false,
+    isAuthenticated: false,
+  })
   const { rerender } = render(
     <AuthGate demo={<p>Sample day</p>}>
       <p>Protected content</p>
@@ -100,6 +155,88 @@ it('shows signed-out visitors the demo, or sign-in when a link needs an account'
   expect(
     screen.getByRole('button', { name: 'Sign in to continue' }),
   ).toBeTruthy()
+  // A signed-out device keeps no one's day.
+  expect(mockLaunch.forget).toHaveBeenCalled()
+})
+
+it('draws Today from the device copy while sign-in starts, then goes live in place', () => {
+  mockConvexConfig.isConvexConfigured = true
+  mockLaunch.owner = 'user-1'
+  mockClerk.auth = { isLoaded: false }
+  mockUseConvexAuth.mockReturnValue({ isLoading: true, isAuthenticated: false })
+  const { rerender } = render(
+    <AuthGate demo={<p>Sample day</p>}>
+      <Probe />
+    </AuthGate>,
+  )
+  const shown = screen.getByText('From the copy for user-1')
+  expect(screen.getByRole('status').textContent).toBe('Updating…')
+
+  signedIn('user-1', 'loading')
+  rerender(
+    <AuthGate demo={<p>Sample day</p>}>
+      <Probe />
+    </AuthGate>,
+  )
+  expect(screen.getByText('From the copy for user-1')).toBe(shown)
+  expect(mockLaunch.begin).not.toHaveBeenCalled()
+
+  signedIn('user-1', 'ready')
+  rerender(
+    <AuthGate demo={<p>Sample day</p>}>
+      <Probe />
+    </AuthGate>,
+  )
+  // The same element, so nothing on the page was rebuilt.
+  expect(screen.getByText('Live for user-1')).toBe(shown)
+  expect(screen.queryByRole('status')).toBeNull()
+  expect(mockLaunch.begin).toHaveBeenCalledWith('user-1')
+})
+
+it('drops another account’s copy at once and waits for the live session, as off Today', () => {
+  mockLaunch.owner = 'user-1'
+  signedIn('user-2', 'loading')
+  const { rerender } = render(
+    <AuthGate>
+      <Probe />
+    </AuthGate>,
+  )
+  expect(screen.queryByText(/for user/)).toBeNull()
+  expect(mockLaunch.forget).toHaveBeenCalledOnce()
+
+  signedIn('user-1', 'loading')
+  mockPathname.value = '/history'
+  rerender(
+    <AuthGate>
+      <Probe />
+    </AuthGate>,
+  )
+  expect(screen.queryByText(/for user/)).toBeNull()
+
+  signedIn('user-2', 'ready')
+  rerender(
+    <AuthGate>
+      <Probe />
+    </AuthGate>,
+  )
+  expect(screen.getByText('Live for user-2')).toBeTruthy()
+  expect(mockLaunch.begin).toHaveBeenCalledWith('user-2')
+  // Dropping the copy after the session began would end the session too.
+  expect(mockLaunch.forget.mock.invocationCallOrder.at(-1)).toBeLessThan(
+    mockLaunch.begin.mock.invocationCallOrder.at(-1)!,
+  )
+})
+
+it('offers a way out when the data session cannot start', () => {
+  mockLaunch.owner = 'user-1'
+  signedIn('user-1', 'failed')
+  render(
+    <AuthGate>
+      <Probe />
+    </AuthGate>,
+  )
+  expect(screen.getByText('Couldn’t confirm your sign-in')).toBeTruthy()
+  expect(screen.queryByText(/for user/)).toBeNull()
 })
 
 it('offers a way out when sign-in fails to load', () => {

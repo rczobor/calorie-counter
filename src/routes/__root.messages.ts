@@ -23,6 +23,8 @@ export const messages = defineMessages({
     tryAgain: 'Try again',
     signOut: 'Sign out',
     preparingSession: 'Preparing your session',
+    // Read out while a launch shows the last-seen day from the device.
+    updating: 'Updating…',
     privacyNotice: 'Privacy notice',
   },
   hu: {
@@ -48,6 +50,7 @@ export const messages = defineMessages({
     tryAgain: 'Próbáld újra',
     signOut: 'Kijelentkezés',
     preparingSession: 'Munkamenet előkészítése',
+    updating: 'Frissítés…',
     privacyNotice: 'Adatvédelmi tájékoztató',
   },
 })

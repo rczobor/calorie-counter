@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { SEASONAL_THEME_KEY } from './season'
-import { SeasonalEffects, SeasonalSetting } from './seasonal'
+import { SeasonalEffects } from './seasonal'
+import { SeasonalSetting } from './seasonal-setting'
 
 afterEach(() => {
   cleanup()

@@ -10,7 +10,7 @@ import { useState } from 'react'
 import { LIST_ROW_CLASS } from '@/components/page/list-row'
 import { InstallEntry } from '@/features/install/install-entry'
 import { LanguageSetting } from '@/features/language/language-setting'
-import { SeasonalSetting } from '@/features/seasonal/seasonal'
+import { SeasonalSetting } from '@/features/seasonal/seasonal-setting'
 import { DeleteAccount } from '@/features/privacy/delete-account'
 import { useDemo } from '@/features/demo/demo-mode'
 import { Button } from '@/components/ui/button'
@@ -232,6 +232,9 @@ function StartupTimings() {
                   signIn: seconds(timing.clerk, locale),
                   data: seconds(timing.convex, locale),
                 })}
+                {timing.preview === undefined
+                  ? null
+                  : t.fromDevice(seconds(timing.preview, locale))}
                 {timing.standalone ? t.homeScreenApp : t.browser}
                 {timing.serviceWorker ? t.cachedFiles : ''}
               </p>

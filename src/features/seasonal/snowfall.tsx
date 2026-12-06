@@ -415,6 +415,28 @@ function subscribeReducedMotion(onChange: () => void) {
   return () => query?.removeEventListener('change', onChange)
 }
 
+// Drawing snow keeps a phone's main thread busy, which held back a launch's
+// first content by about 300 ms. So snow waits until the launch has settled:
+// a few seconds after the page opened, then the first idle moment. Snow turned
+// on later starts at once.
+const LAUNCH_MS = 3000
+
+function afterLaunch(start: () => void) {
+  let idle: number | undefined
+  const timer = window.setTimeout(
+    () => {
+      if ('requestIdleCallback' in window)
+        idle = window.requestIdleCallback(start, { timeout: 1000 })
+      else start()
+    },
+    Math.max(0, LAUNCH_MS - performance.now()),
+  )
+  return () => {
+    window.clearTimeout(timer)
+    if (idle !== undefined) window.cancelIdleCallback(idle)
+  }
+}
+
 /** Falling snow behind the page, for the winter season. */
 export function Snowfall({ dark }: { dark: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -424,8 +446,16 @@ export function Snowfall({ dark }: { dark: boolean }) {
     () => false,
   )
   useEffect(() => {
-    if (!canvas.current) return
-    return startSnow(canvas.current, dark, still)
+    const element = canvas.current
+    if (!element) return
+    let stop: (() => void) | undefined
+    const cancel = afterLaunch(() => {
+      stop = startSnow(element, dark, still)
+    })
+    return () => {
+      cancel()
+      stop?.()
+    }
   }, [dark, still])
   return (
     <canvas
