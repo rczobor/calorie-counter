@@ -56,6 +56,7 @@ import {
   launchOwner,
 } from '@/features/launch/launch-cache'
 import { LaunchPreview } from '@/features/launch/launch-preview'
+import { signedInBefore } from '@/features/launch/signed-in-before'
 import { DraftPersistenceIdentityProvider } from '@/features/cooking/draft-persistence-identity'
 import { AccountLocaleSync } from '@/features/language/account-locale-sync'
 import {
@@ -443,6 +444,11 @@ function ClerkSession({ children, demo }: SessionProps) {
 
 const subscribeNoop = () => () => {}
 
+// Browser tests run without Clerk; the choice is fixed per build.
+const SignInTrigger = isE2eMockMode
+  ? ({ children }: { children: React.ReactNode; mode: 'modal' }) => children
+  : SignInButton
+
 /**
  * The signed-in app once its data session is live. While sign-in and the data
  * connection start, Today draws from the device's copy of what it last showed
@@ -495,18 +501,21 @@ function SessionGate({
     beginLaunchSession(account)
   }, [ready, account])
 
-  if (account === null)
-    return demo ? (
+  if (account === null) {
+    // Someone whose session ended took the demo's sample household for their
+    // own data gone wrong, so they are asked to sign in again instead.
+    const returning = Boolean(demo) && signedInBefore()
+    return demo && !returning ? (
       <DemoMode>{demo}</DemoMode>
     ) : (
       <AuthStatusCard
-        title={t.signInTitle}
-        description={t.signInDescription}
+        title={returning ? t.signedOutTitle : t.signInTitle}
+        description={returning ? t.signedOutDescription : t.signInDescription}
         action={
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <SignInButton mode="modal">
+            <SignInTrigger mode="modal">
               <Button>{t.signIn}</Button>
-            </SignInButton>
+            </SignInTrigger>
             <Link
               to="/privacy"
               className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-2"
@@ -517,6 +526,7 @@ function SessionGate({
         }
       />
     )
+  }
 
   if (failed) {
     return (
