@@ -14,6 +14,8 @@ export const messages = defineMessages({
     signInTitle: 'Sign in required',
     signInDescription: 'You must be signed in to view or manage calorie data.',
     signIn: 'Sign in to continue',
+    signedOutTitle: 'You’re signed out',
+    signedOutDescription: 'Sign in again to see your meals.',
     signInFailedTitle: 'Couldn’t load sign-in',
     signInFailedDescription: 'Check your connection, then try again.',
     sessionFailedTitle: 'Couldn’t confirm your sign-in',
@@ -41,6 +43,8 @@ export const messages = defineMessages({
     signInDescription:
       'A kalóriaadatok megtekintéséhez és kezeléséhez be kell jelentkezned.',
     signIn: 'Bejelentkezés',
+    signedOutTitle: 'Ki vagy jelentkezve',
+    signedOutDescription: 'Jelentkezz be újra, hogy lásd az étkezéseidet.',
     signInFailedTitle: 'Nem sikerült betölteni a bejelentkezést',
     signInFailedDescription: 'Ellenőrizd a kapcsolatot, majd próbáld újra.',
     sessionFailedTitle: 'Nem sikerült megerősíteni a bejelentkezésedet',

@@ -8,6 +8,7 @@ import { ConfirmDestructiveDialog } from '@/components/page/confirm-destructive-
 import { useDraftPersistenceIdentity } from '@/features/cooking/draft-persistence-identity'
 import { forgetLegacyCookingDrafts } from '@/features/cooking/use-persisted-cooking-drafts'
 import { forgetLaunch } from '@/features/launch/launch-cache'
+import { forgetSignIn } from '@/features/launch/signed-in-before'
 import { LIST_ROW_CLASS } from '@/components/page/list-row'
 import { useLocale } from '@/i18n/locale'
 import { useMessages } from '@/i18n/messages'
@@ -76,6 +77,7 @@ export function DeleteAccount({
     setOpen(false)
     // The account's data is gone, so nothing of it may stay on this device.
     forgetLaunch()
+    forgetSignIn()
     // Inside a household the identity is `<account>:<household>`.
     if (userId) forgetLegacyCookingDrafts(userId.split(':')[0])
     try {

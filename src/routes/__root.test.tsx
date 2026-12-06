@@ -101,6 +101,7 @@ afterEach(() => {
   mockPathname.value = '/'
   mockUseConvexAuth.mockReset()
   window.location.hash = ''
+  localStorage.clear()
 })
 
 function Probe() {
@@ -157,6 +158,35 @@ it('shows signed-out visitors the demo, or sign-in when a link needs an account'
   ).toBeTruthy()
   // A signed-out device keeps no one's day.
   expect(mockLaunch.forget).toHaveBeenCalled()
+})
+
+it('asks someone whose session ended to sign in again instead of showing the demo', () => {
+  mockConvexConfig.isConvexConfigured = true
+  mockUseConvexAuth.mockReturnValue({
+    isLoading: false,
+    isAuthenticated: false,
+  })
+  // Someone signed in on this device before; now no one is.
+  localStorage.setItem('calorie-counter:signed-in-before', 'true')
+  const { rerender } = render(
+    <AuthGate demo={<p>Sample day</p>}>
+      <p>Protected content</p>
+    </AuthGate>,
+  )
+  expect(screen.queryByRole('region', { name: 'Demo' })).toBeNull()
+  expect(screen.getByText('You’re signed out')).toBeTruthy()
+  expect(
+    screen.getByRole('button', { name: 'Sign in to continue' }),
+  ).toBeTruthy()
+
+  // Invitation and assistant links never showed the demo, so they keep their
+  // own prompt.
+  rerender(
+    <AuthGate>
+      <p>Protected content</p>
+    </AuthGate>,
+  )
+  expect(screen.getByText('Sign in required')).toBeTruthy()
 })
 
 it('draws Today from the device copy while sign-in starts, then goes live in place', () => {

@@ -49,3 +49,18 @@ test('signed-out visitors try the app on sample data, without AI', async ({
   ).toHaveCount(0)
   expect(errors).toEqual([])
 })
+
+test('a device someone signed in on asks them to sign in again', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('calorie-counter:signed-in-before', 'true')
+  })
+  await page.goto('/')
+  // The demo's sample household would read as someone else's data.
+  await expect(page.getByText('You’re signed out')).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Sign in to continue' }),
+  ).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'Demo' })).toHaveCount(0)
+})

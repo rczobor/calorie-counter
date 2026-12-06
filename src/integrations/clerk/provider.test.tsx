@@ -8,6 +8,7 @@ import {
   launchKey,
   recordLaunch,
 } from '@/features/launch/launch-cache'
+import { signedInBefore } from '@/features/launch/signed-in-before'
 import AppClerkProvider from './provider'
 
 type Resources = { user?: { id: string } | null }
@@ -70,5 +71,19 @@ describe('Clerk provider', () => {
     window.dispatchEvent(new Event('pagehide'))
 
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+  })
+
+  it('marks the device once someone signs in, and keeps it through sign-out', () => {
+    clerk.auth = { isLoaded: true, userId: undefined }
+    const { rerender } = render(<AppClerkProvider>Today</AppClerkProvider>)
+    expect(signedInBefore()).toBe(false)
+
+    clerk.auth = { isLoaded: true, userId: 'user_1' }
+    rerender(<AppClerkProvider>Today</AppClerkProvider>)
+    expect(signedInBefore()).toBe(true)
+
+    clerk.auth = { isLoaded: true, userId: undefined }
+    rerender(<AppClerkProvider>Today</AppClerkProvider>)
+    expect(signedInBefore()).toBe(true)
   })
 })

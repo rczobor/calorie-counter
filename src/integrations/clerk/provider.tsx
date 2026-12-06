@@ -12,6 +12,7 @@ import {
   forgetLaunch,
   forgetLaunchWhenUserLeaves,
 } from '@/features/launch/launch-cache'
+import { rememberSignIn } from '@/features/launch/signed-in-before'
 import { useLocale } from '@/i18n/locale'
 import { isE2eMockMode } from '@/testing/e2e/config'
 
@@ -95,7 +96,9 @@ function ClerkDraftPersistenceIdentity({
   // tab while this one shows one, must still drop the device copy before this
   // tab saves it back when hidden.
   useEffect(() => {
-    if (isLoaded && !userId) forgetLaunch()
+    if (!isLoaded) return
+    if (userId) rememberSignIn()
+    else forgetLaunch()
   }, [isLoaded, userId])
   // Signing out here reloads the page before useAuth reports nobody, so the
   // copy goes as soon as Clerk clears the user.

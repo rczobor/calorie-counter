@@ -68,6 +68,7 @@ describe('account deletion', () => {
 
   it('leaves nothing of the deleted account on the device', async () => {
     localStorage.setItem('calorie-counter:launch', '{"user":"user_1"}')
+    localStorage.setItem('calorie-counter:signed-in-before', 'true')
     const drafts = 'calorie-counter:cooking-drafts:'
     for (const owner of ['user_1', 'user_1:home', 'user_1:work', 'user_10'])
       localStorage.setItem(drafts + owner, '{}')
@@ -78,6 +79,8 @@ describe('account deletion', () => {
     await confirmDeletion('user_1:home')
     await waitFor(() => expect(signOut).toHaveBeenCalled())
     expect(localStorage.getItem('calorie-counter:launch')).toBeNull()
+    // Nothing is left to sign back in to, so the device offers the demo again.
+    expect(localStorage.getItem('calorie-counter:signed-in-before')).toBeNull()
     expect(
       Object.keys(localStorage).filter((key) => key.startsWith(drafts)),
     ).toEqual([drafts + 'user_10'])
