@@ -352,10 +352,6 @@ export function useQuery<Query extends FunctionReference<'query'>>(
       : hold === 'data'
   )
     return undefined
-  if (functionName === 'admin:engagement')
-    return createUsageData(
-      (args as { today: string }).today,
-    ) as FunctionReturnType<Query>
   return readQuery(snapshot, functionName, args ?? {}) as
     FunctionReturnType<Query> | undefined
 }
@@ -380,18 +376,28 @@ export function useMutation<Mutation extends FunctionReference<'mutation'>>(
   )
 }
 
+// One client for every render, as Convex gives, so effects that depend on it
+// run once.
+const imperativeClient = {
+  query: async <Query extends FunctionReference<'query'>>(
+    query: Query,
+    args: FunctionArgs<Query>,
+  ): Promise<FunctionReturnType<Query>> => {
+    // The data hold keeps these pending too.
+    if (hold === 'data') return new Promise<never>(() => undefined)
+    const functionName = getFunctionName(query)
+    if (functionName === 'admin:engagement')
+      return createUsageData(
+        (args as { today: string }).today,
+      ) as FunctionReturnType<Query>
+    throw new Error(
+      `The browser smoke adapter does not implement imperative query ${functionName} (${JSON.stringify(args)}).`,
+    )
+  },
+}
+
 export function useConvex() {
-  return {
-    query: async <Query extends FunctionReference<'query'>>(
-      query: Query,
-      args: FunctionArgs<Query>,
-    ): Promise<FunctionReturnType<Query>> => {
-      const functionName = getFunctionName(query)
-      throw new Error(
-        `The browser smoke adapter does not implement imperative query ${functionName} (${JSON.stringify(args)}).`,
-      )
-    },
-  }
+  return imperativeClient
 }
 
 const synthesizedMealDraft = {

@@ -6,31 +6,54 @@ import { createUsageData } from '@/testing/e2e/usage-scenario'
 import { toLocalDateString } from '@/lib/nutrition'
 import { UsageDashboard } from './usage-dashboard'
 
-const { results } = vi.hoisted(() => ({
+const { results, subscribed, queried } = vi.hoisted(() => ({
   results: new Map<string, unknown>(),
+  subscribed: new Set<string>(),
+  queried: [] as string[],
 }))
 vi.mock('@/components/page/settings-breadcrumbs', () => ({
   SettingsBreadcrumbs: () => null,
 }))
-vi.mock('convex/react', () => ({
-  useQuery: (
-    reference: Parameters<typeof getFunctionName>[0],
-    args: unknown,
-  ) => (args === 'skip' ? undefined : results.get(getFunctionName(reference))),
-}))
+vi.mock('convex/react', () => {
+  const client = {
+    query: (reference: Parameters<typeof getFunctionName>[0]) => {
+      queried.push(getFunctionName(reference))
+      return Promise.resolve(results.get(getFunctionName(reference)))
+    },
+  }
+  return {
+    useQuery: (
+      reference: Parameters<typeof getFunctionName>[0],
+      args: unknown,
+    ) => {
+      if (args === 'skip') return undefined
+      subscribed.add(getFunctionName(reference))
+      return results.get(getFunctionName(reference))
+    },
+    useConvex: () => client,
+  }
+})
 
 const today = toLocalDateString(Date.now())
 
 afterEach(() => {
   cleanup()
   results.clear()
+  subscribed.clear()
+  queried.length = 0
 })
 
+async function renderLoaded() {
+  const view = render(<UsageDashboard />)
+  await screen.findByRole('heading', { name: 'How people log' })
+  return view
+}
+
 describe('usage dashboard', () => {
-  it('groups accounts by how they log, most at risk first', () => {
+  it('groups accounts by how they log, most at risk first', async () => {
     results.set('admin:isSuperAdmin', true)
     results.set('admin:engagement', createUsageData(today))
-    render(<UsageDashboard />)
+    await renderLoaded()
 
     const headings = screen
       .getAllByRole('heading', { level: 2 })
@@ -63,10 +86,10 @@ describe('usage dashboard', () => {
     expect(within(never).getByText(/^Joined /)).toBeTruthy()
   })
 
-  it('shows logging channels and food sources as shares', () => {
+  it('shows logging channels and food sources as shares', async () => {
     results.set('admin:isSuperAdmin', true)
     results.set('admin:engagement', createUsageData(today))
-    render(<UsageDashboard />)
+    await renderLoaded()
 
     const how = screen.getByRole('region', { name: 'How people log' })
     const figure = (region: HTMLElement, label: string) =>
@@ -86,7 +109,7 @@ describe('usage dashboard', () => {
     expect(figure(days, 'Within 10% of the goal')).toBe('43%')
   })
 
-  it('says when its figures cover only part of the data', () => {
+  it('says when its figures cover only part of the data', async () => {
     results.set('admin:isSuperAdmin', true)
     const data = createUsageData(today)
     results.set('admin:engagement', {
@@ -96,7 +119,7 @@ describe('usage dashboard', () => {
         account.name === 'Noor' ? { ...account, partial: true } : account,
       ),
     })
-    render(<UsageDashboard />)
+    await renderLoaded()
     expect(screen.getByRole('note').textContent).toContain(
       'some figures cover only part of it',
     )
@@ -109,6 +132,17 @@ describe('usage dashboard', () => {
     render(<UsageDashboard />)
     expect(screen.getByText('This page isn’t available.')).toBeTruthy()
     expect(screen.queryByText('Alex')).toBeNull()
+  })
+
+  // It reads every account's recent meals; live, it would read them again
+  // whenever anyone logs a meal.
+  it('reads the figures once instead of following them live', async () => {
+    results.set('admin:isSuperAdmin', true)
+    results.set('admin:engagement', createUsageData(today))
+    const view = await renderLoaded()
+    view.rerender(<UsageDashboard />)
+    expect(queried).toEqual(['admin:engagement'])
+    expect(subscribed.has('admin:engagement')).toBe(false)
   })
 
   it('waits for access before loading', () => {

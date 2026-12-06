@@ -398,6 +398,23 @@ describe('usage dashboard', () => {
     })
   })
 
+  it('reads the newest accounts first', async () => {
+    const t = createConvexTest()
+    await t.run(async (ctx) => {
+      for (let index = 0; index < 200; index += 1)
+        await ctx.db.insert('users', {
+          tokenIdentifier: `https://example.test|early-${index}`,
+        })
+    })
+    const admin = asTestUser(t)
+    await admin.query(api.admin.isSuperAdmin, {})
+    await acceptPrivacyNotice(t)
+    process.env.SUPER_ADMIN_USER_IDS = await testUserId(t)
+    const result = await admin.query(api.admin.engagement, { today })
+    expect(result.accounts).toHaveLength(1)
+    expect(result.partial).toBe(true)
+  })
+
   it('counts days before the first goal against that goal, not the current one', async () => {
     const t = createConvexTest()
     const admin = asTestUser(t)

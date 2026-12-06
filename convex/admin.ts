@@ -419,7 +419,7 @@ export const engagement = query({
     const since = dayStart(windowStart)
 
     // eslint-disable-next-line no-restricted-syntax -- super-admin view across all accounts, capped
-    const users = await ctx.db.query('users').take(MAX_ACCOUNTS)
+    const users = await ctx.db.query('users').order('desc').take(MAX_ACCOUNTS)
     // One after another, so the accounts share the meal budget.
     const rows = []
     let mealBudget = MEAL_BUDGET
