@@ -586,6 +586,23 @@ describe('Meal editor', () => {
     })
   })
 
+  it('ignores an Enter that confirms an input method composition', () => {
+    configureMutationMocks()
+    renderMealsRoute()
+
+    searchFoods('Protein bar')
+    const search = screen.getByLabelText('Search foods')
+    fireEvent.keyDown(search, { key: 'Enter', isComposing: true })
+    // Safari ends the composition before the confirming keydown arrives.
+    fireEvent.keyDown(search, { key: 'Enter', keyCode: 229 })
+    expect(screen.queryByLabelText(/quick add name/i)).toBeNull()
+    fireEvent.keyDown(search, { key: 'Enter' })
+    expect(screen.getByLabelText(/quick add name/i)).toHaveProperty(
+      'value',
+      'Protein bar',
+    )
+  })
+
   it('submits catalog snapshots for new referenced meal items', async () => {
     const ingredient = createIngredientDoc('ingredient-1', 'Oats', {
       kcalPer100: 370,
