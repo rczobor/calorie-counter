@@ -18,7 +18,12 @@ import {
   type MacroTotals,
 } from './lib/macros'
 import { DomainError } from './lib/validation'
-import { describeContext, domainResult, requireMcpOwner } from './mcpContext'
+import {
+  describeContext,
+  domainResult,
+  requireAccount,
+  requireMcpOwner,
+} from './mcpContext'
 import { canonical, findReceipt, limiter } from './mcpOperations'
 import {
   foodMacrosInput,
@@ -399,6 +404,10 @@ export const setFoodMacros = internalMutation({
   returns: foodMacrosResult,
   handler: (ctx, args) =>
     domainResult(async () => {
+      // Every other change to a cooked batch needs the cooking permission,
+      // so its macros need it too.
+      if (args.input.kind === 'cookedFood')
+        requireAccount(args.user, 'cooking:write')
       const owner = await requireMcpOwner(
         ctx,
         args.user,

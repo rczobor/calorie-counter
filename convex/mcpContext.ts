@@ -31,7 +31,7 @@ import {
   loggingPreferences,
 } from './mcpValidators'
 
-function requireAccount(user: McpUser, scope = 'nutrition:read') {
+export function requireAccount(user: McpUser, scope = 'nutrition:read') {
   if (
     !user.userId ||
     !user.connectionId ||
@@ -202,14 +202,20 @@ export const setLoggingPreferences = internalMutation({
     domainResult(async () => {
       requireAccount(user, 'meals:write')
       await ensurePersonalHousehold(ctx, user.userId)
-      // Relaxing approval must be a human choice in the app, never an agent's.
+      // Relaxing approval must be a human choice in the app, never an agent's,
+      // and it holds only for the household and person the user chose.
+      const saved = await getPreferences(
+        ctx,
+        await findUserId(ctx, user.userId),
+      )
       if (
         preferences?.confirmationMode === 'explicitOnly' &&
-        (await getPreferences(ctx, await findUserId(ctx, user.userId)))
-          ?.confirmationMode !== 'explicitOnly'
+        (saved?.confirmationMode !== 'explicitOnly' ||
+          saved.householdId !== preferences.householdId ||
+          saved.personId !== preferences.personId)
       )
         throw new ConvexError(
-          'Only the user can turn on explicitOnly, in Calorie Counter under Settings, AI assistants. Use confirmationMode always.',
+          'Only the user can turn on explicitOnly, or move it to another household or person, in Calorie Counter under Settings, AI assistants. Use confirmationMode always.',
         )
       const owner = await updateLoggingPreferencesForAccount(
         ctx,
