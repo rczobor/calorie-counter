@@ -47,40 +47,52 @@ import {
   goalChangeResult,
   goalStatusResult,
 } from './mcpValidators'
-import { assertExpectedEditRevision, updatePersonForOwner } from './nutrition'
+import {
+  assertExpectedEditRevision,
+  goalStartDate,
+  updatePersonForOwner,
+} from './nutrition'
 
 const GOAL_HISTORY_ROWS = 10
 const STATED_REASON = 'Set through an AI assistant'
 
 /**
- * Goals apply from today, so earlier days keep the goal they had, and a goal
- * dated tomorrow can't later override the app's. With a saved time zone that
- * is the exact local date; without one, any date within a day of the UTC date,
- * which covers every time zone.
+ * Goals apply from today, so earlier days keep the goal they had. "Today" is
+ * the local date in the saved time zone, otherwise the one a change gives. A
+ * change must have one, because otherwise any date within a day of UTC would
+ * pass and could rewrite yesterday's goal. A read without one accepts any
+ * date within a day of the UTC date, which covers every time zone.
  */
 async function requireToday(
   ctx: MutationCtx,
   owner: AuthenticatedOwner,
   date: string,
   field: string,
+  change?: { timeZone: string | undefined },
 ) {
   const day = normalizeRequiredDate(date, field)
   const now = Date.now()
   const preferences = await getPreferences(ctx, owner.userId)
   // get_logging_context uses the saved zone only for its own household.
-  const timeZone =
+  const saved =
     preferences?.householdId === owner.householdId
       ? preferences.timeZone
       : undefined
+  // The saved zone wins, so a caller can't pick a zone where it's yesterday.
+  const timeZone = saved ?? change?.timeZone
   if (timeZone) {
     // Named, so a caller who passed another zone can correct the date.
     const today = localCalendarDate(timeZone, now)
     if (day !== today)
       throw new DomainError(
-        `${field} must be today, ${today} in the saved time zone ${timeZone}. Goal changes apply from today and earlier days keep their goals.`,
+        `${field} must be today, ${today} in the ${saved ? 'saved ' : ''}time zone ${timeZone}. Goal changes apply from today and earlier days keep their goals.`,
       )
     return day
   }
+  if (change)
+    throw new DomainError(
+      'Give timeZone, the user’s IANA time zone such as Europe/Budapest: no time zone is saved, and a goal change applies from the user’s today.',
+    )
   if (!isTodaySomewhere(day, now))
     throw new DomainError(
       `${field} must be today. Use localDate from get_logging_context: goal changes apply from today and earlier days keep their goals.`,
@@ -253,6 +265,7 @@ async function prepareGoalChange(
     owner,
     input.effectiveDate,
     'Effective date',
+    { timeZone: input.timeZone },
   )
   const profile = input.energyProfile ?? person.energyProfile
   let plan: GoalPlan | undefined =
@@ -426,6 +439,11 @@ async function prepareGoalChange(
     warnings.push(
       'This matches the saved goal, plan and profile: saving changes nothing.',
     )
+  const startsOn = await goalStartDate(ctx.db, owner, person._id, effectiveDate)
+  if (goalKcal !== before.goalKcal && startsOn !== effectiveDate)
+    warnings.push(
+      `Another goal change is already dated ${startsOn}, so this calorie goal applies from ${startsOn}. Days before keep their goals.`,
+    )
   const weeks =
     plan && data.latestWeightKg !== null && !offPace
       ? weeksToTarget(plan, data.latestWeightKg)
@@ -443,6 +461,7 @@ async function prepareGoalChange(
       personId: person._id,
       expectedEditRevision: input.expectedEditRevision,
       effectiveDate,
+      ...(input.timeZone ? { timeZone: input.timeZone } : {}),
       goalKcal,
       ...(input.energyProfile ? { energyProfile: input.energyProfile } : {}),
       ...(goalPlan !== undefined ? { goalPlan } : {}),
@@ -513,6 +532,7 @@ export const setGoal = internalMutation({
         owner,
         input.effectiveDate,
         'Effective date',
+        { timeZone: input.timeZone },
       )
       const requested = {
         goalKcal: input.goalKcal,
@@ -523,11 +543,21 @@ export const setGoal = internalMutation({
             : (input.goalPlan ?? undefined),
         macroGoals: nextMacroGoals(person, input),
       }
+      // The calorie goal can start after today (see goalStartDate), as the
+      // preview warned. It comes from saved history, so a save and its retry
+      // report the same dates.
+      const startsOn = await goalStartDate(
+        ctx.db,
+        owner,
+        person._id,
+        effectiveDate,
+      )
       const result = {
         householdId: owner.householdId,
         personId: person._id,
         person: person.name,
         effectiveDate,
+        ...(startsOn !== effectiveDate && { calorieGoalFrom: startsOn }),
         ...weightPath(owner, person),
       }
       // A retry after a save that went through finds its state in place.

@@ -143,12 +143,16 @@ async function getReceipt(
         ).find((row) => row.householdId === owner.householdId) ??
         null)
   if (receipt && receipt.householdId !== owner.householdId) {
-    // Old receipts belong only to this account's original household, never a shared one.
+    // Old receipts belong only to this account's original household, never a
+    // shared one, nor one made after the account left that household.
     const originalHousehold =
       receipt.householdId === undefined
         ? await ctx.db.get(owner.householdId)
         : null
-    if (originalHousehold?.personalOwnerUserId !== owner.userId)
+    if (
+      originalHousehold?.personalOwnerUserId !== owner.userId ||
+      originalHousehold._creationTime > receipt._creationTime
+    )
       throw new ConvexError(
         'This operation key belongs to a different household. Retry it in its original household.',
       )

@@ -223,6 +223,67 @@ describe('MCP implicit invariants', () => {
   })
 
   // Invariant: a save of an approved preview records the nutrition the preview showed.
+  // Invariant: a receipt from before receipts named a household replays only
+  // in the account's original household, never one made after it left it.
+  it('a legacy receipt does not replay in a replacement personal household', async () => {
+    const t = await setup()
+    const account = asTestUser(t)
+    const householdId = await account.mutation(
+      api.households.ensurePersonal,
+      {},
+    )
+    const personId = await insertPerson(t)
+    const log = {
+      user: mcpUser(),
+      input: {
+        personId,
+        eatenOn: '2026-11-02',
+        items: [
+          {
+            sourceType: 'fixedCalories' as const,
+            name: 'Dinner',
+            calories: 300,
+            macros: { proteinG: 15, carbsG: 30, fatG: 13 },
+            nutritionProvenance: provided,
+          },
+        ],
+      },
+      operationKey: 'legacy-dinner',
+    }
+    await t.mutation(internal.mcpOperations.logMeal, log)
+    const memberId = await t.run(async (ctx) => {
+      const receipt = await ctx.db.query('mcpOperations').unique()
+      await ctx.db.patch(receipt!._id, { householdId: undefined })
+      const member = await ctx.db.query('householdMembers').unique()
+      return member!._id
+    })
+    // Another admin takes over, then removes the creator.
+    const partner = asTestUserWithToken(t, 'https://clerk.example|partner')
+    await acceptPrivacyNotice(t, 'https://clerk.example|partner')
+    await partner.mutation(api.households.acceptInvitation, {
+      token: await account.mutation(api.households.invite, { householdId }),
+    })
+    const partnerRow = (
+      await account.query(api.households.members, { householdId })
+    ).find((row) => !row.isYou)!
+    await account.mutation(api.households.updateMember, {
+      householdId,
+      memberId: partnerRow._id,
+      role: 'admin',
+    })
+    await partner.mutation(api.households.updateMember, {
+      householdId,
+      memberId,
+      role: 'remove',
+    })
+    expect(await account.mutation(api.households.ensurePersonal, {})).not.toBe(
+      householdId,
+    )
+    await expect(
+      t.mutation(internal.mcpOperations.logMeal, log),
+    ).rejects.toThrow('belongs to a different household')
+  })
+
   it('set_food_macros between preview and save cannot change the saved meal macros', async () => {
     const t = await setup()
     const personId = await insertPerson(t)

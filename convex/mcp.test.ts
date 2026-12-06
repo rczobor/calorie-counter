@@ -3112,7 +3112,7 @@ describe('MCP goal tools', () => {
     const own = await credential(t)
     const preview = async (input: Record<string, unknown>) =>
       call(t, own.token, 'preview_goal_change', {
-        input: { personId, effectiveDate: today, ...input },
+        input: { personId, effectiveDate: today, timeZone: 'UTC', ...input },
       })
     return { t, personId, own, preview }
   }
@@ -3139,6 +3139,56 @@ describe('MCP goal tools', () => {
       macroGoals: { proteinG: 140 },
       // A macro-only change adds no calorie goal history.
       history: [],
+    })
+  })
+
+  it('names a later start date before approval and keeps it on save and retry', async () => {
+    const { t, personId, own, preview } = await goalFixture()
+    const tomorrow = shiftDay(today, 1)
+    // A change the app dated tomorrow, where it already was.
+    await t.run(async (ctx) => {
+      const person = await ctx.db.get(personId)
+      await ctx.db.insert('personGoalHistory', {
+        householdId: person!.householdId,
+        ownerUserId: person!.ownerUserId,
+        personId,
+        effectiveDate: tomorrow,
+        goalKcal: 2000,
+        createdAt: Date.now(),
+      })
+    })
+    const previewed = await output(
+      await preview({ expectedEditRevision: 0, goalKcal: 1900 }),
+      goalChangePreview,
+    )
+    expect(previewed.warnings).toContainEqual(
+      expect.stringContaining(`applies from ${tomorrow}`),
+    )
+    const save = () =>
+      call(t, own.token, 'set_goal', { input: previewed.input })
+    const dates = { effectiveDate: today, calorieGoalFrom: tomorrow }
+    expect(await output(await save(), goalChangeResult)).toMatchObject({
+      change: 'updated',
+      ...dates,
+    })
+    expect(await output(await save(), goalChangeResult)).toMatchObject({
+      change: 'unchanged',
+      ...dates,
+    })
+    // Macro goals apply at once; the calorie goal keeps its later start.
+    const macros = await output(
+      await preview({ expectedEditRevision: 1, macroGoals: { proteinG: 120 } }),
+      goalChangePreview,
+    )
+    const saveMacros = () =>
+      call(t, own.token, 'set_goal', { input: macros.input })
+    expect(await output(await saveMacros(), goalChangeResult)).toMatchObject({
+      change: 'updated',
+      ...dates,
+    })
+    expect(await output(await saveMacros(), goalChangeResult)).toMatchObject({
+      change: 'unchanged',
+      ...dates,
     })
   })
 
@@ -3350,7 +3400,12 @@ describe('MCP goal tools', () => {
     await logFourWeeks(t, personId, 41.4)
     const previewed = await output(
       await call(t, own.token, 'preview_goal_change', {
-        input: { personId, expectedEditRevision: 0, effectiveDate: today },
+        input: {
+          personId,
+          expectedEditRevision: 0,
+          effectiveDate: today,
+          timeZone: 'UTC',
+        },
       }),
       goalChangePreview,
     )
@@ -3381,7 +3436,12 @@ describe('MCP goal tools', () => {
     })
     const previewed = await output(
       await call(t, own.token, 'preview_goal_change', {
-        input: { personId, expectedEditRevision: 0, effectiveDate: today },
+        input: {
+          personId,
+          expectedEditRevision: 0,
+          effectiveDate: today,
+          timeZone: 'UTC',
+        },
       }),
       goalChangePreview,
     )
@@ -3431,6 +3491,7 @@ describe('MCP goal tools', () => {
             personId,
             expectedEditRevision,
             effectiveDate: today,
+            timeZone: 'UTC',
             ...input,
           },
         }),
@@ -3494,7 +3555,17 @@ describe('MCP goal tools', () => {
           effectiveDate: shiftDay(today, -7),
         }),
       ),
-    ).toContain('Effective date must be today.')
+    ).toContain(`Effective date must be today, ${today} in the time zone UTC.`)
+    // Without a saved zone, a change must name one.
+    expect(
+      await error(
+        await preview({
+          expectedEditRevision: 0,
+          goalKcal: 1900,
+          timeZone: undefined,
+        }),
+      ),
+    ).toContain('Give timeZone')
     expect(
       await error(
         await preview({
@@ -3577,6 +3648,8 @@ describe('MCP goal tools', () => {
           expectedEditRevision: 0,
           goalKcal: 1900,
           effectiveDate: shiftDay(today, 1),
+          // The saved zone wins over one the caller names.
+          timeZone: 'Pacific/Kiritimati',
         }),
       ),
     ).toContain(

@@ -397,6 +397,44 @@ describe('household sharing', () => {
     ).toBe(versionBefore?.editRevision)
   })
 
+  it('keeps archiving and deleting a linked person to their member', async () => {
+    const { t, robi, viki, householdId } = await setupHousehold()
+    const personId = await robi.mutation(api.nutrition.createPerson, {
+      householdId,
+      name: 'Robi',
+      currentDailyGoalKcal: 2000,
+      effectiveDate: '2026-04-04',
+    })
+    await robi.mutation(api.nutrition.setPersonLinkedToMe, {
+      householdId,
+      personId,
+      linked: true,
+    })
+    const expectedEditRevision = await readEditRevision(t, personId)
+    await expect(
+      viki.mutation(api.nutrition.setPersonArchived, {
+        householdId,
+        personId,
+        expectedEditRevision,
+        archived: true,
+      }),
+    ).rejects.toThrow('Only the member linked to this person')
+    await expect(
+      viki.mutation(api.nutrition.deletePerson, {
+        householdId,
+        personId,
+        expectedEditRevision,
+      }),
+    ).rejects.toThrow('Only the member linked to this person')
+    await robi.mutation(api.nutrition.setPersonArchived, {
+      householdId,
+      personId,
+      expectedEditRevision,
+      archived: true,
+    })
+    expect((await t.run((ctx) => ctx.db.get(personId)))?.archived).toBe(true)
+  })
+
   it('saves a link with a new or edited person in one write', async () => {
     const { robi, viki, householdId } = await setupHousehold()
     const robiId = await robi.mutation(api.nutrition.createPerson, {
@@ -498,6 +536,13 @@ describe('household sharing', () => {
     await expect(
       viki.mutation(api.households.acceptInvitation, { token: expired }),
     ).rejects.toThrow('expired')
+    // An old `now` from the client doesn't reveal an expired invitation.
+    expect(
+      await viki.query(api.households.inspectInvitation, {
+        token: expired,
+        now: 0,
+      }),
+    ).toBeNull()
     vi.useRealTimers()
     const usable = await robi.mutation(api.households.invite, { householdId })
     await viki.mutation(api.households.acceptInvitation, { token: usable })
@@ -540,8 +585,15 @@ describe('household sharing', () => {
       memberId: creator._id,
       role: 'remove',
     })
-    await robi.mutation(api.households.ensurePersonal, {})
-    expect(await robi.query(api.households.list, {})).toEqual([])
+    // Bootstrap gives a new household of their own, never the one they left.
+    const personalId = await robi.mutation(api.households.ensurePersonal, {})
+    expect(personalId).not.toBe(householdId)
+    expect(await robi.query(api.households.list, {})).toEqual([
+      { _id: personalId, name: 'My household', role: 'admin' },
+    ])
+    expect(await robi.mutation(api.households.ensurePersonal, {})).toBe(
+      personalId,
+    )
     const token = await viki.mutation(api.households.invite, { householdId })
     expect(
       await robi.query(api.households.inspectInvitation, {
@@ -550,8 +602,85 @@ describe('household sharing', () => {
       }),
     ).toEqual({ householdId, name: 'My household' })
     await robi.mutation(api.households.acceptInvitation, { token })
+    expect(await robi.query(api.households.list, {})).toEqual(
+      expect.arrayContaining([
+        { _id: householdId, name: 'My household', role: 'member' },
+      ]),
+    )
+  })
+
+  it('repairs an account removed from its household before removal cleared the link', async () => {
+    const { t, robi, householdId } = await setupHousehold()
+    // The state removal left before it cleared personalOwnerUserId.
+    await t.run(async (ctx) => {
+      const household = await ctx.db.get(householdId)
+      const row = await ctx.db
+        .query('householdMembers')
+        .withIndex('by_userId_and_householdId', (q) =>
+          q
+            .eq('userId', household!.personalOwnerUserId!)
+            .eq('householdId', householdId),
+        )
+        .unique()
+      await ctx.db.delete(row!._id)
+    })
+    const personalId = await robi.mutation(api.households.ensurePersonal, {})
+    expect(personalId).not.toBe(householdId)
+    expect(
+      (await t.run((ctx) => ctx.db.get(householdId)))?.personalOwnerUserId,
+    ).toBeUndefined()
+  })
+
+  it('gives a creator removed by another admin a new household of their own', async () => {
+    const { t, robi, viki, householdId } = await setupHousehold()
+    const members = await robi.query(api.households.members, { householdId })
+    await robi.mutation(api.households.updateMember, {
+      householdId,
+      memberId: members.find((row) => !row.isYou)!._id,
+      role: 'admin',
+    })
+    await viki.mutation(api.households.updateMember, {
+      householdId,
+      memberId: members.find((row) => row.isYou)!._id,
+      role: 'remove',
+    })
+    expect(
+      (await t.run((ctx) => ctx.db.get(householdId)))?.personalOwnerUserId,
+    ).toBeUndefined()
+    const personalId = await robi.mutation(api.households.ensurePersonal, {})
+    expect(personalId).not.toBe(householdId)
+    await expect(
+      robi.query(api.households.members, { householdId }),
+    ).rejects.toThrow('access denied')
+  })
+
+  it('makes no new household for a creator who leaves theirs for another', async () => {
+    const { robi, viki, householdId } = await setupHousehold()
+    const vikiHouseholdId = await viki.mutation(
+      api.households.ensurePersonal,
+      {},
+    )
+    await robi.mutation(api.households.acceptInvitation, {
+      token: await viki.mutation(api.households.invite, {
+        householdId: vikiHouseholdId,
+      }),
+    })
+    const members = await robi.query(api.households.members, { householdId })
+    await robi.mutation(api.households.updateMember, {
+      householdId,
+      memberId: members.find((row) => !row.isYou)!._id,
+      role: 'admin',
+    })
+    await robi.mutation(api.households.updateMember, {
+      householdId,
+      memberId: members.find((row) => row.isYou)!._id,
+      role: 'remove',
+    })
+    expect(await robi.mutation(api.households.ensurePersonal, {})).toBe(
+      vikiHouseholdId,
+    )
     expect(await robi.query(api.households.list, {})).toEqual([
-      { _id: householdId, name: 'My household', role: 'member' },
+      expect.objectContaining({ _id: vikiHouseholdId }),
     ])
   })
 

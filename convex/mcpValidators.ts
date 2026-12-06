@@ -876,6 +876,8 @@ export const goalChangeInput = v.object({
   personId: v.id('people'),
   expectedEditRevision: v.number(),
   effectiveDate: v.string(),
+  // IANA zone for effectiveDate; required when none is saved.
+  timeZone: v.optional(v.string()),
   goalKcal: v.optional(v.number()),
   energyProfile: v.optional(energyProfileValidator),
   // Omitted keeps the saved plan; null clears it.
@@ -922,6 +924,8 @@ export const goalChangeResult = v.object({
   current: goalState,
   editRevision: v.number(),
   effectiveDate: v.string(),
+  // Present when another change already dated the calorie goal later.
+  calorieGoalFrom: v.optional(v.string()),
   path: v.string(),
   url: v.string(),
 })

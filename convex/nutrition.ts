@@ -1,5 +1,6 @@
 import {
   mutation,
+  type DatabaseReader,
   type DatabaseWriter,
   type MutationCtx,
 } from './_generated/server'
@@ -63,7 +64,7 @@ import {
   normalizeRequiredText,
   type NutritionUnit,
 } from './lib/validation'
-import { assertCanChangeGoal } from './lib/personPrivacy'
+import { assertCanArchive, assertCanChangeGoal } from './lib/personPrivacy'
 import { weightEntriesForPerson } from './weight'
 import {
   energyPlanProblem,
@@ -2062,7 +2063,7 @@ export function calculateDailySummaryChange(
 // Recomputes a day's summary from its meals instead of applying deltas, so
 // float error never accumulates and the summary is always a pure function of
 // the day's non-archived meals. Call it after the meal writes.
-async function refreshDailySummary(
+export async function refreshDailySummary(
   db: DatabaseWriter,
   owner: AuthenticatedOwner,
   key: { personId: Id<'people'>; eatenOn: string },
@@ -2404,21 +2405,63 @@ export async function updatePersonForOwner(
     }
   }
   await ctx.db.patch(args.personId, personPatch)
-  if (goalChanged && args.goalKcal !== undefined) {
-    await ctx.db.insert('personGoalHistory', {
-      ...ownerFields(owner),
-      personId: args.personId,
+  if (goalChanged && args.goalKcal !== undefined)
+    await recordGoalChange(ctx, owner, args.personId, {
       effectiveDate,
       goalKcal: args.goalKcal,
-      reason: normalizeOptionalText(
-        args.reason,
-        'Goal reason',
-        MAX_DESCRIPTION_LENGTH,
-      ),
-      createdAt: Date.now(),
+      reason: args.reason,
     })
-  }
   return { previous: person, editRevision: personPatch.editRevision ?? 0 }
+}
+
+/**
+ * The date a calorie goal change dated `effectiveDate` applies from: that
+ * date, or the person's latest goal date when it is later. "Today" differs by
+ * up to a day across time zones, so the app and an assistant can date two
+ * changes out of order; this keeps the newest change the newest row, so it
+ * stays the current goal, and leaves the goals of earlier days alone.
+ */
+export async function goalStartDate(
+  db: DatabaseReader,
+  owner: AuthenticatedOwner,
+  personId: Id<'people'>,
+  effectiveDate: string,
+) {
+  const latest = await db
+    .query('personGoalHistory')
+    .withIndex('by_householdId_and_personId_and_effectiveDate', (q) =>
+      q.eq('householdId', owner.householdId).eq('personId', personId),
+    )
+    .order('desc')
+    .first()
+  return latest && latest.effectiveDate > effectiveDate
+    ? latest.effectiveDate
+    : effectiveDate
+}
+
+async function recordGoalChange(
+  ctx: MutationCtx,
+  owner: AuthenticatedOwner,
+  personId: Id<'people'>,
+  change: { effectiveDate: string; goalKcal: number; reason?: string },
+) {
+  await ctx.db.insert('personGoalHistory', {
+    ...ownerFields(owner),
+    personId,
+    effectiveDate: await goalStartDate(
+      ctx.db,
+      owner,
+      personId,
+      change.effectiveDate,
+    ),
+    goalKcal: change.goalKcal,
+    reason: normalizeOptionalText(
+      change.reason,
+      'Goal reason',
+      MAX_DESCRIPTION_LENGTH,
+    ),
+    createdAt: Date.now(),
+  })
 }
 
 export const updatePerson = mutation({
@@ -2461,22 +2504,18 @@ export const updatePersonGoal = mutation({
       return
     }
     assertCanChangeGoal(person, owner)
-    const now = Date.now()
+    const effectiveDate = normalizeTodayDate(
+      args.effectiveDate,
+      'Effective date',
+    )
     await ctx.db.patch(args.personId, {
       currentDailyGoalKcal: args.goalKcal,
       editRevision: nextEditRevision(person, 'Person'),
     })
-    await ctx.db.insert('personGoalHistory', {
-      ...ownerFields(owner),
-      personId: args.personId,
-      effectiveDate: normalizeTodayDate(args.effectiveDate, 'Effective date'),
+    await recordGoalChange(ctx, owner, args.personId, {
+      effectiveDate,
       goalKcal: args.goalKcal,
-      reason: normalizeOptionalText(
-        args.reason,
-        'Goal reason',
-        MAX_DESCRIPTION_LENGTH,
-      ),
-      createdAt: now,
+      reason: args.reason,
     })
   },
 })
@@ -2500,6 +2539,7 @@ export const setPersonArchived = mutation({
     if (person.archived === args.archived) {
       return
     }
+    assertCanArchive(person, owner)
     await ctx.db.patch(args.personId, {
       archived: args.archived,
       editRevision: nextEditRevision(person, 'Person'),
@@ -2568,6 +2608,7 @@ export const deletePerson = mutation({
       'Person not found.',
     )
     assertExpectedEditRevision(person, args.expectedEditRevision, 'Person')
+    assertCanArchive(person, owner)
     const [mealRefs, cookingRefs, weightRefs] = await Promise.all([
       ctx.db
         .query('meals')

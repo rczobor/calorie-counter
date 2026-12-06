@@ -688,7 +688,8 @@ function PeopleContent() {
               </section>
             </fieldset>
             <SheetFooter>
-              {live ? (
+              {/* Only the linked member archives or deletes their person. */}
+              {live && live.linkedAccount !== 'other' ? (
                 <ArchiveActions
                   name={live.name}
                   archived={live.archived}
