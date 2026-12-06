@@ -150,4 +150,25 @@ describe('launch cache', () => {
     expect(cache.launchOwner()).toBe('user-2')
     expect(cache.peekLaunch(key)).toEqual([])
   })
+
+  it('forgets the copy only when the signed-in user leaves', async () => {
+    const cache = await launch()
+    cache.beginLaunchSession('user-1')
+    cache.recordLaunch(cache.launchKey(api.households.list, {})!, [])
+    leavePage()
+    let emit: (resources: { user?: { id: string } | null }) => void = () => {}
+    cache.forgetLaunchWhenUserLeaves((listener) => {
+      emit = listener
+      return () => {}
+    })
+    // Loading and signing in, then the same user again, keep it.
+    emit({ user: undefined })
+    emit({ user: null })
+    emit({ user: { id: 'user-1' } })
+    emit({ user: { id: 'user-1' } })
+    expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull()
+    emit({ user: undefined })
+    leavePage()
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+  })
 })

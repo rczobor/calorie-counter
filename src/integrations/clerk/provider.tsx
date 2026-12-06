@@ -1,4 +1,4 @@
-import { useAuth } from '@clerk/react'
+import { useAuth, useClerk } from '@clerk/react'
 import { InternalClerkProvider as ClerkProvider } from '@clerk/react/internal'
 import type { huHU } from '@clerk/localizations/hu-HU'
 import { useEffect, useState } from 'react'
@@ -8,7 +8,10 @@ import {
   sharedClerkUiUrl,
 } from './config'
 import { DraftPersistenceIdentityProvider } from '@/features/cooking/draft-persistence-identity'
-import { forgetLaunch } from '@/features/launch/launch-cache'
+import {
+  forgetLaunch,
+  forgetLaunchWhenUserLeaves,
+} from '@/features/launch/launch-cache'
 import { useLocale } from '@/i18n/locale'
 import { isE2eMockMode } from '@/testing/e2e/config'
 
@@ -87,12 +90,19 @@ function ClerkDraftPersistenceIdentity({
   children: React.ReactNode
 }) {
   const { isLoaded, userId } = useAuth()
+  const clerk = useClerk()
   // Public pages skip the session gate, so signing out on one, or in another
   // tab while this one shows one, must still drop the device copy before this
   // tab saves it back when hidden.
   useEffect(() => {
     if (isLoaded && !userId) forgetLaunch()
   }, [isLoaded, userId])
+  // Signing out here reloads the page before useAuth reports nobody, so the
+  // copy goes as soon as Clerk clears the user.
+  useEffect(
+    () => forgetLaunchWhenUserLeaves((listener) => clerk.addListener(listener)),
+    [clerk],
+  )
   return (
     <DraftPersistenceIdentityProvider
       value={{ isLoaded, userId: userId ?? null }}

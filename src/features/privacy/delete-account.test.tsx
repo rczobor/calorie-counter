@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DeleteAccount } from './delete-account'
+import { DraftPersistenceIdentityProvider } from '@/features/cooking/draft-persistence-identity'
 
 const { deleteAccount, removeUser, signOut, toast, clerk } = vi.hoisted(() => {
   const removeUser = vi.fn()
@@ -36,8 +37,12 @@ afterEach(() => {
   clerk.user = { delete: removeUser }
 })
 
-async function confirmDeletion() {
-  render(<DeleteAccount />)
+async function confirmDeletion(userId = 'user_1') {
+  render(
+    <DraftPersistenceIdentityProvider value={{ isLoaded: true, userId }}>
+      <DeleteAccount />
+    </DraftPersistenceIdentityProvider>,
+  )
   fireEvent.click(screen.getByRole('button', { name: 'Delete account' }))
   const dialog = await screen.findByRole('alertdialog')
   expect(dialog.textContent).toContain('Households you share keep their data')
@@ -59,6 +64,24 @@ describe('account deletion', () => {
       removeUser.mock.invocationCallOrder[0],
     )
     expect(signOut).toHaveBeenCalled()
+  })
+
+  it('leaves nothing of the deleted account on the device', async () => {
+    localStorage.setItem('calorie-counter:launch', '{"user":"user_1"}')
+    const drafts = 'calorie-counter:cooking-drafts:'
+    for (const owner of ['user_1', 'user_1:home', 'user_1:work', 'user_10'])
+      localStorage.setItem(drafts + owner, '{}')
+    deleteAccount.mockResolvedValue(null)
+    removeUser.mockResolvedValue(undefined)
+    signOut.mockResolvedValue(undefined)
+    // Settings sits inside a household.
+    await confirmDeletion('user_1:home')
+    await waitFor(() => expect(signOut).toHaveBeenCalled())
+    expect(localStorage.getItem('calorie-counter:launch')).toBeNull()
+    expect(
+      Object.keys(localStorage).filter((key) => key.startsWith(drafts)),
+    ).toEqual([drafts + 'user_10'])
+    localStorage.clear()
   })
 
   it('signs out and says how to remove a sign-in that could not be deleted', async () => {

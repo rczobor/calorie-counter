@@ -196,6 +196,24 @@ export function whenLaunchSession() {
   })
 }
 
+/**
+ * Drops the copy the moment the signed-in user goes away. Clerk signs out by
+ * clearing the user, then reloads the page without ever reporting "signed
+ * out", so waiting for that report would leave the copy, which the page's
+ * pagehide save writes back, for whoever opens the app next.
+ */
+export function forgetLaunchWhenUserLeaves(
+  addListener: (
+    listener: (resources: { user?: { id: string } | null }) => void,
+  ) => () => void,
+) {
+  let signedIn: string | undefined
+  return addListener(({ user }) => {
+    if (signedIn !== undefined && user?.id !== signedIn) forgetLaunch()
+    signedIn = user?.id
+  })
+}
+
 /** Drops the copy: on sign-out, or when another account signs in. */
 export function forgetLaunch() {
   clearTimeout(saveTimer)
