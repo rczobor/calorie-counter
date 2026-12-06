@@ -791,9 +791,11 @@ describe('Meal editor', () => {
     })
   })
 
-  it('says in the footer where the meal leaves the day, counting an edited meal once', () => {
-    // The line as it reads: the balance, then that it is after this meal.
-    const afterMeal = () => screen.getByText(/after this/).textContent
+  it('says in the footer where the day stands, then where the meal leaves it, counting an edited meal once', () => {
+    // The line above the total, as it reads.
+    const dayLine = () =>
+      screen.getByText('Meal total:').closest('p')?.previousElementSibling
+        ?.textContent
     const quickAdd = (name: string, calories: string) => {
       openQuickCalories()
       fireEvent.change(screen.getByLabelText('Quick add name'), {
@@ -806,13 +808,14 @@ describe('Meal editor', () => {
     }
     mockDayRemaining = 500
     const view = renderMealsRoute()
-    expect(afterMeal()).toBe('500 kcal left after this')
+    // No food yet: the day as Today says it, with nothing to be "after".
+    expect(dayLine()).toBe('500 kcal left')
     quickAdd('Banana', '105')
-    expect(afterMeal()).toBe('395 kcal left after this')
+    expect(dayLine()).toBe('395 kcal left after this')
     quickAdd('Bagel', '395')
-    expect(afterMeal()).toBe('Goal reached after this')
+    expect(dayLine()).toBe('Goal reached after this')
     quickAdd('Latte', '64')
-    expect(afterMeal()).toBe('+64 kcal over after this')
+    expect(dayLine()).toBe('+64 kcal over after this')
     view.unmount()
     window.sessionStorage.clear()
 
@@ -833,9 +836,13 @@ describe('Meal editor', () => {
     ]
     mockDayRemaining = -50
     render(<MealEditor mealId={meal._id} initialDate="2026-04-04" />)
-    expect(afterMeal()).toBe('+50 kcal over after this')
+    expect(dayLine()).toBe('+50 kcal over after this')
+    quickAdd('Jam', '30')
+    expect(dayLine()).toBe('+80 kcal over after this')
+    // Emptied, it changes nothing yet: the day still counts the saved meal.
     fireEvent.click(screen.getByRole('button', { name: 'Remove Toast' }))
-    expect(afterMeal()).toBe('150 kcal left after this')
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Jam' }))
+    expect(dayLine()).toBe('+50 kcal over')
   })
 
   it('arrives on the food tapped in an opened meal, and keeps no draft until it changes', () => {

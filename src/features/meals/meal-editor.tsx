@@ -1196,19 +1196,26 @@ function MealEditorContent({
     JSON.stringify(mealItems) === loadedItems
   const serializedDraft =
     hasDraft && !isUntouchedEdit ? JSON.stringify({ version: 1, draft }) : null
-  // What the day has left once this meal is saved. An edited meal already
-  // counts towards its own day, so its saved total comes off first. An
-  // archived meal counts towards no day, and a meal that no longer exists has
-  // no saved total to take off.
+  // What the day has left: as Today says it while the meal has no food, then
+  // once this meal is saved. An edited meal already counts towards its own
+  // day, so its saved total comes off first. An archived meal counts towards
+  // no day, and a meal that no longer exists has no saved total to take off.
   const editedMealOnDay =
     loadedMeal?.meal.personId === effectiveSelectedPersonId &&
     loadedMeal.meal.eatenOn === mealDate
       ? loadedMeal.meal.totalCalories
       : 0
-  const remainingAfterMeal =
-    day && !loadedMeal?.meal.archived && (!editingMealId || loadedMeal)
-      ? day.remainingCalories + editedMealOnDay - draftCalories
-      : undefined
+  const dayBalance =
+    day && !loadedMeal?.meal.archived && isEditingMealHydrated ? (
+      <Balance
+        remaining={
+          mealItems.length > 0
+            ? day.remainingCalories + editedMealOnDay - draftCalories
+            : day.remainingCalories
+        }
+        className="type-subhead items-baseline [&>svg]:self-center"
+      />
+    ) : null
   const canPersistDraft = !editingMealId || hydratedMealId === editingMealId
 
   useEffect(() => {
@@ -1909,19 +1916,15 @@ function MealEditorContent({
           ) : null}
 
           {/* A translucent toolbar: content scrolls under it, blurred. Where
-              the meal leaves the day has a line of its own above the total:
-              beside Save, the Hungarian wording has no room on a phone. */}
+              the day stands, and once the meal has a food where the meal
+              leaves it, has a line of its own above the total: beside Save,
+              the Hungarian wording has no room on a phone. */}
           <div className="sticky bottom-0 z-10 -mx-4 mt-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t bg-background/85 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-xl [@media(prefers-reduced-transparency:reduce)]:bg-background">
             {/* Keeps its line while the day loads, so nothing moves. */}
             <p className="min-h-5 basis-full type-footnote text-muted-foreground">
-              {remainingAfterMeal === undefined
-                ? null
-                : t.afterThisMeal(
-                    <Balance
-                      remaining={remainingAfterMeal}
-                      className="type-subhead items-baseline [&>svg]:self-center"
-                    />,
-                  )}
+              {dayBalance && mealItems.length > 0
+                ? t.afterThisMeal(dayBalance)
+                : dayBalance}
             </p>
             <p>
               <span className="sr-only">{t.mealTotal}: </span>
