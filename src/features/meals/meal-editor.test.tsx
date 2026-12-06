@@ -44,6 +44,8 @@ let mockMealDetailItems: Doc<'mealItems'>[] = []
 let isMealDetailLoading = false
 let isMealDetailMissing = false
 let mockPointLoadedIngredient: Doc<'ingredients'> | null = null
+// What the server's ingredient search finds beyond the loaded pages.
+let mockSearchedIngredients: Doc<'ingredients'>[] = []
 let mockPointLoadedCookSession: Doc<'cookSessions'> | null = null
 let mockPointLoadedCookedFoodDetail: {
   cookedFood: Doc<'cookedFoods'>
@@ -120,6 +122,7 @@ beforeEach(() => {
   isMealDetailLoading = false
   isMealDetailMissing = false
   mockPointLoadedIngredient = null
+  mockSearchedIngredients = []
   mockPointLoadedCookSession = null
   mockPointLoadedCookedFoodDetail = null
   mockPaginatedStatuses = {}
@@ -1112,7 +1115,7 @@ describe('Meal editor', () => {
     expect(results()).toHaveLength(8)
   })
 
-  it('exposes load-more controls for every paginated dashboard dataset', () => {
+  it('pages people, and searches foods on the server instead of loaded pages', () => {
     mockMealDashboardData = createDashboardFixture({
       ingredients: [createIngredientDoc('ingredient-1', 'Rice')],
       cookSessions: [createCookSessionDoc('session-1', 'Sunday prep')],
@@ -1132,19 +1135,51 @@ describe('Meal editor', () => {
     renderMealsRoute()
 
     fireEvent.click(screen.getByRole('button', { name: 'Load more people' }))
-    // Search covers loaded foods only, so one control pages every source.
-    expect(
-      screen.getByText(/Search covers the foods loaded so far/),
-    ).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Load more' }))
+    expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull()
+    expect(mockLoadMore.mock.calls).toEqual([['people:list', 20]])
+  })
 
-    expect(mockLoadMore.mock.calls).toEqual([
-      ['people:list', 20],
-      ['catalog:listIngredients', 20],
-      ['cooking:listCookedFoods', 50],
-      ['savedFoods:listTemplates', 50],
-      ['cooking:listSessions', 50],
-    ])
+  it('finds and adds a food beyond the loaded pages through server search', async () => {
+    mockMealDashboardData = createDashboardFixture({
+      ingredients: [createIngredientDoc('ingredient-1', 'Rice')],
+    })
+    mockSearchedIngredients = [
+      createIngredientDoc('ingredient-far', 'Zucchini', { kcalPer100: 17 }),
+    ]
+    const mutations = configureMutationMocks()
+    renderMealsRoute()
+
+    searchFoods('zucc')
+    expect(mockUseQuery).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        archived: false,
+        kcalBasisUnit: 'g',
+        search: 'zucc',
+      }),
+    )
+    pickResult(/^Zucchini/)
+    fireEvent.change(screen.getByLabelText('Ingredient grams'), {
+      target: { value: '200' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    expect(mealItemText('Zucchini')).toContain('34 kcal')
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: /save meal \(1 food\)/i }),
+      )
+    })
+    expect(mutations.createMeal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        items: [
+          expect.objectContaining({
+            sourceType: 'ingredient',
+            ingredientId: 'ingredient-far',
+            consumedWeightGrams: 200,
+          }),
+        ],
+      }),
+    )
   })
 
   it('adds every food from a frozen meal template, names the meal after it and keeps sources through corrections', async () => {
@@ -1317,6 +1352,9 @@ function resolveQuery(reference: unknown, args: unknown) {
   if (functionName === 'aiMealDraft:isEnabled') return mockAiEnabled
   if (functionName === 'catalog:getIngredient') {
     return mockPointLoadedIngredient
+  }
+  if (functionName === 'catalog:searchIngredients') {
+    return mockSearchedIngredients
   }
   if (functionName === 'cooking:getSession') {
     return (

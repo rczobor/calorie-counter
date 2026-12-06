@@ -64,6 +64,23 @@ type SearchResult =
   | { kind: 'ingredient'; ingredient: Ingredient }
 
 const RESULT_LIMIT = 8
+// The server's limit for a search term.
+const SEARCH_MAX_LENGTH = 100
+
+/**
+ * The latest rows, kept while the next answer loads so results don't blink.
+ * Compared by ids, since a list can arrive as a new array on every render.
+ */
+function useKept<T extends { _id: string }>(rows: T[] | undefined) {
+  const key = rows?.map((row) => row._id).join()
+  const [kept, setKept] = useState<{ key?: string; rows?: T[] }>({})
+  if (rows && key !== kept.key) setKept({ key, rows })
+  return rows ?? kept.rows
+}
+
+function withoutRepeats<T extends { _id: string }>(rows: T[]) {
+  return [...new Map(rows.map((row) => [row._id, row])).values()]
+}
 const PAGE_SIZE = 50
 
 function isFrozen(item: TemplateItem): item is FrozenTemplateItem {
@@ -401,6 +418,50 @@ function MealEditorContent({
     { archived: false },
     { initialNumItems: PAGE_SIZE },
   )
+  // Search reaches the whole catalog through the server; the loaded pages
+  // still match by part of a word, or a brand, while it answers.
+  const searchTerm = query.trim().slice(0, SEARCH_MAX_LENGTH)
+  const searchedIngredients = useKept(
+    useQuery(
+      api.catalog.searchIngredients,
+      searchTerm
+        ? { archived: false, kcalBasisUnit: 'g', search: searchTerm }
+        : 'skip',
+    ),
+  )
+  const searchedCookedFoods = useKept(
+    useQuery(
+      api.cooking.searchCookedFoods,
+      searchTerm ? { archived: false, search: searchTerm } : 'skip',
+    ),
+  )
+  const templateSearch = usePaginatedQuery(
+    api.savedFoods.listTemplates,
+    searchTerm ? { search: searchTerm } : 'skip',
+    { initialNumItems: PAGE_SIZE },
+  )
+  const searchedTemplates = useKept(
+    searchTerm && templateSearch.status !== 'LoadingFirstPage'
+      ? templateSearch.results
+      : undefined,
+  )
+  const catalogIngredients = useMemo(
+    () => withoutRepeats([...ingredients, ...(searchedIngredients ?? [])]),
+    [ingredients, searchedIngredients],
+  )
+  const cookedFoods = useMemo(
+    () =>
+      withoutRepeats([
+        ...cookedFoodsQuery.results,
+        ...(searchedCookedFoods ?? []),
+      ]),
+    [cookedFoodsQuery.results, searchedCookedFoods],
+  )
+  const templates = useMemo(
+    () =>
+      withoutRepeats([...templatesQuery.results, ...(searchedTemplates ?? [])]),
+    [templatesQuery.results, searchedTemplates],
+  )
   const cookedAtBySession = new Map(
     cookSessionsQuery.results.map((session) => [session._id, session.cookedAt]),
   )
@@ -429,16 +490,16 @@ function MealEditorContent({
   const pointLoadedIngredient = useQuery(
     api.catalog.getIngredient,
     itemIngredientId &&
-      !ingredients.some((ingredient) => ingredient._id === itemIngredientId)
+      !catalogIngredients.some(
+        (ingredient) => ingredient._id === itemIngredientId,
+      )
       ? { ingredientId: itemIngredientId }
       : 'skip',
   )
   const pointLoadedCookedFoodDetail = useQuery(
     api.cooking.getCookedFoodDetail,
     itemCookedFoodId &&
-      !cookedFoodsQuery.results.some(
-        (cookedFood) => cookedFood._id === itemCookedFoodId,
-      )
+      !cookedFoods.some((cookedFood) => cookedFood._id === itemCookedFoodId)
       ? { cookedFoodId: itemCookedFoodId }
       : 'skip',
   )
@@ -464,28 +525,24 @@ function MealEditorContent({
       ((!pointLoadedIngredient.archived &&
         pointLoadedIngredient.kcalBasisUnit === 'g') ||
         Boolean(stableHistoricalIngredientItem)) &&
-      !ingredients.some(
+      !catalogIngredients.some(
         (ingredient) => ingredient._id === pointLoadedIngredient._id,
       )
-        ? [...ingredients, pointLoadedIngredient]
-        : ingredients,
-    [ingredients, pointLoadedIngredient, stableHistoricalIngredientItem],
+        ? [...catalogIngredients, pointLoadedIngredient]
+        : catalogIngredients,
+    [catalogIngredients, pointLoadedIngredient, stableHistoricalIngredientItem],
   )
   const selectableCookedFoods = useMemo(() => {
     const restoredCookedFood = pointLoadedCookedFoodDetail?.cookedFood
     return restoredCookedFood &&
       (!restoredCookedFood.archived ||
         Boolean(stableHistoricalCookedFoodItem)) &&
-      !cookedFoodsQuery.results.some(
+      !cookedFoods.some(
         (cookedFood) => cookedFood._id === restoredCookedFood._id,
       )
-      ? [restoredCookedFood, ...cookedFoodsQuery.results]
-      : cookedFoodsQuery.results
-  }, [
-    cookedFoodsQuery.results,
-    pointLoadedCookedFoodDetail,
-    stableHistoricalCookedFoodItem,
-  ])
+      ? [restoredCookedFood, ...cookedFoods]
+      : cookedFoods
+  }, [cookedFoods, pointLoadedCookedFoodDetail, stableHistoricalCookedFoodItem])
   const ingredientById = useMemo(
     () => new Map(selectableIngredients.map((item) => [item._id, item])),
     [selectableIngredients],
@@ -496,7 +553,7 @@ function MealEditorContent({
   )
   const usableTemplates = useMemo(
     () =>
-      templatesQuery.results.flatMap((template) => {
+      templates.flatMap((template) => {
         const items = template.items.filter(isFrozen)
         return items.length > 0 && items.length === template.items.length
           ? [
@@ -511,7 +568,7 @@ function MealEditorContent({
             ]
           : []
       }),
-    [templatesQuery.results],
+    [templates],
   )
   const getDraftItemCalories = (item: DraftMealItem) => {
     if (item.sourceType === 'ingredient') {
@@ -1593,30 +1650,6 @@ function MealEditorContent({
                     ) : null}
                   </>
                 )}
-                {paging.ingredients.canLoadMore ||
-                cookedFoodsQuery.status === 'CanLoadMore' ||
-                templatesQuery.status === 'CanLoadMore' ||
-                cookSessionsQuery.status === 'CanLoadMore' ? (
-                  <p className="mt-2 px-4 type-footnote text-muted-foreground">
-                    {t.searchCoversLoaded}{' '}
-                    <button
-                      type="button"
-                      className="font-medium text-foreground underline underline-offset-4"
-                      onClick={() => {
-                        if (paging.ingredients.canLoadMore)
-                          paging.ingredients.loadMore()
-                        if (cookedFoodsQuery.status === 'CanLoadMore')
-                          cookedFoodsQuery.loadMore(PAGE_SIZE)
-                        if (templatesQuery.status === 'CanLoadMore')
-                          templatesQuery.loadMore(PAGE_SIZE)
-                        if (cookSessionsQuery.status === 'CanLoadMore')
-                          cookSessionsQuery.loadMore(PAGE_SIZE)
-                      }}
-                    >
-                      {t.loadMore}
-                    </button>
-                  </p>
-                ) : null}
               </div>
             )}
 
