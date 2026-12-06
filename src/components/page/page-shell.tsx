@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react'
 
+import { DaySky } from '@/features/sky/day-sky'
 import { cn } from '@/lib/utils'
 
 // The body already paints the page colour; the page stays clear so the
-// seasonal snow behind it shows through.
-const SHELL_BACKGROUND_CLASS = 'flex-1'
+// sky and the seasonal snow behind it show through. The sky is as wide as
+// the window, scrollbar included, so the page clips it sideways.
+const SHELL_BACKGROUND_CLASS = 'flex-1 overflow-x-clip'
 
 const WIDTH_CLASS_MAP = {
   '6xl': 'max-w-6xl',
@@ -22,6 +24,10 @@ type PageShellProps = {
   children: ReactNode
   contentClassName?: string
   headerClassName?: string
+  /** Extra classes for the sky behind the title, e.g. where its horizon lies. */
+  skyClassName?: string
+  /** Scenery hung from the top of the page, over the sky. */
+  skyDecoration?: ReactNode
 }
 
 export function PageShell({
@@ -33,6 +39,8 @@ export function PageShell({
   children,
   contentClassName,
   headerClassName,
+  skyClassName,
+  skyDecoration,
 }: PageShellProps) {
   return (
     <main className={SHELL_BACKGROUND_CLASS}>
@@ -44,23 +52,28 @@ export function PageShell({
           contentClassName,
         )}
       >
-        {breadcrumbs}
-        <div
-          className={cn(
-            'flex flex-wrap items-center justify-between gap-3',
-            headerClassName,
-          )}
-        >
-          {header ?? (
-            <div>
-              <h1 className="type-large-title text-foreground">{title}</h1>
-              {subtitle ? (
-                <p className="mt-1 type-subhead text-muted-foreground">
-                  {subtitle}
-                </p>
-              ) : null}
-            </div>
-          )}
+        {skyDecoration}
+        {/* The back link and the title sit on the sky. */}
+        <div className="sky-ink relative">
+          <DaySky className={skyClassName} />
+          {breadcrumbs}
+          <div
+            className={cn(
+              'flex flex-wrap items-center justify-between gap-3',
+              headerClassName,
+            )}
+          >
+            {header ?? (
+              <div>
+                <h1 className="type-large-title text-foreground">{title}</h1>
+                {subtitle ? (
+                  <p className="mt-1 type-subhead text-muted-foreground">
+                    {subtitle}
+                  </p>
+                ) : null}
+              </div>
+            )}
+          </div>
         </div>
 
         {children}

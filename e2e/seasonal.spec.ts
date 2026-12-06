@@ -45,18 +45,18 @@ test('the printed page has a readable title and no scenery', async ({
   page,
 }) => {
   await page.emulateMedia({ media: 'print' })
-  const title = page.locator('h1.on-winter-sky')
+  const title = page.locator('.sky-ink h1')
   const color = await title.evaluate((h1) => getComputedStyle(h1).color)
   // Not the white it wears on the sky.
   expect(color).not.toMatch(/oklch\(0\.98/)
-  for (const scenery of ['.winter-sky', '.string-lights', '.christmas-tree'])
+  for (const scenery of ['.day-sky', '.string-lights', '.christmas-tree'])
     for (const element of await page.locator(scenery).all())
       await expect(element).toBeHidden()
 })
 
 test('focus rings stay light on the night sky', async ({ page }) => {
   for (const control of [
-    page.locator('h1.on-winter-sky button'),
+    page.locator('.sky-ink h1 button'),
     page.getByRole('button', { name: 'Previous day' }),
   ]) {
     await control.focus()

@@ -296,6 +296,8 @@ function HistoryPageContent() {
   return (
     <PageShell
       contentClassName="max-w-3xl"
+      // The person picker sits where the sun would be.
+      skyClassName="sky-history"
       header={
         <>
           <h1 className="type-large-title text-foreground">{t.title}</h1>
