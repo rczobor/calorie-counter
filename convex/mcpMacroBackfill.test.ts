@@ -52,13 +52,16 @@ async function sha256(value: string) {
     '',
   )
 }
-async function credential(t: Test) {
+async function credential(
+  t: Test,
+  scopes = ['nutrition:read', 'meals:write', 'cooking:write'],
+) {
   const token = `test-${crypto.randomUUID()}`
   await acceptPrivacyNotice(t, TEST_TOKEN_IDENTIFIER)
   await t.mutation(components.mcp.grants.createApiKey, {
     userId: TEST_TOKEN_IDENTIFIER,
     name: 'Test assistant',
-    scopes: ['nutrition:read', 'meals:write', 'cooking:write'],
+    scopes,
     resource: 'https://mcp.example.test/mcp',
     hash: await sha256(token),
   })
@@ -252,6 +255,19 @@ describe('cooked-batch macros', () => {
       before: null,
       warnings: [],
     })
+    // A connection without the cooking permission cannot change a batch.
+    const mealsOnly = await credential(t, ['nutrition:read', 'meals:write'])
+    expect(
+      await (
+        await call(t, mealsOnly, 'set_food_macros', { input: preview.input })
+      ).json(),
+    ).toMatchObject({
+      result: {
+        isError: true,
+        content: [{ text: expect.stringContaining('permission') }],
+      },
+    })
+    expect((await read(t, chiliId))?.macros).toBeUndefined()
     await output(
       await call(t, token, 'set_food_macros', { input: preview.input }),
       foodMacrosResult,

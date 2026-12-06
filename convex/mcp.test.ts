@@ -2064,6 +2064,52 @@ describe('MCP upgrade compatibility', () => {
 })
 
 describe('MCP conversation regressions', () => {
+  it('keeps explicitOnly on the person the user chose it for', async () => {
+    const t = setup()
+    const personId = await insertPerson(t)
+    const otherId = await insertPerson(t, { name: 'Bob' })
+    const householdId = await asTestUser(t).mutation(
+      api.households.ensurePersonal,
+      {},
+    )
+    const own = await credential(t)
+    const preferences = {
+      householdId,
+      personId,
+      timeZone: 'Europe/Budapest',
+      confirmationMode: 'explicitOnly' as const,
+    }
+    await asTestUser(t).mutation(api.mcpPreferences.update, { preferences })
+    expect(
+      await (
+        await call(t, own.token, 'set_logging_preferences', {
+          preferences: { ...preferences, personId: otherId },
+        })
+      ).json(),
+    ).toMatchObject({
+      result: {
+        isError: true,
+        content: [
+          { text: expect.stringContaining('move it to another household') },
+        ],
+      },
+    })
+    const saved = await t.run((ctx) => ctx.db.query('mcpPreferences').unique())
+    expect(saved).toMatchObject({ personId, confirmationMode: 'explicitOnly' })
+    // The same person in another time zone keeps it.
+    const moved = await output(
+      await call(t, own.token, 'set_logging_preferences', {
+        preferences: { ...preferences, timeZone: 'America/New_York' },
+      }),
+      v.object({ context: v.union(loggingContext, v.null()) }),
+    )
+    expect(moved.context).toMatchObject({
+      defaultPersonId: personId,
+      timeZone: 'America/New_York',
+      confirmationMode: 'explicitOnly',
+    })
+  })
+
   it('remembers explicit context across connections, resolves local dates, and clears or invalidates defaults safely', async () => {
     const t = setup()
     const personId = await insertPerson(t)
