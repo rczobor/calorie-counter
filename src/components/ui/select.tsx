@@ -62,6 +62,9 @@ function Select<Value extends string = string>({
 }: SelectProps<Value>) {
   const hasEmptyOption = options.some((option) => option.value === '')
   const normalizedValue = value === '' && !hasEmptyOption ? null : value
+  // An empty value reads as the placeholder even when an option carries it
+  // ("No group"), so a field left empty says what it is for.
+  const showsPlaceholder = value === '' && placeholder !== undefined
 
   return (
     <SelectPrimitive<Value>
@@ -72,30 +75,38 @@ function Select<Value extends string = string>({
       {...rootProps}
     >
       <SelectTrigger
-        className={cn(variant === 'chip' && SELECT_CHIP_CLASS, className)}
+        className={cn(
+          variant === 'chip' && SELECT_CHIP_CLASS,
+          // Muted like a placeholder: an empty value is no choice yet, with
+          // or without an option that carries it.
+          value === '' && 'text-muted-foreground',
+          className,
+        )}
         size={size}
         aria-label={ariaLabel ?? placeholder}
       >
         {icon}
         <SelectValue>
-          {options.some((option) => option.hint)
-            ? (selected) => {
-                const option = options.find(
-                  (candidate) => candidate.value === selected.value,
-                )
-                if (!option) return placeholder
-                return (
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate">{option.label}</span>
-                    {option.hint ? (
-                      <span className="shrink-0 text-muted-foreground">
-                        · {option.hint}
-                      </span>
-                    ) : null}
-                  </span>
-                )
-              }
-            : undefined}
+          {showsPlaceholder
+            ? placeholder
+            : options.some((option) => option.hint)
+              ? (selected) => {
+                  const option = options.find(
+                    (candidate) => candidate.value === selected.value,
+                  )
+                  if (!option) return placeholder
+                  return (
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate">{option.label}</span>
+                      {option.hint ? (
+                        <span className="shrink-0 text-muted-foreground">
+                          · {option.hint}
+                        </span>
+                      ) : null}
+                    </span>
+                  )
+                }
+              : undefined}
         </SelectValue>
       </SelectTrigger>
       {/* A chip's list opens below it, from its start edge, at least as

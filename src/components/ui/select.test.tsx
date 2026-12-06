@@ -16,7 +16,6 @@ describe('select', () => {
     render(
       <Select
         ariaLabel="Group"
-        placeholder="Optional"
         value=""
         options={[{ value: '', label: 'No group' }, ...FRUIT]}
         onValueChange={onValueChange}
@@ -28,6 +27,22 @@ describe('select', () => {
     fireEvent.click(trigger)
     fireEvent.click(await screen.findByRole('option', { name: 'Apple' }))
     expect(onValueChange).toHaveBeenLastCalledWith('apple')
+  })
+
+  it('shows the placeholder over the label of an empty-valued option', async () => {
+    render(
+      <Select
+        ariaLabel="Group"
+        placeholder="Group (optional)"
+        value=""
+        options={[{ value: '', label: 'No group' }, ...FRUIT]}
+      />,
+    )
+    const trigger = screen.getByRole('combobox', { name: 'Group' })
+    expect(trigger.textContent).toBe('Group (optional)')
+
+    fireEvent.click(trigger)
+    expect(await screen.findByRole('option', { name: 'No group' })).toBeTruthy()
   })
 
   it('shows the placeholder for an empty value no option carries', () => {

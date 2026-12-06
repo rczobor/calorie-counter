@@ -7,6 +7,11 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { Sheet } from '@/components/page/sheet'
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 
 // jsdom has no layout, so without this the drawer finds nothing to focus.
 beforeEach(() => {
@@ -64,6 +69,22 @@ it('stays open and asks when closing needs confirming', async () => {
 
   expect(onClose).toHaveBeenCalledTimes(2)
   expect(screen.getByRole('dialog')).toBeTruthy()
+})
+
+it('lets an alert opened from inside it skip its own backdrop', async () => {
+  renderSheet(
+    {},
+    <AlertDialog open>
+      <AlertDialogContent>
+        <AlertDialogTitle>Discard changes?</AlertDialogTitle>
+      </AlertDialogContent>
+    </AlertDialog>,
+  )
+
+  await screen.findByRole('alertdialog')
+  expect(
+    document.querySelector('[data-slot="alert-dialog-backdrop"]'),
+  ).toBeNull()
 })
 
 it('moves focus to its first control', async () => {

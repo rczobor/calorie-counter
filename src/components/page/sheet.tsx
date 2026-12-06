@@ -6,6 +6,7 @@ import {
 } from '@ui-sdk/react/drawer'
 import { useEffect, useState, type ReactNode, type RefObject } from 'react'
 
+import { PageDimmedContext } from '@/components/ui/alert-dialog'
 import { cn, popupContainer } from '@/lib/utils'
 
 /**
@@ -113,7 +114,7 @@ export function Sheet({
             )
           }
         >
-          {children}
+          <PageDimmedContext value>{children}</PageDimmedContext>
         </div>
       </DrawerContent>
     </Drawer>

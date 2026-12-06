@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react'
+import { createContext, useContext, type ComponentProps } from 'react'
 import {
   AlertDialog as AlertDialogPrimitive,
   AlertDialogBackdrop,
@@ -13,6 +13,14 @@ import { cn, popupContainer } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 
 type StringClass<T> = Omit<T, 'className'> & { className?: string }
+
+/**
+ * True inside a surface that already dims the page, such as a sheet. An alert
+ * opened from there adds no second dim, so the surface stays readable behind
+ * it. ui-sdk nests a dialog only under the one that holds its trigger, and
+ * these alerts open from state.
+ */
+const PageDimmedContext = createContext(false)
 
 function AlertDialog(props: ComponentProps<typeof AlertDialogPrimitive>) {
   return <AlertDialogPrimitive container={popupContainer} {...props} />
@@ -40,9 +48,10 @@ function AlertDialogContent({
 }: StringClass<ComponentProps<typeof AlertDialogContentPrimitive>> & {
   size?: 'default' | 'sm'
 }) {
+  const pageDimmed = useContext(PageDimmedContext)
   return (
     <>
-      <AlertDialogOverlay />
+      {pageDimmed ? null : <AlertDialogOverlay />}
       <AlertDialogContentPrimitive
         data-size={size}
         className={cn(
@@ -162,4 +171,5 @@ export {
   AlertDialogOverlay,
   AlertDialogTitle,
   AlertDialogTrigger,
+  PageDimmedContext,
 }
