@@ -43,7 +43,7 @@ let mockMealDashboardData: DashboardFixture = createDashboardFixture()
 let mockMealDetailItems: Doc<'mealItems'>[] = []
 let isMealDetailLoading = false
 let isMealDetailMissing = false
-let mockPointLoadedIngredient: Doc<'ingredients'> | null = null
+let mockPointLoadedIngredient: Doc<'ingredients'> | null | undefined = null
 // What the server's ingredient search finds beyond the loaded pages.
 let mockSearchedIngredients: Doc<'ingredients'>[] = []
 let mockPointLoadedCookSession: Doc<'cookSessions'> | null = null
@@ -1115,7 +1115,7 @@ describe('Meal editor', () => {
     expect(results()).toHaveLength(8)
   })
 
-  it('pages people, and searches foods on the server instead of loaded pages', () => {
+  it('pages people, and pages foods only for brand matches while searching', () => {
     mockMealDashboardData = createDashboardFixture({
       ingredients: [createIngredientDoc('ingredient-1', 'Rice')],
       cookSessions: [createCookSessionDoc('session-1', 'Sunday prep')],
@@ -1136,7 +1136,18 @@ describe('Meal editor', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Load more people' }))
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull()
-    expect(mockLoadMore.mock.calls).toEqual([['people:list', 20]])
+    // The server searches names, so a brand can match only a loaded food.
+    searchFoods('Alpine Dairy')
+    expect(
+      screen.getByText(/Brands match only the foods loaded so far/),
+    ).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }))
+    expect(mockLoadMore.mock.calls).toEqual([
+      ['people:list', 20],
+      ['catalog:listIngredients', 20],
+      ['cooking:listCookedFoods', 50],
+      ['savedFoods:listTemplates', 50],
+    ])
   })
 
   it('finds and adds a food beyond the loaded pages through server search', async () => {
@@ -1213,15 +1224,26 @@ describe('Meal editor', () => {
       kcalPer100: 17,
     })
     mockSearchedIngredients = [zucchini]
-    mockPointLoadedIngredient = { ...zucchini, archived: true }
+    mockPointLoadedIngredient = undefined
     configureMutationMocks()
-    renderMealsRoute()
+    const { rerender } = render(<EditorHost />)
 
     searchFoods('zucchini')
     pickResult(/^Zucchini/)
     expect(mockUseQuery).toHaveBeenCalledWith(expect.anything(), {
       ingredientId: 'ingredient-far',
     })
+    // Not addable until the lookup answers.
+    expect(screen.getByText('Loading food…')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Ingredient grams'), {
+      target: { value: '200' },
+    })
+    expect(screen.getByRole('button', { name: 'Add' })).toHaveProperty(
+      'disabled',
+      true,
+    )
+    mockPointLoadedIngredient = { ...zucchini, archived: true }
+    rerender(<EditorHost />)
     expect(
       screen.getByText('This food is no longer available. Choose another.'),
     ).toBeTruthy()

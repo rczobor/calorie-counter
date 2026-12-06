@@ -66,6 +66,8 @@ type SearchResult =
 const RESULT_LIMIT = 8
 // The server's limit for a search term.
 const SEARCH_MAX_LENGTH = 100
+// Convex text search takes at most 16 terms.
+const SEARCH_MAX_TERMS = 16
 
 /**
  * The latest rows, kept while the next answer loads so results don't blink.
@@ -447,7 +449,12 @@ function MealEditorContent({
   )
   // Search reaches the whole catalog through the server; the loaded pages
   // still match by part of a word, or a brand, while it answers.
-  const searchTerm = query.trim().slice(0, SEARCH_MAX_LENGTH)
+  const searchTerm = query
+    .trim()
+    .split(/\s+/)
+    .slice(0, SEARCH_MAX_TERMS)
+    .join(' ')
+    .slice(0, SEARCH_MAX_LENGTH)
   const liveSearchedIngredients = useQuery(
     api.catalog.searchIngredients,
     searchTerm
@@ -477,7 +484,7 @@ function MealEditorContent({
       : undefined,
   )
   // Kept answers serve only the search. A food picked from them is read
-  // again on its own below, so archiving it while it's weighed still shows.
+  // again on its own below, so one archived meanwhile can't be added.
   const searchedIngredients = searchTerm ? keptIngredients : undefined
   const searchedCookedFoods = searchTerm ? keptCookedFoods : undefined
   const searchedTemplates = searchTerm ? keptTemplates : undefined
@@ -539,11 +546,6 @@ function MealEditorContent({
     editingDraftItemIndex === null
       ? undefined
       : mealItems[editingDraftItemIndex]
-  // Until its own query answers, a food picked from search shows as found.
-  const restoredIngredient =
-    pointLoadedIngredient === undefined
-      ? keptIngredients?.find((row) => row._id === itemIngredientId)
-      : pointLoadedIngredient
   const stableHistoricalIngredientItem =
     editingDraftItem?.sourceType === 'ingredient' &&
     editingDraftItem.existingMealItemId &&
@@ -558,22 +560,19 @@ function MealEditorContent({
       : undefined
   const selectableIngredients = useMemo(
     () =>
-      restoredIngredient &&
-      ((!restoredIngredient.archived &&
-        restoredIngredient.kcalBasisUnit === 'g') ||
+      pointLoadedIngredient &&
+      ((!pointLoadedIngredient.archived &&
+        pointLoadedIngredient.kcalBasisUnit === 'g') ||
         Boolean(stableHistoricalIngredientItem)) &&
       !catalogIngredients.some(
-        (ingredient) => ingredient._id === restoredIngredient._id,
+        (ingredient) => ingredient._id === pointLoadedIngredient._id,
       )
-        ? [...catalogIngredients, restoredIngredient]
+        ? [...catalogIngredients, pointLoadedIngredient]
         : catalogIngredients,
-    [catalogIngredients, restoredIngredient, stableHistoricalIngredientItem],
+    [catalogIngredients, pointLoadedIngredient, stableHistoricalIngredientItem],
   )
   const selectableCookedFoods = useMemo(() => {
-    const restoredCookedFood =
-      pointLoadedCookedFoodDetail === undefined
-        ? keptCookedFoods?.find((row) => row._id === itemCookedFoodId)
-        : pointLoadedCookedFoodDetail?.cookedFood
+    const restoredCookedFood = pointLoadedCookedFoodDetail?.cookedFood
     return restoredCookedFood &&
       (!restoredCookedFood.archived ||
         Boolean(stableHistoricalCookedFoodItem)) &&
@@ -582,13 +581,7 @@ function MealEditorContent({
       )
       ? [restoredCookedFood, ...cookedFoods]
       : cookedFoods
-  }, [
-    cookedFoods,
-    keptCookedFoods,
-    itemCookedFoodId,
-    pointLoadedCookedFoodDetail,
-    stableHistoricalCookedFoodItem,
-  ])
+  }, [cookedFoods, pointLoadedCookedFoodDetail, stableHistoricalCookedFoodItem])
   const ingredientById = useMemo(
     () => new Map(selectableIngredients.map((item) => [item._id, item])),
     [selectableIngredients],
@@ -1702,6 +1695,29 @@ function MealEditorContent({
                     ) : null}
                   </>
                 )}
+                {/* The server searches names; brands match in loaded pages. */}
+                {needle &&
+                (paging.ingredients.canLoadMore ||
+                  cookedFoodsQuery.status === 'CanLoadMore' ||
+                  templatesQuery.status === 'CanLoadMore') ? (
+                  <p className="mt-2 px-4 type-footnote text-muted-foreground">
+                    {t.brandsMatchLoaded}{' '}
+                    <button
+                      type="button"
+                      className="font-medium text-foreground underline underline-offset-4"
+                      onClick={() => {
+                        if (paging.ingredients.canLoadMore)
+                          paging.ingredients.loadMore()
+                        if (cookedFoodsQuery.status === 'CanLoadMore')
+                          cookedFoodsQuery.loadMore(PAGE_SIZE)
+                        if (templatesQuery.status === 'CanLoadMore')
+                          templatesQuery.loadMore(PAGE_SIZE)
+                      }}
+                    >
+                      {t.loadMore}
+                    </button>
+                  </p>
+                ) : null}
               </div>
             )}
 
