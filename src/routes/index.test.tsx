@@ -46,16 +46,19 @@ vi.mock('@/features/cooking/draft-persistence-identity', () => ({
 vi.mock('@/features/meals/meal-editor', () => ({
   MealEditor: ({
     mealId,
+    editItemId,
     resumeDraft,
     initialPersonId,
   }: {
     mealId?: string
+    editItemId?: string
     resumeDraft?: boolean
     initialPersonId?: string
   }) => (
     <>
       <p>Editor {mealId ?? (resumeDraft ? 'restored draft' : 'new meal')}</p>
       <p>Editor person {initialPersonId || 'none'}</p>
+      <p>Editor food {editItemId ?? 'none'}</p>
     </>
   ),
 }))
@@ -360,6 +363,16 @@ describe('Today intake dashboard', () => {
     expect(screen.queryByText(/Editor/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Edit meal' }))
     expect(await screen.findByText('Editor meal-lunch')).toBeTruthy()
+    expect(screen.getByText('Editor food none')).toBeTruthy()
+  })
+  it('opens the editor on the food tapped in an opened meal', async () => {
+    show()
+    fireEvent.click(screen.getByRole('button', { name: /Lunch/ }))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Edit Chili, 250 kcal' }),
+    )
+    expect(await screen.findByText('Editor meal-lunch')).toBeTruthy()
+    expect(screen.getByText('Editor food item-chili')).toBeTruthy()
   })
   it('offers Undo right after archiving a meal', async () => {
     mocks.mutate.mockResolvedValue(null)

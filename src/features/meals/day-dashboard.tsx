@@ -100,6 +100,8 @@ const PAGE_SIZE = 20
 type Meal = FunctionReturnType<typeof api.meals.listForDay>['page'][number]
 type EditorRequest = {
   mealId?: Id<'meals'>
+  /** The food of that meal to open for correcting straight away. */
+  itemId?: Id<'mealItems'>
   personId: Id<'people'> | ''
   date: string
   resume?: boolean
@@ -909,9 +911,10 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
                   {openMealId === meal._id ? (
                     <MealDetails
                       meal={meal}
-                      onEdit={() =>
+                      onEdit={(itemId) =>
                         openEditor({
                           mealId: meal._id,
+                          itemId,
                           personId: meal.personId,
                           date: meal.eatenOn,
                         })
@@ -963,6 +966,7 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
               initialPersonId={editor.personId}
               initialDate={editor.date}
               mealId={editor.mealId}
+              editItemId={editor.itemId}
               resumeDraft={editor.resume}
               onDone={closeEditor}
               onPendingChange={setEditorPending}
@@ -988,10 +992,19 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
 }
 
 // An opened meal's foods: a recessed well inset within the meal's cell, from
-// the meal name's left edge to its chevron's right edge.
-const foodGroupClass = 'mr-3.5 ml-4 rounded-xl bg-recessed [--row-inset:1rem]'
+// the meal name's left edge to its chevron's right edge. It clips a pressed
+// row's fill to its corners.
+const foodGroupClass =
+  'mr-3.5 ml-4 overflow-hidden rounded-xl bg-recessed [--row-inset:1rem]'
 
-function MealDetails({ meal, onEdit }: { meal: Meal; onEdit: () => void }) {
+function MealDetails({
+  meal,
+  onEdit,
+}: {
+  meal: Meal
+  /** Opens the editor: on the whole meal, or on one food to correct. */
+  onEdit: (itemId?: Id<'mealItems'>) => void
+}) {
   const locale = useLocale()
   const t = messages[locale]
   const detail = useQuery(api.meals.getDetail, { mealId: meal._id })
@@ -1018,7 +1031,7 @@ function MealDetails({ meal, onEdit }: { meal: Meal; onEdit: () => void }) {
           aria-label={t.loadingMealDetails}
           className={cn(foodGroupClass, 'divide-y pr-5.5 pl-4')}
         >
-          <SkeletonRows rows={meal.itemCount} className="h-10" />
+          <SkeletonRows rows={meal.itemCount} className="h-11" />
         </div>
         {meal.notes ? (
           <p className="py-2.5 pr-4 pl-8 type-subhead whitespace-pre-wrap text-muted-foreground">
@@ -1055,27 +1068,55 @@ function MealDetails({ meal, onEdit }: { meal: Meal; onEdit: () => void }) {
               : item.foodIdentity?.servingLabel
                 ? `${formatAmount(item.servingCount ?? 1, locale)} ${item.foodIdentity.servingLabel}`
                 : null
+          const kcal = `${item.caloriesSnapshot.toFixed(0)} kcal`
           return (
             <div
               key={item._id}
-              className="col-span-full grid grid-cols-subgrid py-2.5 pr-5.5 pl-4 type-subhead"
+              className="relative col-span-full grid grid-cols-subgrid py-3 pr-5.5 pl-4 type-subhead"
             >
+              {/* The whole row corrects that food: the editor opens on its
+                  amount, skipping Edit meal and finding the food again. The
+                  button lies under the row's text and reads it out itself;
+                  the estimate mark stays a target of its own above it. */}
+              <button
+                type="button"
+                disabled={isRunning}
+                aria-label={t.editFood(
+                  item.nameSnapshot,
+                  amount ? `${amount} · ${kcal}` : kcal,
+                )}
+                onClick={() => onEdit(item._id)}
+                className="absolute inset-0 transition-colors hover:bg-accent active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              />
               {/* A food without an amount lets its name run into that
                   column. */}
-              <p className={cn(!amount && 'col-span-2')}>
-                {item.nameSnapshot}{' '}
-                <EstimateNoticeIcon provenance={item.nutritionProvenance} />
+              <p
+                className={cn(
+                  'pointer-events-none relative',
+                  !amount && 'col-span-2',
+                )}
+              >
+                <span aria-hidden="true">{item.nameSnapshot}</span>{' '}
+                <span className="pointer-events-auto">
+                  <EstimateNoticeIcon provenance={item.nutritionProvenance} />
+                </span>
               </p>
               {amount ? (
-                <p className="max-w-28 truncate text-right text-muted-foreground tabular-nums">
+                <p
+                  aria-hidden="true"
+                  className="pointer-events-none relative max-w-28 truncate text-right text-muted-foreground tabular-nums"
+                >
                   <span className="type-footnote">{amount}</span>
                 </p>
               ) : null}
-              <p className="text-right">
+              <p
+                aria-hidden="true"
+                className="pointer-events-none relative text-right"
+              >
                 <Value size="child" value={item.caloriesSnapshot.toFixed(0)} />
               </p>
               {item.notes ? (
-                <p className="col-span-full mt-0.5 whitespace-pre-wrap type-footnote text-muted-foreground">
+                <p className="pointer-events-none relative col-span-full mt-0.5 whitespace-pre-wrap type-footnote text-muted-foreground">
                   {item.notes}
                 </p>
               ) : null}
@@ -1161,7 +1202,7 @@ function MealDetails({ meal, onEdit }: { meal: Meal; onEdit: () => void }) {
           <Archive />
           {meal.archived ? t.restore : t.archive}
         </Button>
-        <Button variant="outline" size="sm" onClick={onEdit}>
+        <Button variant="outline" size="sm" onClick={() => onEdit()}>
           <Pencil />
           {t.editMeal}
         </Button>

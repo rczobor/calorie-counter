@@ -49,6 +49,8 @@ export const messages = defineMessages({
     logMeal: 'Log meal',
     noArchivedMeals: 'No archived meals on this day.',
     editMeal: 'Edit meal',
+    // A food in an opened meal: the row opens the editor on that food.
+    editFood: (name: string, amount: string) => `Edit ${name}, ${amount}`,
     meal: 'Meal',
     foodCount: (count: number) => `${count} food${count === 1 ? '' : 's'}`,
     // Read out for the estimate mark and its count on a closed meal.
@@ -112,6 +114,8 @@ export const messages = defineMessages({
     logMeal: 'Étkezés rögzítése',
     noArchivedMeals: 'Ezen a napon nincs archivált étkezés.',
     editMeal: 'Étkezés szerkesztése',
+    editFood: (name: string, amount: string) =>
+      `Szerkesztés: ${name}, ${amount}`,
     meal: 'Étkezés',
     foodCount: (count: number) => `${count} étel`,
     estimatedFoods: (count: number) => `${count} becsült`,

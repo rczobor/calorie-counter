@@ -283,6 +283,8 @@ type MealEditorProps = {
   initialPersonId?: Id<'people'> | ''
   initialDate?: string
   mealId?: Id<'meals'>
+  /** A food of `mealId` to open for correcting as soon as the meal loads. */
+  editItemId?: Id<'mealItems'>
   resumeDraft?: boolean
   onDone?: () => void
   onPendingChange?: (pending: boolean) => void
@@ -304,6 +306,7 @@ function MealEditorContent({
   initialPersonId,
   initialDate,
   mealId,
+  editItemId,
   resumeDraft = false,
   onDone = () => {},
   onPendingChange,
@@ -405,6 +408,12 @@ function MealEditorContent({
   >(restoredDraft?.expectedMealItemIds ?? [])
   const [hydratedMealId, setHydratedMealId] = useState<Id<'meals'> | null>(
     restoredDraft?.editingMealId ?? null,
+  )
+  // Arriving on one food of a saved meal: 'waiting' for the meal to load,
+  // 'opening' for the render that sets that food's inputs, then those inputs
+  // as they stood on arrival, so an untouched food leaves no draft.
+  const [arrival, setArrival] = useState<string | null>(
+    editItemId && !restoredDraft ? 'waiting' : null,
   )
   const defaultPersonAppliedRef = useRef(false)
   const { isRunning, runAction } = useConfirmableAction()
@@ -1008,9 +1017,10 @@ function MealEditorContent({
 
   const editDraftItem = (index: number) => {
     const item = mealItems[index]
-    if (!item) {
-      return
-    }
+    if (item) openDraftItem(item, index)
+  }
+
+  const openDraftItem = (item: DraftMealItem, index: number) => {
     setEditingDraftItemIndex(index)
     setQuery('')
     if (item.sourceType === 'ingredient') {
@@ -1097,6 +1107,21 @@ function MealEditorContent({
     setHydratedMealId(editingMealId)
   }, [editingMealDetail, editingMealId])
 
+  // A food tapped in an opened meal on Today: once the meal has loaded, the
+  // sheet opens that food, as tapping it here would. Done while rendering, so
+  // the sheet never shows the meal first and then jumps to the food.
+  if (
+    arrival === 'waiting' &&
+    editItemId &&
+    hydratedMealId &&
+    hydratedMealId === editingMealId
+  ) {
+    const index = expectedMealItemIds.indexOf(editItemId)
+    const item = mealItems[index]
+    if (item) openDraftItem(item, index)
+    setArrival(item ? 'opening' : null)
+  }
+
   const draft = {
     selectedPersonId,
     mealDate,
@@ -1118,17 +1143,36 @@ function MealEditorContent({
     itemWeight,
     editingDraftItemIndex,
   } satisfies MealDraft
-  const hasItemInput = Boolean(
-    itemQuickName ||
-    itemQuickCalories ||
-    itemIngredientId ||
-    itemCookedFoodId ||
-    itemCustomName ||
-    itemCustomKcalPer100 ||
-    itemWeight ||
-    itemCustomIgnoreCalories ||
-    !itemCustomSaveToCatalog,
-  )
+  // The food the sheet arrived on is open but untouched: until one of its
+  // fields changes, closing the sheet leaves no draft behind, as closing an
+  // untouched Edit meal does.
+  const itemInput = JSON.stringify([
+    itemMode,
+    itemQuickName,
+    itemQuickCalories,
+    itemIngredientId,
+    itemCookedFoodId,
+    itemCustomName,
+    itemCustomKcalPer100,
+    itemCustomIgnoreCalories,
+    itemCustomSaveToCatalog,
+    itemWeight,
+    editingDraftItemIndex,
+  ])
+  if (arrival === 'opening') setArrival(itemInput)
+  const hasItemInput =
+    itemInput !== arrival &&
+    Boolean(
+      itemQuickName ||
+      itemQuickCalories ||
+      itemIngredientId ||
+      itemCookedFoodId ||
+      itemCustomName ||
+      itemCustomKcalPer100 ||
+      itemWeight ||
+      itemCustomIgnoreCalories ||
+      !itemCustomSaveToCatalog,
+    )
   const hasDraft = Boolean(
     editingMealId || mealName || mealItems.length || hasItemInput,
   )

@@ -838,6 +838,43 @@ describe('Meal editor', () => {
     expect(afterMeal()).toBe('150 kcal left after this')
   })
 
+  it('arrives on the food tapped in an opened meal, and keeps no draft until it changes', () => {
+    const ingredient = createIngredientDoc('ingredient-rice', 'Rice', {
+      kcalPer100: 200,
+    })
+    const meal = createMealDoc('meal-rice', 'person-1', { name: 'Rice bowl' })
+    mockMealDashboardData = createDashboardFixture({
+      ingredients: [ingredient],
+      meals: [meal],
+    })
+    const rice = createMealItemDoc('meal-item-rice', meal._id, {
+      sourceType: 'ingredient',
+      ingredientId: ingredient._id,
+      nameSnapshot: 'Rice',
+      kcalPer100Snapshot: 100,
+      consumedWeightGrams: 100,
+      caloriesSnapshot: 100,
+    })
+    mockMealDetailItems = [
+      createMealItemDoc('meal-item-egg', meal._id, {
+        sourceType: 'fixedCalories',
+        nameSnapshot: 'Egg',
+        caloriesSnapshot: 80,
+      }),
+      rice,
+    ]
+    render(<MealEditor mealId={meal._id} editItemId={rice._id} />)
+
+    // Its amount is open, as tapping the food in the sheet would leave it.
+    const grams = screen.getByLabelText('Ingredient grams')
+    expect(grams).toHaveProperty('value', '100')
+    expect(screen.getByText('Editing item 2')).toBeTruthy()
+    expect(window.sessionStorage.length).toBe(0)
+
+    fireEvent.change(grams, { target: { value: '150' } })
+    expect(window.sessionStorage.length).toBe(1)
+  })
+
   it('names the edited meal and previews a corrected amount with the recorded nutrition', () => {
     const ingredient = createIngredientDoc('ingredient-rice', 'Rice', {
       kcalPer100: 200,
