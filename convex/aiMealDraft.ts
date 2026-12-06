@@ -37,13 +37,22 @@ const MATCHED_CANDIDATES = 50
 // Convex full text search reads at most 16 terms.
 const SEARCH_TERMS = 16
 // Every account together, so throwaway sign-ups can't run up the API bill.
-export const ALL_DRAFTS_PER_DAY = 500
+// Accounts younger than a week share a smaller part of it, so a burst of
+// sign-ups uses up only theirs, never everyone else's day.
+export const ALL_DRAFTS_PER_DAY = 400
+export const NEW_ACCOUNT_DRAFTS_PER_DAY = 100
+const NEW_ACCOUNT_MS = 7 * DAY
 
 export const limiter = new RateLimiter(components.rateLimiter, {
   aiMealDrafts: { kind: 'fixed window', rate: 30, period: DAY },
   allAiMealDrafts: {
     kind: 'fixed window',
     rate: ALL_DRAFTS_PER_DAY,
+    period: DAY,
+  },
+  newAccountAiMealDrafts: {
+    kind: 'fixed window',
+    rate: NEW_ACCOUNT_DRAFTS_PER_DAY,
     period: DAY,
   },
 })
@@ -329,10 +338,18 @@ export const prepare = internalMutation({
   ),
   handler: async (ctx, args) => {
     const owner = await requireAuthenticatedHousehold(ctx, args.householdId)
+    const account = await ctx.db.get(owner.userId)
+    const shared =
+      account && Date.now() - account._creationTime < NEW_ACCOUNT_MS
+        ? 'newAccountAiMealDrafts'
+        : 'allAiMealDrafts'
+    // The shared allowance first, so a used-up one costs nobody their own.
+    if (!(await limiter.check(ctx, shared)).ok)
+      return { limited: true as const }
     const own = await limiter.limit(ctx, 'aiMealDrafts', { key: owner.userId })
     if (!own.ok) return { limited: true as const }
-    const all = await limiter.limit(ctx, 'allAiMealDrafts')
-    if (!all.ok) return { limited: true as const }
+    if (!(await limiter.limit(ctx, shared)).ok)
+      return { limited: true as const }
     const search = args.text.split(/\s+/).slice(0, SEARCH_TERMS).join(' ')
     // Meals take ingredients by weight only; other units are for recipes.
     const ingredients = withoutRepeats(
