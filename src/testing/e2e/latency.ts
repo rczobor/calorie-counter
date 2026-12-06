@@ -60,6 +60,13 @@ export function useArrived(name: string, args: unknown) {
   )
 }
 
+/** A one-off read's delay, the same as a subscribed read of that name. */
+export function queryLatency(name: string) {
+  return base > 0
+    ? new Promise<void>((resolve) => setTimeout(resolve, delayFor(name)))
+    : undefined
+}
+
 export function mutationLatency() {
   return base > 0
     ? new Promise<void>((resolve) => setTimeout(resolve, base))

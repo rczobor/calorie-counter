@@ -1,6 +1,6 @@
-import { useQuery } from 'convex/react'
+import { useConvex, useQuery } from 'convex/react'
 import type { FunctionReturnType } from 'convex/server'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { api } from '../../../convex/_generated/api'
 import { LoadingRows } from '@/components/page/loading-content'
 import { PageShell } from '@/components/page/page-shell'
@@ -38,7 +38,29 @@ export function UsageDashboard() {
   const isSuperAdmin = useQuery(api.admin.isSuperAdmin, {})
   // Queries cannot read the clock, so the page sends its own date.
   const [today] = useState(() => toLocalDateString(Date.now()))
-  const data = useQuery(api.admin.engagement, isSuperAdmin ? { today } : 'skip')
+  const convex = useConvex()
+  const [result, setResult] = useState<
+    { data: Engagement } | { error: unknown }
+  >()
+  // Read once, not live: it reads every account's recent meals, and a live
+  // query would read them all again whenever anyone logs a meal.
+  useEffect(() => {
+    if (!isSuperAdmin) return
+    let current = true
+    convex.query(api.admin.engagement, { today }).then(
+      (data) => {
+        if (current) setResult({ data })
+      },
+      (error: unknown) => {
+        if (current) setResult({ error })
+      },
+    )
+    return () => {
+      current = false
+    }
+  }, [convex, isSuperAdmin, today])
+  if (result && 'error' in result) throw result.error
+  const data = result?.data
   return (
     <PageShell
       title={t.title}
