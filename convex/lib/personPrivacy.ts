@@ -46,6 +46,17 @@ export function assertCanArchive(
 }
 
 /**
+ * A goal plan as the rest of the household may see it once the person is no
+ * longer only their member's: the direction and pace stay, the target weight
+ * is as private as their weight. The calculator profile is never shared.
+ */
+export function sharedGoalPlan(plan: Doc<'people'>['goalPlan']) {
+  return plan && plan.direction !== 'maintain'
+    ? { direction: plan.direction, percentPerWeek: plan.percentPerWeek }
+    : plan
+}
+
+/**
  * A goal-history reason as a viewer may see it: none for another member's
  * person, because a check-in's maintenance figure, with the goal and plan,
  * gives their weight away.
