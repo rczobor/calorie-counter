@@ -22,6 +22,16 @@ test('desktop search keeps focus when typing closes cooked-food details', async 
   await expect(search).toBeFocused()
 })
 
+test('the selected cooking tab is raised off its track', async ({ page }) => {
+  await page.goto('/cooking')
+  const fill = (selected: boolean) =>
+    page
+      .getByRole('tab', { selected })
+      .first()
+      .evaluate((tab) => getComputedStyle(tab).backgroundColor)
+  expect(await fill(true)).not.toBe(await fill(false))
+})
+
 for (const width of [390, 1440]) {
   for (const colorScheme of ['light', 'dark'] as const) {
     test(`${width}px ${colorScheme}: cooking details adapt and return focus to the list`, async ({

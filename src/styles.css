@@ -34,6 +34,9 @@
 }
 
 @custom-variant dark (&:is(.dark *));
+/* ui-sdk marks a selected part with a bare `data-selected`; shadcn's variant
+   of this name matches only `data-selected="true"`. */
+@custom-variant data-selected (&:where([data-selected]:not([data-selected='false'])));
 
 /*
  * "Native": an iOS-style system. Text, fills and sheets use one cool grey
