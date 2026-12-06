@@ -47,7 +47,11 @@ import {
   goalChangeResult,
   goalStatusResult,
 } from './mcpValidators'
-import { assertExpectedEditRevision, updatePersonForOwner } from './nutrition'
+import {
+  assertExpectedEditRevision,
+  goalStartDate,
+  updatePersonForOwner,
+} from './nutrition'
 
 const GOAL_HISTORY_ROWS = 10
 const STATED_REASON = 'Set through an AI assistant'
@@ -435,6 +439,11 @@ async function prepareGoalChange(
     warnings.push(
       'This matches the saved goal, plan and profile: saving changes nothing.',
     )
+  const startsOn = await goalStartDate(ctx.db, owner, person._id, effectiveDate)
+  if (goalKcal !== before.goalKcal && startsOn !== effectiveDate)
+    warnings.push(
+      `Another goal change is already dated ${startsOn}, so this calorie goal applies from ${startsOn}. Days before keep their goals.`,
+    )
   const weeks =
     plan && data.latestWeightKg !== null && !offPace
       ? weeksToTarget(plan, data.latestWeightKg)
@@ -538,7 +547,13 @@ export const setGoal = internalMutation({
         householdId: owner.householdId,
         personId: person._id,
         person: person.name,
-        effectiveDate,
+        // As the preview warned, and the same on a retry after the save.
+        effectiveDate: await goalStartDate(
+          ctx.db,
+          owner,
+          person._id,
+          effectiveDate,
+        ),
         ...weightPath(owner, person),
       }
       // A retry after a save that went through finds its state in place.
@@ -554,8 +569,10 @@ export const setGoal = internalMutation({
         key: owner.userId,
         throws: true,
       })
-      const { previous, editRevision, goalEffectiveDate } =
-        await updatePersonForOwner(ctx, owner, {
+      const { previous, editRevision } = await updatePersonForOwner(
+        ctx,
+        owner,
+        {
           personId: person._id,
           expectedEditRevision: input.expectedEditRevision,
           name: person.name,
@@ -565,11 +582,10 @@ export const setGoal = internalMutation({
           energyProfile: input.energyProfile,
           goalPlan: input.goalPlan,
           macroGoals: input.macroGoals,
-        })
+        },
+      )
       return {
         ...result,
-        // Later when another change is already dated after today.
-        effectiveDate: goalEffectiveDate ?? effectiveDate,
         change: 'updated' as const,
         previous: goalState(previous),
         current: requested,

@@ -94,8 +94,16 @@ describe('template fixed macro repair', () => {
         },
       ],
     })
-    // Listing changes nothing; only the items passed back are repaired.
+    // Listing changes nothing; only the items passed back are repaired, and
+    // only as listed: an item edited since is left alone.
     expect(await macrosOf()).toEqual(bar.macros)
+    await t.run((ctx) => ctx.db.patch(itemId, { caloriesSnapshot: 200 }))
+    expect(
+      await t.mutation(internal.migrations.repairTemplateFixedMacros, {
+        items: found.items,
+      }),
+    ).toEqual({ repaired: 0, skipped: 1 })
+    await t.run((ctx) => ctx.db.patch(itemId, { caloriesSnapshot: 400 }))
     expect(
       await t.mutation(internal.migrations.repairTemplateFixedMacros, {
         items: found.items,

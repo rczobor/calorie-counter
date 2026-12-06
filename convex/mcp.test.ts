@@ -3142,6 +3142,40 @@ describe('MCP goal tools', () => {
     })
   })
 
+  it('names a later start date before approval and keeps it on save and retry', async () => {
+    const { t, personId, own, preview } = await goalFixture()
+    const tomorrow = shiftDay(today, 1)
+    // A change the app dated tomorrow, where it already was.
+    await t.run(async (ctx) => {
+      const person = await ctx.db.get(personId)
+      await ctx.db.insert('personGoalHistory', {
+        householdId: person!.householdId,
+        ownerUserId: person!.ownerUserId,
+        personId,
+        effectiveDate: tomorrow,
+        goalKcal: 2000,
+        createdAt: Date.now(),
+      })
+    })
+    const previewed = await output(
+      await preview({ expectedEditRevision: 0, goalKcal: 1900 }),
+      goalChangePreview,
+    )
+    expect(previewed.warnings).toContainEqual(
+      expect.stringContaining(`applies from ${tomorrow}`),
+    )
+    const save = () =>
+      call(t, own.token, 'set_goal', { input: previewed.input })
+    expect(await output(await save(), goalChangeResult)).toMatchObject({
+      change: 'updated',
+      effectiveDate: tomorrow,
+    })
+    expect(await output(await save(), goalChangeResult)).toMatchObject({
+      change: 'unchanged',
+      effectiveDate: tomorrow,
+    })
+  })
+
   it('sets a stated goal after a preview and keeps it in goal history', async () => {
     const { t, personId, own, preview } = await goalFixture()
     const before = await output(

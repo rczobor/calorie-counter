@@ -29,7 +29,9 @@ const sameGrams = (a: Grams, b: Grams) =>
 
 const candidate = v.object({
   itemId: v.id('mealItems'),
-  // The item's current macros, so a rerun or a later edit is left alone.
+  // The item as listed, so a rerun or a later edit leaves it alone.
+  name: v.string(),
+  calories: v.number(),
   macros: macroGramsValidator,
   multiplier: v.number(),
 })
@@ -43,8 +45,6 @@ export const findTemplateFixedMacros = internalQuery({
       candidate.extend({
         mealId: v.id('meals'),
         eatenOn: v.string(),
-        name: v.string(),
-        calories: v.number(),
         template: v.string(),
       }),
     ),
@@ -139,8 +139,6 @@ export const repairTemplateFixedMacros = internalMutation({
       candidate.extend({
         mealId: v.optional(v.id('meals')),
         eatenOn: v.optional(v.string()),
-        name: v.optional(v.string()),
-        calories: v.optional(v.number()),
         template: v.optional(v.string()),
       }),
     ),
@@ -151,11 +149,13 @@ export const repairTemplateFixedMacros = internalMutation({
       throw new Error(`Repair at most ${MAX_REPAIRS} items at a time.`)
     const meals = new Set<Id<'meals'>>()
     let skipped = 0
-    for (const { itemId, macros, multiplier } of items) {
+    for (const { itemId, name, calories, macros, multiplier } of items) {
       const item = await ctx.db.get(itemId)
       if (
         item?.sourceType !== 'fixedCalories' ||
         !item.macrosSnapshot ||
+        item.nameSnapshot !== name ||
+        item.caloriesSnapshot !== calories ||
         !sameGrams(item.macrosSnapshot, macros) ||
         !(multiplier > 0)
       ) {

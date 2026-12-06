@@ -1,5 +1,6 @@
 import {
   mutation,
+  type DatabaseReader,
   type DatabaseWriter,
   type MutationCtx,
 } from './_generated/server'
@@ -2404,49 +2405,55 @@ export async function updatePersonForOwner(
     }
   }
   await ctx.db.patch(args.personId, personPatch)
-  const goalEffectiveDate =
-    goalChanged && args.goalKcal !== undefined
-      ? await recordGoalChange(ctx, owner, args.personId, {
-          effectiveDate,
-          goalKcal: args.goalKcal,
-          reason: args.reason,
-        })
-      : undefined
-  return {
-    previous: person,
-    editRevision: personPatch.editRevision ?? 0,
-    goalEffectiveDate,
-  }
+  if (goalChanged && args.goalKcal !== undefined)
+    await recordGoalChange(ctx, owner, args.personId, {
+      effectiveDate,
+      goalKcal: args.goalKcal,
+      reason: args.reason,
+    })
+  return { previous: person, editRevision: personPatch.editRevision ?? 0 }
 }
 
 /**
- * Adds a goal from `effectiveDate` on, or from the person's latest goal date
- * when that is later. "Today" differs by up to a day across time zones, so the
- * app and an assistant can date two changes out of order; this keeps the
- * newest change the newest row, so it stays the current goal, and leaves the
- * goals of earlier days alone. Returns the date the goal applies from.
+ * The date a calorie goal change dated `effectiveDate` applies from: that
+ * date, or the person's latest goal date when it is later. "Today" differs by
+ * up to a day across time zones, so the app and an assistant can date two
+ * changes out of order; this keeps the newest change the newest row, so it
+ * stays the current goal, and leaves the goals of earlier days alone.
  */
-async function recordGoalChange(
-  ctx: MutationCtx,
+export async function goalStartDate(
+  db: DatabaseReader,
   owner: AuthenticatedOwner,
   personId: Id<'people'>,
-  change: { effectiveDate: string; goalKcal: number; reason?: string },
+  effectiveDate: string,
 ) {
-  const latest = await ctx.db
+  const latest = await db
     .query('personGoalHistory')
     .withIndex('by_householdId_and_personId_and_effectiveDate', (q) =>
       q.eq('householdId', owner.householdId).eq('personId', personId),
     )
     .order('desc')
     .first()
-  const effectiveDate =
-    latest && latest.effectiveDate > change.effectiveDate
-      ? latest.effectiveDate
-      : change.effectiveDate
+  return latest && latest.effectiveDate > effectiveDate
+    ? latest.effectiveDate
+    : effectiveDate
+}
+
+async function recordGoalChange(
+  ctx: MutationCtx,
+  owner: AuthenticatedOwner,
+  personId: Id<'people'>,
+  change: { effectiveDate: string; goalKcal: number; reason?: string },
+) {
   await ctx.db.insert('personGoalHistory', {
     ...ownerFields(owner),
     personId,
-    effectiveDate,
+    effectiveDate: await goalStartDate(
+      ctx.db,
+      owner,
+      personId,
+      change.effectiveDate,
+    ),
     goalKcal: change.goalKcal,
     reason: normalizeOptionalText(
       change.reason,
@@ -2455,7 +2462,6 @@ async function recordGoalChange(
     ),
     createdAt: Date.now(),
   })
-  return effectiveDate
 }
 
 export const updatePerson = mutation({
