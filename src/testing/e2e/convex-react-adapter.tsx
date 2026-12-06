@@ -7,7 +7,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react'
-import { mutationLatency, useArrived } from './latency'
+import { mutationLatency, queryLatency, useArrived } from './latency'
 import {
   getFunctionName,
   type FunctionArgs,
@@ -386,6 +386,7 @@ const imperativeClient = {
     // The data hold keeps these pending too.
     if (hold === 'data') return new Promise<never>(() => undefined)
     const functionName = getFunctionName(query)
+    await queryLatency(functionName)
     if (functionName === 'admin:engagement')
       return createUsageData(
         (args as { today: string }).today,
