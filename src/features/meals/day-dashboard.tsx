@@ -1098,10 +1098,11 @@ function MealDetails({
                 className="absolute inset-0 transition-colors hover:bg-accent active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
               />
               {/* A food without an amount lets its name run into that
-                  column. */}
+                  column. A word too long for the column breaks, so it never
+                  runs under the amount. */}
               <p
                 className={cn(
-                  'pointer-events-none relative',
+                  'pointer-events-none relative wrap-break-word',
                   !amount && 'col-span-2',
                 )}
               >
