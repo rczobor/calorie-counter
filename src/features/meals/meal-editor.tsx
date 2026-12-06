@@ -449,9 +449,8 @@ function MealEditorContent({
   )
   // Search reaches the whole catalog through the server; the loaded pages
   // still match by part of a word, or a brand, while it answers.
-  const searchTerm = query
-    .trim()
-    .split(/\s+/)
+  // Convex splits terms at punctuation too, and ignores it.
+  const searchTerm = (query.match(/[\p{L}\p{N}]+/gu) ?? [])
     .slice(0, SEARCH_MAX_TERMS)
     .join(' ')
     .slice(0, SEARCH_MAX_LENGTH)
@@ -1414,7 +1413,9 @@ function MealEditorContent({
                       value={itemWeight}
                       onChange={(event) => setItemWeight(event.target.value)}
                       onKeyDown={(event) => {
-                        if (event.key === 'Enter') upsertDraftItem()
+                        // Like Add, waits for a food still loading.
+                        if (event.key === 'Enter' && activeFood)
+                          upsertDraftItem()
                       }}
                     />
                   </div>
@@ -1696,23 +1697,13 @@ function MealEditorContent({
                   </>
                 )}
                 {/* The server searches names; brands match in loaded pages. */}
-                {needle &&
-                (paging.ingredients.canLoadMore ||
-                  cookedFoodsQuery.status === 'CanLoadMore' ||
-                  templatesQuery.status === 'CanLoadMore') ? (
+                {needle && paging.ingredients.canLoadMore ? (
                   <p className="mt-2 px-4 type-footnote text-muted-foreground">
                     {t.brandsMatchLoaded}{' '}
                     <button
                       type="button"
                       className="font-medium text-foreground underline underline-offset-4"
-                      onClick={() => {
-                        if (paging.ingredients.canLoadMore)
-                          paging.ingredients.loadMore()
-                        if (cookedFoodsQuery.status === 'CanLoadMore')
-                          cookedFoodsQuery.loadMore(PAGE_SIZE)
-                        if (templatesQuery.status === 'CanLoadMore')
-                          templatesQuery.loadMore(PAGE_SIZE)
-                      }}
+                      onClick={() => paging.ingredients.loadMore()}
                     >
                       {t.loadMore}
                     </button>

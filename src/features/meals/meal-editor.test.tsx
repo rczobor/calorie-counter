@@ -1145,8 +1145,6 @@ describe('Meal editor', () => {
     expect(mockLoadMore.mock.calls).toEqual([
       ['people:list', 20],
       ['catalog:listIngredients', 20],
-      ['cooking:listCookedFoods', 50],
-      ['savedFoods:listTemplates', 50],
     ])
   })
 
@@ -1242,6 +1240,11 @@ describe('Meal editor', () => {
       'disabled',
       true,
     )
+    const error = vi.spyOn(toast, 'error')
+    fireEvent.keyDown(screen.getByLabelText('Ingredient grams'), {
+      key: 'Enter',
+    })
+    expect(error).not.toHaveBeenCalled()
     mockPointLoadedIngredient = { ...zucchini, archived: true }
     rerender(<EditorHost />)
     expect(
