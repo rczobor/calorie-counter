@@ -475,6 +475,17 @@ html[data-sky='night'] .day-sky-stars {
 .day-sky .winter-clouds {
   top: calc(var(--sky-above) - 20px);
 }
+/* Winter's clouds and snowbank horizon, from the class the season script
+   sets before the first paint. */
+.day-sky .winter-clouds,
+.day-sky-snowbank,
+html.winter .day-sky-dome {
+  display: none;
+}
+html.winter .day-sky .winter-clouds,
+html.winter .day-sky-snowbank {
+  display: block;
+}
 /* Today on phones puts the day's number on the sky: the title's own sky
    steps aside for one that hangs from the summary column and ends behind
    its last row, the summary gives up its cell, and its figures, pill and

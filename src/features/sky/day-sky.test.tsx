@@ -1,7 +1,7 @@
 import { act, cleanup, render, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { DaySky, SkyClock, useStatusBarColors } from './day-sky'
+import { SkyClock, useStatusBarColors } from './day-sky'
 import { SKY_STATUS_BAR } from './sky'
 
 afterEach(() => {
@@ -49,23 +49,5 @@ describe('useStatusBarColors', () => {
     await act(async () => document.documentElement.classList.remove('dark'))
     const light = SKY_STATUS_BAR.night.light
     expect(result.current).toEqual({ light, dark: light })
-  })
-})
-
-describe('DaySky', () => {
-  it('ends in a snowbank under clouds in winter', () => {
-    at('2026-12-06T12:00:00')
-    const { container } = render(<DaySky className="sky-today" />)
-    const sky = container.querySelector('.day-sky.sky-today')
-    expect(sky?.getAttribute('aria-hidden')).toBe('true')
-    expect(sky?.querySelector('.winter-clouds')).not.toBeNull()
-    expect(sky?.querySelector('path')?.getAttribute('d')).toMatch(/^M0 14/)
-  })
-
-  it('ends in a plain curved horizon out of season', () => {
-    at('2026-07-01T12:00:00')
-    const { container } = render(<DaySky />)
-    expect(container.querySelector('.winter-clouds')).toBeNull()
-    expect(container.querySelector('path')?.getAttribute('d')).toMatch(/^M0 30/)
   })
 })

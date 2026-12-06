@@ -1,7 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 
 import { SKY_STATUS_BAR, refreshSky, skyAt } from '@/features/sky/sky'
-import { useSeason } from '@/features/seasonal/seasonal'
 import { cn } from '@/lib/utils'
 
 /** Keeps the sky's hour current while the app stays open. */
@@ -65,29 +64,30 @@ export function useStatusBarColors() {
  * The sky behind a page's title. It follows the clock (see `skyAt`): its
  * colours, a sun by day and a moon with stars at night, ending in a horizon
  * of the page's own colour. In winter the horizon is a snowbank under
- * drifting clouds.
+ * drifting clouds: both are drawn, and the `winter` class the season script
+ * sets before the first paint picks one, so the snowbank never swaps in after
+ * hydration.
  *
  * It fills the width of the window and reaches up past the top of the page
  * from the bottom of its nearest positioned ancestor, so that ancestor says
  * where the horizon lies. It sits under the page content and the snow.
  */
 export function DaySky({ className }: { className?: string }) {
-  const { winter } = useSeason()
   return (
     <div aria-hidden="true" className={cn('day-sky', className)}>
       <div className="day-sky-stars" />
       <div className="day-sky-orb" />
-      {winter ? <div className="winter-clouds" /> : null}
+      <div className="winter-clouds" />
       <svg
         className="day-sky-horizon"
         viewBox="0 0 390 30"
         preserveAspectRatio="none"
       >
-        {winter ? (
-          <path d="M0 14 C 30 4, 60 6, 90 12 C 120 18, 150 20, 185 12 C 215 6, 250 4, 285 12 C 315 19, 350 18, 390 10 L 390 30 L 0 30 Z" />
-        ) : (
-          <path d="M0 30 C 110 -10, 280 -10, 390 30 Z" />
-        )}
+        <path className="day-sky-dome" d="M0 30 C 110 -10, 280 -10, 390 30 Z" />
+        <path
+          className="day-sky-snowbank"
+          d="M0 14 C 30 4, 60 6, 90 12 C 120 18, 150 20, 185 12 C 215 6, 250 4, 285 12 C 315 19, 350 18, 390 10 L 390 30 L 0 30 Z"
+        />
       </svg>
     </div>
   )
