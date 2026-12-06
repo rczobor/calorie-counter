@@ -1825,7 +1825,7 @@ function MealEditorContent({
                       <li
                         key={`draft-item-${index}`}
                         className={cn(
-                          'col-span-full grid grid-cols-subgrid items-start pr-0.5',
+                          'col-span-full grid grid-cols-subgrid items-center pr-0.5',
                           editingDraftItemIndex === index && 'bg-accent',
                         )}
                       >
@@ -1837,7 +1837,7 @@ function MealEditorContent({
                             grams ? `${grams} · ${kcal}` : kcal,
                           )}
                           onClick={() => editDraftItem(index)}
-                          className="col-span-3 grid min-h-12 grid-cols-subgrid content-center gap-x-3 py-2.5 pr-2 pl-4 text-left type-callout transition-colors hover:bg-accent active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                          className="col-span-3 grid min-h-12 grid-cols-subgrid items-center gap-x-3 py-2.5 pr-2 pl-4 text-left type-callout transition-colors hover:bg-accent active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                         >
                           {/* A food without a weight lets its name run into
                               that column. A long name wraps: cut short, two
@@ -1861,9 +1861,7 @@ function MealEditorContent({
                             className="text-right"
                           />
                         </button>
-                        {/* Centred on the row's first 48px, beside the kcal. */}
                         <RowRemoveButton
-                          className="mt-0.5"
                           label={t.removeItem(label)}
                           onClick={() => removeDraftItem(index)}
                         >

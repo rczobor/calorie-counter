@@ -195,3 +195,26 @@ test('on a phone, the tab highlight settles under the current tab', async ({
       .toBe(true)
   }
 })
+
+test('in the Log meal sheet, a food and its remove icon share one centre line', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.getByRole('button', { name: /Seeded breakfast/ }).click()
+  await page.getByRole('button', { name: 'Edit meal', exact: true }).click()
+  // The name's line of text, not its box, which may be taller than the text.
+  const text = await page
+    .getByRole('button', { name: /^Edit Seeded oatmeal/ })
+    .evaluate((row) => {
+      const range = document.createRange()
+      range.selectNodeContents(row.firstElementChild!)
+      const line = range.getBoundingClientRect()
+      return line.y + line.height / 2
+    })
+  const icon = await page
+    .getByRole('button', { name: 'Remove Seeded oatmeal' })
+    .boundingBox()
+  expect(icon).not.toBeNull()
+  expect(Math.abs(text - (icon!.y + icon!.height / 2))).toBeLessThan(1)
+})
