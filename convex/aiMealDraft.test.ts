@@ -5,6 +5,7 @@ import { api } from './_generated/api'
 import type { Id } from './_generated/dataModel'
 import {
   ALL_DRAFTS_PER_DAY,
+  NEW_ACCOUNT_DRAFTS_PER_DAY,
   limiter,
   toDraftItems,
   type ClaudeMealOutput,
@@ -328,10 +329,12 @@ describe('draft', () => {
     expect(parse).toHaveBeenCalledTimes(30)
   })
 
-  it('stops every account once the day’s total is used up', async () => {
+  it('stops new accounts once theirs is used up, at no cost to their own', async () => {
     const { t, account } = await fixture()
     await t.run((ctx) =>
-      limiter.limit(ctx, 'allAiMealDrafts', { count: ALL_DRAFTS_PER_DAY }),
+      limiter.limit(ctx, 'newAccountAiMealDrafts', {
+        count: NEW_ACCOUNT_DRAFTS_PER_DAY,
+      }),
     )
     expect(
       await account.action(api.aiMealDraft.draft, {
@@ -340,6 +343,51 @@ describe('draft', () => {
       }),
     ).toEqual({ status: 'limited' })
     expect(parse).not.toHaveBeenCalled()
+    const own = await t.run(async (ctx) => {
+      const user = await ctx.db.query('users').first()
+      return limiter.check(ctx, 'aiMealDrafts', { key: user!._id, count: 30 })
+    })
+    expect(own.ok).toBe(true)
+  })
+
+  it('keeps established accounts drafting while new ones are stopped', async () => {
+    const { t, account } = await fixture()
+    vi.useFakeTimers({
+      now: Date.now() + 8 * 24 * 60 * 60 * 1000,
+      toFake: ['Date'],
+    })
+    try {
+      parse.mockResolvedValue({
+        stop_reason: 'end_turn',
+        parsed_output: { mealName: '', items: [] },
+      })
+      await t.run((ctx) =>
+        limiter.limit(ctx, 'newAccountAiMealDrafts', {
+          count: NEW_ACCOUNT_DRAFTS_PER_DAY,
+        }),
+      )
+      expect(
+        await account.action(api.aiMealDraft.draft, {
+          locale: 'en',
+          text: 'water',
+        }),
+      ).toEqual({ status: 'empty' })
+      // Their own day's total still stops them.
+      await t.run((ctx) =>
+        limiter.limit(ctx, 'allAiMealDrafts', {
+          count: ALL_DRAFTS_PER_DAY - 1,
+        }),
+      )
+      expect(
+        await account.action(api.aiMealDraft.draft, {
+          locale: 'en',
+          text: 'water',
+        }),
+      ).toEqual({ status: 'limited' })
+      expect(parse).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('offers a food the description names even past the first candidates', async () => {
