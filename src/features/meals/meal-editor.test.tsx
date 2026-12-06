@@ -55,6 +55,8 @@ let mockPointLoadedCookedFoodDetail: {
   linkedRecipe: null
 } | null = null
 let mockPaginatedStatuses: Record<string, string> = {}
+// What the selected person's day has left before this meal, once it loads.
+let mockDayRemaining: number | undefined = undefined
 
 vi.mock('convex/react', () => ({
   useAction: (reference: unknown) => mockUseAction(reference),
@@ -126,6 +128,7 @@ beforeEach(() => {
   mockPointLoadedCookSession = null
   mockPointLoadedCookedFoodDetail = null
   mockPaginatedStatuses = {}
+  mockDayRemaining = undefined
   mockAiEnabled = false
   paginatedQueryCalls.length = 0
   mockUsePaginatedQuery.mockImplementation(resolvePaginatedQuery)
@@ -786,6 +789,53 @@ describe('Meal editor', () => {
         },
       ],
     })
+  })
+
+  it('says in the footer where the meal leaves the day, counting an edited meal once', () => {
+    // The line as it reads: the balance, then that it is after this meal.
+    const afterMeal = () => screen.getByText(/after this/).textContent
+    const quickAdd = (name: string, calories: string) => {
+      openQuickCalories()
+      fireEvent.change(screen.getByLabelText('Quick add name'), {
+        target: { value: name },
+      })
+      fireEvent.change(screen.getByLabelText('Quick add calories'), {
+        target: { value: calories },
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    }
+    mockDayRemaining = 500
+    const view = renderMealsRoute()
+    expect(afterMeal()).toBe('500 kcal left after this')
+    quickAdd('Banana', '105')
+    expect(afterMeal()).toBe('395 kcal left after this')
+    quickAdd('Bagel', '395')
+    expect(afterMeal()).toBe('Goal reached after this')
+    quickAdd('Latte', '64')
+    expect(afterMeal()).toBe('+64 kcal over after this')
+    view.unmount()
+    window.sessionStorage.clear()
+
+    // The day already counts a saved meal, so editing it takes its saved
+    // total off before adding the corrected one.
+    const meal = createMealDoc('meal-saved', 'person-1', {
+      name: 'Saved',
+      totalCalories: 200,
+      eatenOn: '2026-04-04',
+    })
+    mockMealDashboardData = createDashboardFixture({ meals: [meal] })
+    mockMealDetailItems = [
+      createMealItemDoc('meal-item-saved', meal._id, {
+        sourceType: 'fixedCalories',
+        nameSnapshot: 'Toast',
+        caloriesSnapshot: 200,
+      }),
+    ]
+    mockDayRemaining = -50
+    render(<MealEditor mealId={meal._id} initialDate="2026-04-04" />)
+    expect(afterMeal()).toBe('+50 kcal over after this')
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Toast' }))
+    expect(afterMeal()).toBe('150 kcal left after this')
   })
 
   it('names the edited meal and previews a corrected amount with the recorded nutrition', () => {
@@ -1510,6 +1560,11 @@ function resolveQuery(reference: unknown, args: unknown) {
     )
   }
   if (functionName === 'aiMealDraft:isEnabled') return mockAiEnabled
+  if (functionName === 'meals:getDayNutrition') {
+    return mockDayRemaining === undefined
+      ? undefined
+      : { remainingCalories: mockDayRemaining }
+  }
   if (functionName === 'catalog:getIngredient') {
     return mockPointLoadedIngredient
   }

@@ -38,7 +38,7 @@ import { useConfirmableAction } from '@/hooks/use-confirmable-action'
 import { formatDate } from '@/lib/dates'
 import { formatKcal, toLocalDateString } from '@/lib/nutrition'
 import { cn, isPlainEnter } from '@/lib/utils'
-import { Value } from '@/components/nutrition/value'
+import { Balance, Value } from '@/components/nutrition/value'
 import { useLocale } from '@/i18n/locale'
 import { messages } from './meal-editor.messages'
 import { DescribeMealPanel } from './describe-meal-panel'
@@ -430,6 +430,14 @@ function MealEditorContent({
     loadCooking: false,
     loadMeals: false,
   })
+  // The day the meal lands on, so the footer can say what the meal leaves of
+  // the goal, as the assistant's meal card does.
+  const day = useQuery(
+    api.meals.getDayNutrition,
+    effectiveSelectedPersonId
+      ? { personId: effectiveSelectedPersonId, eatenOn: mealDate }
+      : 'skip',
+  )
   const cookedFoodsQuery = usePaginatedQuery(
     api.cooking.listCookedFoods,
     { archived: false },
@@ -1144,6 +1152,19 @@ function MealEditorContent({
     JSON.stringify(mealItems) === loadedItems
   const serializedDraft =
     hasDraft && !isUntouchedEdit ? JSON.stringify({ version: 1, draft }) : null
+  // What the day has left once this meal is saved. An edited meal already
+  // counts towards its own day, so its saved total comes off first. An
+  // archived meal counts towards no day, and a meal that no longer exists has
+  // no saved total to take off.
+  const editedMealOnDay =
+    loadedMeal?.meal.personId === effectiveSelectedPersonId &&
+    loadedMeal.meal.eatenOn === mealDate
+      ? loadedMeal.meal.totalCalories
+      : 0
+  const remainingAfterMeal =
+    day && !loadedMeal?.meal.archived && (!editingMealId || loadedMeal)
+      ? day.remainingCalories + editedMealOnDay - draftCalories
+      : undefined
   const canPersistDraft = !editingMealId || hydratedMealId === editingMealId
 
   useEffect(() => {
@@ -1843,18 +1864,29 @@ function MealEditorContent({
             </Button>
           ) : null}
 
-          {/* A translucent toolbar: content scrolls under it, blurred. */}
-          <div className="sticky bottom-0 z-10 -mx-4 mt-auto flex items-center justify-between gap-3 border-t bg-background/85 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-xl [@media(prefers-reduced-transparency:reduce)]:bg-background">
-            <div className="tabular-nums">
-              <p className="type-footnote text-muted-foreground">
-                {t.mealTotal}
-              </p>
-              <p>
-                <Value size="stat" value={draftCalories.toFixed(0)} />
-              </p>
-            </div>
+          {/* A translucent toolbar: content scrolls under it, blurred. Where
+              the meal leaves the day has a line of its own above the total:
+              beside Save, the Hungarian wording has no room on a phone. */}
+          <div className="sticky bottom-0 z-10 -mx-4 mt-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t bg-background/85 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-xl [@media(prefers-reduced-transparency:reduce)]:bg-background">
+            {/* Keeps its line while the day loads, so nothing moves. */}
+            <p className="min-h-5 basis-full type-footnote text-muted-foreground">
+              {remainingAfterMeal === undefined
+                ? null
+                : t.afterThisMeal(
+                    <Balance
+                      remaining={remainingAfterMeal}
+                      className="type-subhead items-baseline [&>svg]:self-center"
+                    />,
+                  )}
+            </p>
+            <p>
+              <span className="sr-only">{t.mealTotal}: </span>
+              <Value size="stat" value={draftCalories.toFixed(0)} />
+            </p>
+            {/* On a screen too narrow for both, Save takes the next line. */}
             <Button
               size="lg"
+              className="ml-auto"
               disabled={!canSubmitMeal || isRunning || !isEditingMealHydrated}
               onClick={saveMeal}
             >

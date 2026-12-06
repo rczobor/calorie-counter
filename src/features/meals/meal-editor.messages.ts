@@ -1,4 +1,6 @@
-import { defineMessages } from '@/i18n/messages'
+import type { ReactNode } from 'react'
+
+import { defineMessages, rich } from '@/i18n/messages'
 
 export const messages = defineMessages({
   en: {
@@ -84,6 +86,9 @@ export const messages = defineMessages({
     cancelEdit: 'Cancel edit',
     discardDraft: 'Discard draft',
     mealTotal: 'Meal total',
+    // The day's balance once this meal is saved, as the assistant's meal card
+    // words it: "558 kcal left after this".
+    afterThisMeal: (balance: ReactNode) => rich(balance, ' after this'),
     saveMeal: 'Save meal',
     saveMealWithCount: (count: number) =>
       `Save meal (${count} food${count === 1 ? '' : 's'})`,
@@ -175,6 +180,7 @@ export const messages = defineMessages({
     cancelEdit: 'Szerkesztés megszakítása',
     discardDraft: 'Piszkozat elvetése',
     mealTotal: 'Étkezés összesen',
+    afterThisMeal: (balance: ReactNode) => rich(balance, ' az étkezés után'),
     saveMeal: 'Étkezés mentése',
     saveMealWithCount: (count: number) => `Étkezés mentése (${count} étel)`,
     discardDraftTitle: 'Elveted az étkezéspiszkozatot?',
