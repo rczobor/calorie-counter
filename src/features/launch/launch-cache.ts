@@ -36,6 +36,18 @@ const KEPT = new Set(
   ].map((query) => getFunctionName(query)),
 )
 
+// What every launch reads whatever the day. Each is kept only when its live
+// result changes, so it would otherwise be the first pushed out by the days
+// someone steps through.
+const LASTING = new Set(
+  [
+    api.privacy.consent,
+    api.households.list,
+    api.people.get,
+    api.hints.assistantConnected,
+  ].map((query) => getFunctionName(query)),
+)
+
 type Stored = { build: string; user: string; entries: [string, unknown][] }
 
 // The launch's copy: undefined until first read, null when there is none.
@@ -127,7 +139,13 @@ export function recordLaunch(key: string, value: unknown) {
   seen.delete(key)
   // Query results are Convex values: the client decoded them from the server.
   seen.set(key, value as Value)
-  if (seen.size > MAX_ENTRIES) seen.delete(seen.keys().next().value!)
+  if (seen.size > MAX_ENTRIES) {
+    const keys = [...seen.keys()]
+    seen.delete(
+      keys.find((kept) => !LASTING.has(kept.slice(0, kept.indexOf('|')))) ??
+        keys[0],
+    )
+  }
   if (saveTimer === undefined) saveTimer = setTimeout(save, SAVE_DELAY_MS)
 }
 

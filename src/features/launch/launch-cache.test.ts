@@ -73,7 +73,7 @@ describe('launch cache', () => {
     expect((await launch()).launchOwner()).toBeNull()
   })
 
-  it('keeps nothing until the session is live, and only the newest results', async () => {
+  it('keeps nothing until the session is live, and only the newest days', async () => {
     let cache = await launch()
     const keyFor = (day: number) =>
       cache.launchKey(api.hints.eligible, { today: `2026-12-${day}` })!
@@ -82,12 +82,16 @@ describe('launch cache', () => {
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
 
     cache.beginLaunchSession('user-1')
+    const consentKey = cache.launchKey(api.privacy.consent, {})!
+    cache.recordLaunch(consentKey, { accepted: true })
     for (let day = 1; day <= 30; day++) cache.recordLaunch(keyFor(day), [])
     leavePage()
     cache = await launch()
-    expect(cache.peekLaunch(keyFor(6))).toBeUndefined()
-    expect(cache.peekLaunch(keyFor(7))).toEqual([])
+    expect(cache.peekLaunch(keyFor(7))).toBeUndefined()
+    expect(cache.peekLaunch(keyFor(8))).toEqual([])
     expect(cache.peekLaunch(keyFor(30))).toEqual([])
+    // What every launch reads outlasts the days stepped through.
+    expect(cache.peekLaunch(consentKey)).toEqual({ accepted: true })
   })
 
   it('holds writes until the session is live', async () => {

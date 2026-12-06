@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { getFunctionName } from 'convex/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PRIVACY_NOTICE_VERSION } from '../../../convex/lib/privacy'
@@ -27,10 +27,16 @@ vi.mock('@/components/page/page-placeholder', () => ({
   ),
 }))
 vi.mock('./delete-account', () => ({ DeleteAccount: () => null }))
+const preview = vi.hoisted(() => ({ value: false }))
+vi.mock('@/features/launch/launch-preview', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useLaunchPreview: () => preview.value,
+}))
 
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  preview.value = false
 })
 
 function renderGate() {
@@ -49,6 +55,20 @@ describe('consent gate', () => {
       'Checking your privacy settings',
     )
     expect(screen.queryByText('App')).toBeNull()
+  })
+
+  it('waits for the live session before asking from the device copy', async () => {
+    // Agreeing needs the session, so the copy cannot ask yet.
+    preview.value = true
+    consent.mockReturnValue({ accepted: false })
+    renderGate()
+    await act(() => import('./consent-screen'))
+    expect(
+      screen.queryByRole('button', { name: 'Agree and continue' }),
+    ).toBeNull()
+    expect(screen.getByRole('status').textContent).toBe(
+      'Checking your privacy settings',
+    )
   })
 
   it('opens the app once the account has consented', () => {

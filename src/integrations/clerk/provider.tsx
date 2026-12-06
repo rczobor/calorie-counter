@@ -8,6 +8,7 @@ import {
   sharedClerkUiUrl,
 } from './config'
 import { DraftPersistenceIdentityProvider } from '@/features/cooking/draft-persistence-identity'
+import { forgetLaunch } from '@/features/launch/launch-cache'
 import { useLocale } from '@/i18n/locale'
 import { isE2eMockMode } from '@/testing/e2e/config'
 
@@ -86,6 +87,12 @@ function ClerkDraftPersistenceIdentity({
   children: React.ReactNode
 }) {
   const { isLoaded, userId } = useAuth()
+  // Public pages skip the session gate, so signing out on one, or in another
+  // tab while this one shows one, must still drop the device copy before this
+  // tab saves it back when hidden.
+  useEffect(() => {
+    if (isLoaded && !userId) forgetLaunch()
+  }, [isLoaded, userId])
   return (
     <DraftPersistenceIdentityProvider
       value={{ isLoaded, userId: userId ?? null }}
