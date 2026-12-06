@@ -115,6 +115,17 @@ describe('goal history invariants', () => {
     expect(person?.currentDailyGoalKcal).toBe(await goalOn(TODAY))
   })
 
+  // Same invariant from the first goal: later changes start no earlier than
+  // it, so a future first goal would hide them until its date.
+  it('refuses a first goal dated after today everywhere', async () => {
+    // Already tomorrow from UTC+12; the day after is no one's today.
+    const { personId } = await setup(shiftDay(TODAY, 1))
+    expect(personId).toBeDefined()
+    await expect(setup(shiftDay(TODAY, 2))).rejects.toThrow(
+      'Effective date can’t be after today.',
+    )
+  })
+
   // Invariant: an assistant's goal change never rewrites a past day
   // ("earlier days keep the goal they had"), even without a saved time zone.
   it('keeps yesterday’s goal when an assistant without a saved time zone sets a goal', async () => {

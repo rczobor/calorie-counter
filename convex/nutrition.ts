@@ -50,6 +50,7 @@ import {
   assertPositive,
   assertSafeTimestamp,
   DomainError,
+  isAfterTodayEverywhere,
   MAX_CHILD_ROWS,
   MAX_DESCRIPTION_LENGTH,
   MAX_INSTRUCTIONS_LENGTH,
@@ -2278,6 +2279,10 @@ export const createPerson = mutation({
       args.effectiveDate,
       'Effective date',
     )
+    // Later goal changes start no earlier than it (goalStartDate), so a
+    // future one would hide every change until that date.
+    if (isAfterTodayEverywhere(effectiveDate))
+      throw new DomainError('Effective date can’t be after today.')
     // A new person has no weigh-ins, so the plan is checked without a weight.
     assertEnergyPlan({
       profile: args.energyProfile,
@@ -4190,6 +4195,17 @@ export const deleteMeal = mutation({
       'Meal not found.',
     )
     assertExpectedEditRevision(meal, args.expectedEditRevision, 'Meal')
+    // A template refreshes from the meal's items, so they must stay.
+    const template = await ctx.db
+      .query('mealTemplates')
+      .withIndex('by_householdId_and_sourceMealId', (q) =>
+        q.eq('householdId', owner.householdId).eq('sourceMealId', args.mealId),
+      )
+      .first()
+    if (template)
+      throw new Error(
+        'Meal is saved as a template. Archive instead or delete the template first.',
+      )
     const items = await ctx.db
       .query('mealItems')
       .withIndex('by_householdId_and_mealId', (q) =>

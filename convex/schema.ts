@@ -122,6 +122,7 @@ export default defineSchema({
     createdAt: v.number(),
   })
     .index('by_householdId_and_name', ['householdId', 'name'])
+    .index('by_householdId_and_sourceMealId', ['householdId', 'sourceMealId'])
     .searchIndex('search_name', {
       searchField: 'name',
       filterFields: ['householdId'],

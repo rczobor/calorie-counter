@@ -171,4 +171,32 @@ describe('catalog invariants', () => {
     })
     expect(dangling).toEqual([])
   })
+
+  // Invariant: a template's source meal items stay, so its refresh can read
+  // them (mcpFoodReuse templateItemSources).
+  it('keeps a meal a template was saved from', async () => {
+    const t = setup()
+    const user = asTestUser(t)
+    const personId = await user.mutation(api.nutrition.createPerson, {
+      name: 'Alex',
+      currentDailyGoalKcal: 2000,
+      effectiveDate: '2026-04-04',
+    })
+    const mealId = await user.mutation(api.nutrition.createMeal, {
+      personId,
+      eatenOn: '2026-04-04',
+      items: [{ sourceType: 'fixedCalories', name: 'Soup', calories: 300 }],
+    })
+    await user.mutation(api.savedFoods.updateTemplate, {
+      input: { action: 'save', mealId, name: 'Lunch' },
+    })
+
+    await expect(
+      user.mutation(api.nutrition.deleteMeal, {
+        mealId,
+        expectedEditRevision: await readEditRevision(t, mealId),
+      }),
+    ).rejects.toThrow('Archive instead')
+    expect(await t.run((ctx) => ctx.db.get(mealId))).not.toBeNull()
+  })
 })
