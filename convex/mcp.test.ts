@@ -3174,6 +3174,17 @@ describe('MCP goal tools', () => {
       change: 'unchanged',
       effectiveDate: tomorrow,
     })
+    // Macro goals apply at once.
+    const macros = await output(
+      await preview({ expectedEditRevision: 1, macroGoals: { proteinG: 120 } }),
+      goalChangePreview,
+    )
+    expect(
+      await output(
+        await call(t, own.token, 'set_goal', { input: macros.input }),
+        goalChangeResult,
+      ),
+    ).toMatchObject({ change: 'updated', effectiveDate: today })
   })
 
   it('sets a stated goal after a preview and keeps it in goal history', async () => {
