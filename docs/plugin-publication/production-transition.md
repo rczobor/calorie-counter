@@ -79,7 +79,7 @@ reconnect. Check the old accounts before allowing changes.
 Once people have made changes, restoring the backup would lose them. Pause
 changes, make another private backup and compare the two first. Never roll back
 by deleting households or matching accounts by email. For an approved restore,
-follow the [restore steps](../../README.md#production-schema-reset-and-restore).
+follow the [backup restore notes](../../README.md#deploying-and-rolling-back).
 
 ## References
 

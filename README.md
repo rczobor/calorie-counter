@@ -198,6 +198,31 @@ arguments. For `--preview-run`, those values must be configured as Convex
 deployment env vars because the function runs on Convex, not in the Vercel build
 shell. `ownerUserId` alone is not sufficient.
 
+## Deploying and rolling back
+
+Merging to `main` runs the build command above in Vercel: `convex deploy`
+pushes the backend, then the frontend is published. The Production check
+workflow then loads the public site and `/privacy`.
+
+- Vercel's Instant Rollback points the production domains at an earlier build
+  without rebuilding, so it restores only the frontend. It also stops new
+  production builds from taking the domains: later merges still deploy Convex
+  but leave the old frontend live until you promote a deployment. Until then
+  the Production check tests that old frontend.
+- To roll back the backend too, revert the pull request on `main`. That keeps
+  `main` matching production. In an emergency, redeploy an older production
+  deployment in Vercel instead. Redeploy rebuilds with the current environment
+  variables, so it runs that commit's `convex deploy`.
+- `convex deploy` checks every existing document against the schema it pushes.
+  If documents written since then do not fit the older schema, the build fails
+  and nothing changes. Fix forward instead.
+- Restoring a Convex backup (dashboard, Backups, Restore) replaces the tables it
+  contains and loses later writes. Take a fresh backup first, and restore only
+  with an approved plan.
+
+Afterwards, check that the Production check passed, that the production Convex
+logs show no new errors, and that signing in opens Today and History.
+
 ## Maintenance Mode
 
 Build and deploy the frontend with `VITE_MAINTENANCE_MODE=true` to show a

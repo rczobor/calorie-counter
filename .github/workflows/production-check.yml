@@ -1,0 +1,42 @@
+name: Production check
+
+# Vercel reports each finished deployment to GitHub. After a production deploy,
+# check that the public site serves the app shell and the public documents.
+on:
+  deployment_status:
+
+permissions: {}
+
+jobs:
+  check:
+    if: >-
+      github.repository == 'rczobor/calorie-counter' &&
+      github.event.deployment_status.state == 'success' &&
+      github.event.deployment.environment == 'Production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # The event's environment_url is the generated deployment URL, which
+      # Standard Deployment Protection keeps behind a Vercel sign-in. The
+      # production domain is public.
+      SITE: https://calorie-counter-virid.vercel.app
+    steps:
+      - name: Check the app shell and privacy notice
+        shell: bash
+        run: |
+          check() {
+            local url=$SITE$1 body
+            if ! body=$(curl -fsS --max-time 20 --retry 2 --retry-delay 10 --retry-all-errors "$url"); then
+              echo "::error::$url did not load."
+              return 1
+            fi
+            if ! grep -qF "$2" <<< "$body"; then
+              echo "::error::$url loaded without \"$2\"."
+              return 1
+            fi
+            echo "$url serves \"$2\"."
+          }
+          status=0
+          check / '<title>Calorie Counter</title>' || status=1
+          check /privacy 'Privacy notice' || status=1
+          exit $status

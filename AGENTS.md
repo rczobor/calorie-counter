@@ -19,9 +19,10 @@ enforce most repository rules; their messages say how to comply. CI
   and `convex/lib/` rather than recomputing in a component.
 - **The backend ships first.** Merging to `main` pushes Convex, then publishes
   the frontend; if publishing fails the new backend stays live, and Vercel's
-  rollback restores only the frontend. Keep backend changes working with the
-  frontend in production. Existing documents may have the old shape: add fields
-  as optional, and split a tightening change into expand, migrate
+  rollback restores only the frontend (see "Deploying and rolling back" in
+  `README.md`). Keep backend changes working with the frontend in production.
+  Existing documents may have the old shape: add fields as optional, and split
+  a tightening change into expand, migrate
   (`pnpm exec convex run --prod <module:function> '{}'` after the expand
   deploy) and contract pull requests.
 
