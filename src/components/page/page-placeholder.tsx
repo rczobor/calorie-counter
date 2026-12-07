@@ -24,6 +24,13 @@ import { messages as todayMessages } from '@/features/meals/day-dashboard.messag
 import { messages as weightMessages } from '@/features/weight/weight-glance.messages'
 import { useLocale } from '@/i18n/locale'
 import { useMessages } from '@/i18n/messages'
+import { pageShellClasses } from '@/components/page/page-shell'
+import {
+  ChristmasTree,
+  SnowLedge,
+  StringLights,
+} from '@/features/seasonal/seasonal'
+import { DaySky } from '@/features/sky/day-sky'
 import { linkedDate } from '@/lib/dates'
 import { MACROS_PLACEHOLDER_CLASS } from '@/features/meals/macros-memory'
 import { messages as historyMessages } from '@/routes/history.messages'
@@ -107,16 +114,17 @@ export function PagePlaceholderView({
       // under a title differs from page to page, and rows in the wrong place
       // would jump when the page replaced them. The page's own content and
       // loading rows appear below instead.
-      <>
+      <div className="sky-ink relative">
+        <DaySky />
         {TOP_LEVEL.has(pathname) ? null : (
           <div className="mb-1 h-11 md:mb-5 md:h-8" />
         )}
         <TitleRow />
-      </>
+      </div>
     )
   return (
-    // Clear like PageShell's, so the winter night and snow show while loading.
-    <main className="flex-1">
+    // Clear like PageShell's, so the sky and the snow show while loading.
+    <main className={pageShellClasses.background}>
       <section
         role="status"
         aria-label={label}
@@ -131,7 +139,14 @@ export function PagePlaceholderView({
             : { animationDelay: `${160 - elapsed}ms` }
         }
       >
-        <div aria-hidden="true">{body}</div>
+        <div aria-hidden="true">
+          {pathname === '/' ? (
+            <div className="hidden [.christmas_&]:contents">
+              <StringLights />
+            </div>
+          ) : null}
+          {body}
+        </div>
       </section>
     </main>
   )
@@ -206,30 +221,48 @@ function TodayPlaceholder({ date }: { date: string | null }) {
   const day = date ?? today
   return (
     <>
-      <TitleRow title={day === today ? t.today : undefined} chevron />
-      <div className="mt-3 flex items-center justify-between gap-1.5">
-        <PersonPickerPlaceholder />
-        <div className="flex items-center gap-1.5">
-          <InertIcon>
-            <ChevronLeft />
-          </InertIcon>
-          <InertIcon>
-            <ChevronRight />
-          </InertIcon>
+      {/* The skies the page has: behind the title on wide screens, down
+          past the summary column's last row on phones. */}
+      <div className="sky-ink relative">
+        <DaySky className="sky-today" />
+        <TitleRow title={day === today ? t.today : undefined} chevron />
+        <div className="mt-3 flex items-center justify-between gap-1.5">
+          <PersonPickerPlaceholder />
+          <div className="flex items-center gap-1.5">
+            <InertIcon>
+              <ChevronLeft />
+            </InertIcon>
+            <InertIcon>
+              <ChevronRight />
+            </InertIcon>
+          </div>
         </div>
       </div>
       {/* The summary beside the meals from tablet width, as the page has. */}
       <div className="md:grid md:grid-cols-2 md:items-start md:gap-x-6">
-        <div>
-          <div className="mt-5 inset-group p-4">
+        <div className="max-md:relative">
+          <DaySky className="sky-hero" />
+          <div className="day-hero mt-5 inset-group p-4">
             <IntakeSkeleton />
           </div>
           <MacrosCardPlaceholder />
           <WeightRowPlaceholder />
         </div>
         <div className="md:mt-5">
-          <div className="mt-8 flex items-center justify-between gap-3 md:mt-0">
+          <div className="relative mt-8 flex items-center justify-between gap-3 md:mt-0">
+            {/* December's snow and tree, where the page has them. Keyed to the
+                classes the season script sets before the first paint, so
+                they are there from the first frame and do not pop in. */}
+            <div className="hidden [.winter_&]:contents">
+              <SnowLedge className="absolute -bottom-3.5 left-2.5 z-10 h-3 w-[calc(100%-1.25rem)]" />
+            </div>
+            <div className="hidden [.christmas_&]:contents">
+              <ChristmasTree className="pointer-events-none absolute right-2 -bottom-3.25 z-20 h-13.25 w-11 md:hidden" />
+            </div>
             <p className="type-title">{t.meals}</p>
+            <div className="hidden [.christmas_&]:contents">
+              <ChristmasTree className="pointer-events-none z-20 ml-auto -mb-3.25 hidden h-13.25 w-11 self-end md:block" />
+            </div>
             {/* Desktop logs from here; it waits disabled, as the page's does. */}
             <span
               className={cn(
@@ -306,7 +339,10 @@ function HistoryPlaceholder() {
   const t = useMessages(historyMessages)
   return (
     <>
-      <TitleRow title={t.title} picker />
+      <div className="sky-ink relative">
+        <DaySky />
+        <TitleRow title={t.title} picker />
+      </div>
       <div className="mt-4 space-y-6">
         <SegmentedTrack>
           <div className={SEGMENT_LIST_CLASS}>

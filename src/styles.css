@@ -77,6 +77,11 @@
   /* Field outlines are meaningful boundaries: 3.5:1 on white, 3.1:1 on background. */
   --input: oklch(0.63 0.008 286);
   --ring: oklch(0.5 0.17 18);
+  /* The tint where it is text, an outline or a wash (see .text-primary). */
+  --tint-base: oklch(0.5 0.17 18);
+  --tint: var(--tint-base);
+  /* What the sky's horizon is filled with: the top of the page. */
+  --ground: var(--background);
   /* A disabled primary is a button that is off: a neutral grey (iOS #d1d1d6)
      a clear step below its surface (1.37:1 under the grey sheet, 1.52:1
      under a white cell), with the muted label at 4.5:1 on it. The white
@@ -131,6 +136,8 @@
 }
 
 .dark {
+  --ground: oklch(0.22 0.04 262);
+  --tint-base: oklch(0.76 0.14 18);
   /* A snowy night like iOS Weather: a slate-blue page (under the gradient on
      body below) with slate cells that are nearly solid, so winter's snow
      shows in the gaps and only faintly through them. */
@@ -140,7 +147,7 @@
   ); /* 18.6:1 on background, 13.6:1 on card */
   --card: oklch(0.285 0.033 262);
   --card-foreground: oklch(0.98 0.002 286);
-  --popover: oklch(0.294 0.0036 286);
+  --popover: oklch(0.37 0.035 262);
   --popover-foreground: oklch(0.98 0.002 286);
   /* The same deep cranberry as light, with white on it (5.1:1), so it never
      turns coral. Where the tint is text or an outline on the night, a lighter
@@ -178,7 +185,7 @@
   /* The lightest grey in the system, raised by a top highlight and a soft
      drop shadow. As light as white text on it allows (foreground 4.55:1):
      2.9:1 against the track, 2.4:1 against the sheet's lifted muted fill. */
-  --segment: oklch(0.552 0.004 286);
+  --segment: oklch(0.552 0.03 262);
   --segment-shadow:
     inset 0 0.5px 0 oklch(1 0 0 / 26%), 0 0 0 0.5px oklch(0 0 0 / 45%),
     0 1px 2px oklch(0 0 0 / 45%), 0 4px 12px oklch(0 0 0 / 50%);
@@ -196,7 +203,7 @@
   /* A white veil (1.6:1 on a cell), so an empty bar reads as a track rather
      than a gap. */
   --track: oklch(1 0 0 / 14%);
-  --skeleton: oklch(0.349 0.0034 286);
+  --skeleton: oklch(0.349 0.03 262);
   /* An open meal's foods sit one slate step below the cell, not a hole;
      muted text 7.4:1 on it. */
   --recessed: oklch(0.24 0.03 262);
@@ -222,37 +229,39 @@
   --glass-shadow: oklch(0 0 0 / 60%);
 }
 
-/* Sheets and dialogs sit one level up in dark mode, as on iOS: grey sheet,
-   lighter cells. Light mode keeps the page's grey and white. */
+/* Sheets and dialogs sit one level up in dark mode, as on iOS: a lighter
+   sheet with lighter cells, in the night's slate so a sheet never brings a
+   second, grey palette onto the page. Light mode keeps the page's grey and
+   white. */
 .dark .elevated {
-  --background: oklch(0.227 0.0038 286);
-  --card: oklch(0.294 0.0036 286);
-  --muted: oklch(0.349 0.0034 286);
-  --skeleton: oklch(0.4 0.0034 286);
-  --secondary: oklch(0.349 0.0034 286);
-  --accent: oklch(0.38 0.004 286);
-  --border: oklch(0.39 0.0034 286);
+  --background: oklch(0.227 0.03 262);
+  --card: oklch(0.294 0.033 262);
+  --muted: oklch(0.349 0.035 262);
+  --skeleton: oklch(0.4 0.03 262);
+  --secondary: oklch(0.349 0.035 262);
+  --accent: oklch(0.38 0.035 262);
+  --border: oklch(0.39 0.03 262);
   /* In a sheet, fields and capsules share a translucent lift: level with
      the cells on the sheet, one step up inside a cell, never the brightest
      block, so a picker never outranks the field beside it. */
   --control: oklch(1 0 0 / 7%);
   --field: oklch(1 0 0 / 7%);
-  --popover: oklch(0.349 0.0034 286);
+  /* Menus and dialogs float a clear step above the cells they open over,
+     and their destructive text lightens to stay readable on them (4.8:1). */
+  --popover: oklch(0.37 0.035 262);
+  --destructive: oklch(0.76 0.15 22);
   /* Field and switch outlines stay meaningful on the lighter cells: 3.5:1 on
      a cell, 4.3:1 on the sheet. */
   --input: oklch(0.6 0.006 286);
 }
 
-/* The night sky behind the page, darkest at the bottom. */
+/* The night behind the page, darkest at the bottom. Its top is flat, the
+   colour of the sky's horizon (--ground), so the two meet without a seam. */
 html.dark body {
-  background-image: linear-gradient(
-    oklch(0.28 0.05 262),
-    oklch(0.2 0.038 262) 38%,
-    oklch(0.13 0.025 262)
-  );
+  background-image: linear-gradient(var(--ground) 30rem, oklch(0.13 0.025 262));
 }
 /* Grouped cells are nearly solid slate, so snow shows only faintly through
-   them. Sheets keep their own grey cells. */
+   them. Sheets keep their own, more solid cells. */
 html.dark .inset-group:not(.elevated .inset-group) {
   background-color: oklch(0.31 0.035 262 / 84%);
   box-shadow: inset 0 0 0 1px oklch(1 0 0 / 8%);
@@ -262,12 +271,50 @@ html.dark .inset-group:not(.elevated .inset-group) {
     backdrop-filter: none;
   }
 }
-/* The tint as text or an outline on the night: the lighter cranberry. */
-.dark .text-primary {
-  color: oklch(0.76 0.14 18);
+/* The tint as text or an outline is its own colour, --tint: on the night the
+   cranberry lightens, and on the sky it is white (see .sky-ink). */
+.text-primary {
+  color: var(--tint);
 }
-.dark .border-primary {
-  border-color: oklch(0.76 0.14 18);
+.border-primary {
+  border-color: var(--tint);
+}
+/* A meal's mark for the hour it was logged: one blue, from pale at dawn to
+   navy at night, so it reads as a time of day and never as left, over, an
+   estimate or the tint. A meal entered for another day has no hour, so its
+   mark stays the empty track. */
+.hour-mark {
+  flex: none;
+  align-self: stretch;
+  width: 0.25rem;
+  margin-block: 0.125rem;
+  border-radius: 9999px;
+  background: var(--track);
+  &[data-day-part='dawn'] {
+    background: oklch(0.82 0.06 268);
+  }
+  &[data-day-part='morning'] {
+    background: oklch(0.76 0.1 240);
+  }
+  &[data-day-part='midday'] {
+    background: oklch(0.66 0.14 252);
+  }
+  &[data-day-part='afternoon'] {
+    background: oklch(0.58 0.15 258);
+  }
+  &[data-day-part='dusk'] {
+    background: oklch(0.5 0.13 264);
+  }
+  &[data-day-part='night'] {
+    background: oklch(0.42 0.1 266);
+  }
+}
+/* Light enough to show on dark cells. */
+.dark .hour-mark[data-day-part='dusk'] {
+  background: oklch(0.56 0.13 264);
+}
+.dark .hour-mark[data-day-part='night'] {
+  background: oklch(0.5 0.1 266);
 }
 
 /*
@@ -295,36 +342,249 @@ html.christmas .christmas-headroom {
   padding-top: calc(env(safe-area-inset-top) + 2.25rem);
   @media (width >= 48rem) {
     padding-top: 3rem;
+    /* The sky still starts at the top bar's lower edge (see --sky-above). */
+    .day-sky {
+      --sky-above: 3rem;
+    }
   }
 }
 
-/* Today's night sky on phones, behind the title and under the snow. Its
-   height reaches just behind the top of the day's summary card. */
-.winter-sky {
+/*
+ * The sky behind a page's title (src/features/sky). <html> carries the hour
+ * as data-sky (dawn, day, dusk or night; day until the script has run). It
+ * has no sun or moon, only stars at night. The app's dark theme shows the
+ * night sky at every hour, and while winter's snow falls the sky is
+ * overcast: grey, with no stars. The sky fills
+ * the window's width and reaches up past the top of the page from the bottom
+ * of its nearest positioned ancestor, less --sky-drop, and ends in a horizon
+ * of the page's colour. It sits under the page content and the snow.
+ */
+:root {
+  --sky-top: #174f98;
+  --sky-mid: #2c6cb8;
+  --sky-low: #8dbbe6;
+  --sky-veil: transparent;
+  --sky-veil-top: transparent;
+  /* The horizon's crest lies just under the title, so the title is all on
+     the sky and what follows it is all on the page. */
+  --sky-drop: 1.25rem;
+  --sky-horizon: 1rem;
+}
+html[data-sky='dawn'] {
+  --sky-top: #26407f;
+  --sky-mid: #5a5a9c;
+  --sky-low: #f3b28f;
+}
+html[data-sky='dusk'] {
+  --sky-top: #1f2a63;
+  --sky-mid: #5b4a8f;
+  --sky-low: #f2a65a;
+}
+html[data-sky='night'],
+html.dark {
+  --sky-top: #0a0f2e;
+  --sky-mid: #1b2152;
+  --sky-low: #4a3572;
+}
+.day-sky {
+  /* How far above the page's top edge the sky starts, so it also covers
+     the status bar and the room above a title. */
+  --sky-above: 60rem;
+  position: absolute;
+  z-index: -20;
+  top: calc(-1 * var(--sky-above));
+  bottom: calc(-1 * var(--sky-drop));
+  left: 50%;
+  width: 100vw;
+  translate: -50% 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--sky-veil-top) var(--sky-above), var(--sky-veil)),
+    linear-gradient(
+      var(--sky-top) var(--sky-above),
+      var(--sky-mid) calc(var(--sky-above) + (100% - var(--sky-above)) * 0.6),
+      var(--sky-low)
+    );
+}
+/* Wider screens have a top bar: the sky starts at its lower edge, the
+   page's top padding above the title, so the bar keeps the page's colour. */
+@media (width >= 48rem) {
+  .day-sky {
+    --sky-above: 2rem;
+  }
+}
+/* Snow clouds grey the sky, most towards the horizon. A night sky keeps its
+   top, in the light theme and the dark one. SKY_STATUS_BAR's winter colours
+   are the top of each greyed sky, for the phone's status bar. */
+html.winter {
+  --sky-veil: rgb(70 82 102 / 70%);
+}
+html.winter:not(.dark, [data-sky='night']) {
+  --sky-veil-top: rgb(70 82 102 / 50%);
+}
+/* The app's dark theme dims its night sky. */
+.dark .day-sky::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: oklch(0.15 0.03 262 / 32%);
+}
+.day-sky-stars {
+  position: absolute;
+  /* From 2rem above the title, so the room over it has stars too. */
+  inset: calc(var(--sky-above) - 2rem) 0 0;
+  opacity: 0;
+  /* Stars in three sizes, thinning out towards the horizon, in one 830px
+     tile that repeats across wide screens. A phone shows the tile's left
+     end, which keeps clear of the title and of the day's figures; beside a
+     title, at any width, only the faintest stars. A short sky shows only
+     the top of the field. */
+  background-image:
+    radial-gradient(circle 1.3px at 643px 20px, #fff 99%, transparent),
+    radial-gradient(circle 0.9px at 11px 21px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.6px at 460px 21px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 80px 23px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 247px 23px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 1.3px at 151px 27px, #fff 99%, transparent),
+    radial-gradient(circle 0.6px at 401px 30px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 566px 30px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 499px 32px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 788px 33px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 341px 36px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 226px 36px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 725px 38px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 482px 46px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 368px 47px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 429px 51px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 280px 55px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 575px 58px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 817px 59px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 660px 63px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 742px 69px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.9px at 185px 82px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.6px at 236px 83px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 615px 86px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 795px 93px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 1.3px at 564px 99px, #fff 99%, transparent),
+    radial-gradient(circle 0.6px at 425px 101px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.9px at 382px 107px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 701px 107px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 96px 108px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 140px 115px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 439px 123px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.6px at 48px 130px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.9px at 771px 133px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 1.3px at 322px 133px, #fff 99%, transparent),
+    radial-gradient(circle 0.9px at 241px 136px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 528px 142px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 710px 142px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 1.3px at 643px 172px, #fff 99%, transparent),
+    radial-gradient(circle 0.9px at 806px 174px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 450px 176px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 508px 182px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 305px 184px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 651px 202px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.6px at 719px 202px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.9px at 464px 210px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 299px 215px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 1.3px at 806px 244px, #fff 99%, transparent),
+    radial-gradient(circle 0.9px at 336px 252px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 1.3px at 674px 256px, #fff 99%, transparent),
+    radial-gradient(circle 0.9px at 150px 275px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.6px at 492px 276px, #ffffff8c 99%, transparent);
+  background-size: 830px 100%;
+  background-repeat: repeat-x;
+}
+html[data-sky='night'] .day-sky-stars,
+html.dark .day-sky-stars {
+  opacity: 0.9;
+}
+/* A page's first content starts where the sky ends, so the horizon shows
+   whole above it. Today's summary brings its own top margin of that size
+   (in a grid, where margins don't merge), and on phones sits on its own
+   sky. */
+.sky-ink:has(> .day-sky) {
+  margin-bottom: var(--sky-drop);
+}
+.sky-ink:has(> .day-sky.sky-today) {
+  margin-bottom: 0;
+}
+.day-sky-horizon {
   position: absolute;
   inset-inline: 0;
-  top: 0;
-  z-index: -20;
-  height: calc(env(safe-area-inset-top) + 9.5rem);
-  overflow: hidden;
-  background: linear-gradient(oklch(0.26 0.05 262), oklch(0.37 0.06 238));
+  bottom: -1px;
+  width: 100%;
+  height: var(--sky-horizon);
+  fill: var(--ground);
 }
-.winter-sky-tall {
-  height: calc(env(safe-area-inset-top) + 10.5rem);
+.day-sky .winter-clouds {
+  top: calc(var(--sky-above) - 20px);
 }
-/* Wider screens hang the sky under the top bar and end its snowbank just
-   above the summary card, clear of the meals heading beside it. */
-@media (width >= 48rem) {
-  .winter-sky {
-    top: 3.5rem;
-    height: 8.75rem;
+/* Winter's clouds and snowbank horizon, from the class the season script
+   sets before the first paint. The clouds that snow hide the stars. */
+.day-sky .winter-clouds,
+.day-sky-snowbank,
+html.winter .day-sky-dome,
+html.winter .day-sky-stars {
+  display: none;
+}
+html.winter .day-sky .winter-clouds,
+html.winter .day-sky-snowbank {
+  display: block;
+}
+/* Today on phones puts the day's number on the sky: the title's own sky
+   steps aside for one that hangs from the summary column and ends in the
+   gap under its last row, the summary gives up its cell, and its figures, pill and
+   bar read in white. Over is a pale pink, told by its sign, arrow and
+   wording as everywhere. Wider screens keep the summary in its cell. */
+.day-sky.sky-hero {
+  display: none;
+}
+@media screen and (width < 48rem) {
+  .day-sky.sky-today {
+    display: none;
   }
-  .winter-sky-tall {
-    height: 9.75rem;
+  .day-sky.sky-hero {
+    display: block;
+    /* The whole horizon shows in the gap between the column's last row and
+       what follows it, not behind that row. */
+    --sky-drop: 1.5rem;
+    --sky-horizon: 1.25rem;
   }
-}
-.dark .winter-sky {
-  background: none;
+  /* This sky starts under the title and the day controls: lift the stars
+     back beside the title, clear of the day's figures. */
+  .day-sky.sky-hero .day-sky-stars {
+    top: calc(var(--sky-above) - 9rem);
+  }
+  /* December's candy cane, dark enough to show on the white bar. */
+  html.christmas .day-hero .intake-fill {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      transparent 0 6px,
+      oklch(0.5 0.12 255 / 24%) 6px 9px
+    );
+  }
+  /* As specific as dark mode's cell rule above, which it follows. */
+  html .inset-group.day-hero:not(.elevated .inset-group) {
+    padding-inline: 0;
+    padding-top: 0.25rem;
+    color: var(--foreground);
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    --foreground: oklch(0.99 0.003 250);
+    --muted-foreground: oklch(1 0 0 / 86%);
+    --ring: oklch(1 0 0);
+    --left: oklch(0.99 0.003 250);
+    --left-surface: oklch(1 0 0 / 18%);
+    --left-bar: oklch(0.99 0.003 250);
+    --over: oklch(0.9 0.07 340);
+    --over-surface: oklch(1 0 0 / 18%);
+    --over-bar: oklch(0.84 0.11 340);
+    --track: oklch(1 0 0 / 30%);
+    --skeleton: oklch(1 0 0 / 25%);
+  }
 }
 /* Four clouds in one 1000px tile that repeats across the sky, so wide
    screens get clouds all the way across. Every cloud stays inside the tile,
@@ -346,35 +606,50 @@ html.christmas .christmas-headroom {
     transform: translateX(160px);
   }
 }
-.winter-snowbank {
-  position: absolute;
-  inset-inline: 0;
-  bottom: -1px;
-  width: 100%;
-  height: 30px;
-  fill: var(--background);
-}
-.dark .winter-snowbank {
-  display: none;
-}
-/* The title reads in white on the light-mode sky, and the focus rings of
-   the title and the controls under it are white too (3.7:1 at the ring's
-   40%). Print has no sky, so it keeps the page's colours there. */
+/* Text that sits straight on the sky reads in white in light mode. Anything
+   with its own surface inside (a capsule, a cell, a field) keeps the page's
+   colours, but its focus ring is drawn on the sky, so every ring here is
+   white. Print has no sky. */
 @media screen {
-  html.winter:not(.dark) .winter-sky-header {
+  html:not(.dark) .sky-ink {
+    --foreground: oklch(0.99 0.003 250);
+    --muted-foreground: oklch(1 0 0 / 84%);
     --ring: oklch(1 0 0);
+    --tint: oklch(1 0 0);
+    color: var(--foreground);
   }
-  html.winter:not(.dark) .on-winter-sky {
-    color: oklch(0.985 0.003 250);
-  }
-  /* The date picker's chevron, muted on the sky as it is in dark. */
-  html.winter:not(.dark) .on-winter-sky svg {
-    color: oklch(1 0 0 / 70%);
+  /* Match a surface class only at the start of a class name, so a fill that
+     needs a state first (a ghost button's hover:bg-muted) leaves the label
+     white until that state shows the fill. */
+  html:not(.dark)
+    .sky-ink
+    :is(
+      [class^='bg-control'],
+      [class*=' bg-control'],
+      [class^='bg-card'],
+      [class*=' bg-card'],
+      [class^='bg-segment'],
+      [class*=' bg-segment'],
+      [class^='bg-muted'],
+      [class*=' bg-muted'],
+      [class^='bg-secondary'],
+      [class*=' bg-secondary'],
+      [class^='bg-field'],
+      [class*=' bg-field'],
+      [class^='bg-popover'],
+      [class*=' bg-popover'],
+      [class*='hover:bg-muted']:hover,
+      .inset-group
+    ) {
+    --foreground: oklch(0.17 0.004 286);
+    --muted-foreground: oklch(0.47 0.008 286);
+    --tint: var(--tint-base);
+    color: var(--foreground);
   }
 }
 /* A printed page carries the season's colours but none of its scenery. */
 @media print {
-  .winter-sky,
+  .day-sky,
   .string-lights,
   .christmas-tree,
   .snowman,
@@ -386,17 +661,7 @@ html.christmas .christmas-headroom {
   }
 }
 
-/* Light mode's winter: a frosty blue at the top of the other pages. Snow
-   lies along the bottom of the window in both themes. */
-/* Today has its sky instead: its snowbank is the page colour, so frost
-   behind it would show a seam. */
-html.winter:not(.dark) body:not(:has(.winter-sky)) {
-  background-image: linear-gradient(
-    oklch(0.92 0.03 240),
-    oklch(0.963 0.0066 286.3) 22rem
-  );
-  background-repeat: no-repeat;
-}
+/* Snow lies along the bottom of the window in both themes. */
 .snow-drift {
   position: fixed;
   inset-inline: 0;
