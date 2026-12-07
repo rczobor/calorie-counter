@@ -557,6 +557,17 @@ html.winter .day-sky-snowbank {
   html.winter.dark .day-sky .winter-clouds {
     display: none;
   }
+  /* A loading page shows this one in place of its own, which fade in
+     with it (see PagePlaceholder). */
+  html.dark .day-sky.sky-window {
+    display: block;
+  }
+  html.dark [data-page-placeholder] .day-sky {
+    display: none;
+  }
+}
+.day-sky.sky-window {
+  display: none;
 }
 /* Today on phones puts the day's number on the sky: the title's own sky
    steps aside for one that hangs from the summary column and ends in the
