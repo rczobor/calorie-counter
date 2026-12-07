@@ -99,3 +99,22 @@ test('a ghost button keeps a white label on the sky until it fills', async ({
   await button.hover()
   expect(await color()).toMatch(/^oklch\(0\.17 /)
 })
+
+test('with no one to show, the summary ends above the horizon', async ({
+  page,
+}) => {
+  // A remembered person who is gone leaves the summary as its column's only
+  // row, as a new household does.
+  await page.evaluate(() => {
+    for (const key of Object.keys(localStorage))
+      if (key.startsWith('calorie-counter:person:'))
+        localStorage.setItem(key, 'missing-person')
+  })
+  await page.reload()
+  const message = page.getByText('The selected person is unavailable.')
+  await expect(message).toBeVisible()
+  const text = await message.boundingBox()
+  const horizon = await page.locator('.sky-hero .day-sky-horizon').boundingBox()
+  if (!text || !horizon) throw new Error('summary or horizon missing')
+  expect(text.y + text.height).toBeLessThanOrEqual(horizon.y)
+})
