@@ -20,11 +20,12 @@ export function AccountLocaleSync() {
   useEffect(() => {
     if (saved === undefined) return
     // A language picked in the demo carries into an account without one. It
-    // already shows, so only the account needs it, once the account agrees to
-    // the privacy notice that covers it. Until then it keeps showing, and a
-    // failed save is tried again on the next load.
+    // keeps showing, even if another tab picked another, and the account saves
+    // it once it agrees to the privacy notice that covers it. A failed save is
+    // tried again on the next load.
     const picked = demoLocale()
     if (saved === null && picked) {
+      applySavedLocale(picked)
       if (live && accepted)
         void save({ locale: picked }).then(forgetDemoLocale, () => {})
       return
