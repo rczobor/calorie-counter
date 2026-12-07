@@ -64,6 +64,10 @@ export default defineSchema({
     userId: v.id('users'),
     ...loggingPreferences.fields,
   }).index('by_userId', ['userId']),
+  // At most one row, app-wide: written when the Claude API reports no credit
+  // left (aiMealDraft.ts). While it exists the editor hides Describe; delete it
+  // in the Convex dashboard to offer Describe again.
+  aiMealDraftPauses: defineTable({ pausedAt: v.number() }),
   // Read-only credentials for Home Screen widgets (widgets.ts). Each shows one
   // person's day; only the token's SHA-256 hash is stored.
   widgetTokens: defineTable({
