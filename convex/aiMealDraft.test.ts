@@ -284,20 +284,25 @@ describe('draft', () => {
     expect(await draft()).toEqual({ status: 'unavailable' })
     expect(await enabled()).toBe(false)
 
-    // A billing error while already hidden keeps a single row.
-    parse.mockRejectedValue(
-      new Anthropic.APIError(402, undefined, 'Billing error', undefined),
-    )
-    expect(await draft()).toEqual({ status: 'unavailable' })
-    expect(await enabled()).toBe(false)
-    expect(
-      await t.run((ctx) => ctx.db.query('aiMealDraftPauses').collect()),
-    ).toHaveLength(1)
-
     // A panel left open never reaches Claude again, even once credit is back.
     parse.mockClear()
     expect(await draft()).toEqual({ status: 'unavailable' })
     expect(parse).not.toHaveBeenCalled()
+    expect(
+      await t.run((ctx) => ctx.db.query('aiMealDraftPauses').collect()),
+    ).toHaveLength(1)
+  })
+
+  it('treats any billing error as no credit', async () => {
+    const { account } = await fixture()
+    const { default: Anthropic } = await import('@anthropic-ai/sdk')
+    parse.mockRejectedValue(
+      new Anthropic.APIError(402, undefined, 'Billing error', undefined),
+    )
+    expect(
+      await account.action(api.aiMealDraft.draft, { locale: 'en', text: 'x' }),
+    ).toEqual({ status: 'unavailable' })
+    expect(await account.query(api.aiMealDraft.isEnabled, {})).toBe(false)
   })
 
   it('never calls Claude for a signed-out caller or a foreign household', async () => {
