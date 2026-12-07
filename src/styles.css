@@ -343,8 +343,10 @@ html.christmas .christmas-headroom {
 
 /*
  * The sky behind a page's title (src/features/sky). <html> carries the hour
- * as data-sky (dawn, day, dusk or night; day until the script has run) and
- * --sky-progress, how far the sun or the moon is along its arc. The sky fills
+ * as data-sky (dawn, day, dusk or night; day until the script has run). It
+ * has no sun or moon, only stars at night. The app's dark theme shows the
+ * night sky at every hour, and while winter's snow falls the sky is
+ * overcast: grey, with no stars. The sky fills
  * the window's width and reaches up past the top of the page from the bottom
  * of its nearest positioned ancestor, less --sky-drop, and ends in a horizon
  * of the page's colour. It sits under the page content and the snow.
@@ -353,7 +355,8 @@ html.christmas .christmas-headroom {
   --sky-top: #174f98;
   --sky-mid: #2c6cb8;
   --sky-low: #8dbbe6;
-  --sky-orb: #ffe08a;
+  --sky-veil: transparent;
+  --sky-veil-top: transparent;
   /* The horizon's crest lies just under the title, so the title is all on
      the sky and what follows it is all on the page. */
   --sky-drop: 1.25rem;
@@ -369,11 +372,11 @@ html[data-sky='dusk'] {
   --sky-mid: #5b4a8f;
   --sky-low: #f2a65a;
 }
-html[data-sky='night'] {
+html[data-sky='night'],
+html.dark {
   --sky-top: #0a0f2e;
   --sky-mid: #1b2152;
   --sky-low: #4a3572;
-  --sky-orb: #e8ecff;
 }
 .day-sky {
   /* How far above the page's top edge the sky starts, so it also covers
@@ -388,13 +391,24 @@ html[data-sky='night'] {
   translate: -50% 0;
   overflow: hidden;
   pointer-events: none;
-  background: linear-gradient(
-    var(--sky-top) var(--sky-above),
-    var(--sky-mid) calc(var(--sky-above) + (100% - var(--sky-above)) * 0.6),
-    var(--sky-low)
-  );
+  background:
+    linear-gradient(var(--sky-veil-top) var(--sky-above), var(--sky-veil)),
+    linear-gradient(
+      var(--sky-top) var(--sky-above),
+      var(--sky-mid) calc(var(--sky-above) + (100% - var(--sky-above)) * 0.6),
+      var(--sky-low)
+    );
 }
-/* At night in the app's dark theme every hour's sky is dimmer. */
+/* Snow clouds grey the sky, most towards the horizon. A night sky keeps its
+   top, in the light theme and the dark one. SKY_STATUS_BAR's winter colours
+   are the top of each greyed sky, for the phone's status bar. */
+html.winter {
+  --sky-veil: rgb(107 118 134 / 70%);
+}
+html.winter:not(.dark, [data-sky='night']) {
+  --sky-veil-top: rgb(107 118 134 / 50%);
+}
+/* The app's dark theme dims its night sky. */
 .dark .day-sky::before {
   content: '';
   position: absolute;
@@ -403,55 +417,74 @@ html[data-sky='night'] {
 }
 .day-sky-stars {
   position: absolute;
-  inset: var(--sky-above) 0 0;
+  /* From 2rem above the title, so the room over it has stars too. */
+  inset: calc(var(--sky-above) - 2rem) 0 0;
   opacity: 0;
-  /* Top right only, clear of the title and of the day's figures. */
+  /* Stars in three sizes, thinning out towards the horizon, in one 830px
+     tile that repeats across wide screens. A phone shows the tile's left
+     end, which keeps clear of the title and of the day's figures. A short
+     sky shows only the top of the field. */
   background-image:
-    radial-gradient(circle 1px at 54% 9%, #fff 99%, transparent),
-    radial-gradient(circle 1px at 74% 6%, #dfe6ff 99%, transparent),
-    radial-gradient(circle 1px at 94% 7%, #fff 99%, transparent),
-    radial-gradient(circle 1.5px at 64% 13%, #fff 99%, transparent),
-    radial-gradient(circle 1px at 86% 17%, #dfe6ff 99%, transparent),
-    radial-gradient(circle 1.5px at 97% 19%, #fff 99%, transparent),
-    radial-gradient(circle 1px at 79% 21%, #fff 99%, transparent);
+    radial-gradient(circle 0.6px at 117px 18px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 794px 19px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 191px 22px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.9px at 49px 25px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 706px 25px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 262px 27px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.6px at 506px 30px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 301px 31px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 442px 32px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 535px 37px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.9px at 373px 37px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 632px 37px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 1.3px at 747px 38px, #fff 99%, transparent),
+    radial-gradient(circle 0.9px at 495px 47px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 392px 54px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 772px 57px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.6px at 689px 62px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 312px 68px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 1.3px at 236px 69px, #fff 99%, transparent),
+    radial-gradient(circle 1.3px at 553px 70px, #fff 99%, transparent),
+    radial-gradient(circle 0.6px at 639px 73px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.9px at 386px 80px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 482px 81px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.6px at 212px 86px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.9px at 822px 93px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.6px at 137px 94px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.9px at 324px 95px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 1.3px at 715px 99px, #fff 99%, transparent),
+    radial-gradient(circle 0.6px at 562px 99px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 672px 101px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.9px at 316px 116px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.6px at 527px 123px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 197px 125px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 417px 125px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 73px 125px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.9px at 692px 126px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.6px at 598px 138px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 806px 143px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 1.3px at 301px 154px, #fff 99%, transparent),
+    radial-gradient(circle 0.6px at 813px 164px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.9px at 717px 184px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.6px at 620px 187px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 494px 190px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 269px 203px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 827px 210px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 397px 216px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 569px 220px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 624px 230px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.9px at 219px 248px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.6px at 602px 252px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 1.3px at 430px 267px, #fff 99%, transparent),
+    radial-gradient(circle 0.6px at 2px 274px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.9px at 401px 275px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 145px 293px, #e3e6ffd9 99%, transparent);
+  background-size: 830px 100%;
+  background-repeat: repeat-x;
 }
-html[data-sky='night'] .day-sky-stars {
+html[data-sky='night'] .day-sky-stars,
+html.dark .day-sky-stars {
   opacity: 0.9;
-}
-/* The sun, or the moon at night, on an arc across the right of the sky,
-   clear of the title on the left. */
-.day-sky-orb {
-  --p: var(--sky-progress, 0.65);
-  position: absolute;
-  left: calc(
-    50% + (var(--orb-from, 0.06) + var(--p) * var(--orb-span, 0.39)) *
-      min(100vw, 44rem)
-  );
-  top: calc(
-    var(--sky-above) + var(--orb-top, 0.25rem) + (2 * var(--p) - 1) *
-      (2 * var(--p) - 1) * var(--orb-arc, 2.5rem)
-  );
-  width: 2rem;
-  height: 2rem;
-  translate: -50% 0;
-  border-radius: 50%;
-  background: var(--sky-orb);
-  box-shadow:
-    0 0 1.5rem color-mix(in oklch, var(--sky-orb) 90%, transparent),
-    0 0 5rem 1.5rem color-mix(in oklch, var(--sky-orb) 32%, transparent);
-}
-/* History's title row ends in the person picker, so its sun and moon cross
-   the gap between the title and the picker. */
-.day-sky.sky-history {
-  --orb-from: 0.03;
-  --orb-span: 0.16;
-}
-@media (width < 48rem) {
-  /* On a phone the title and the picker fill the row (in Hungarian, about
-     48px apart), so the sun and moon would sit behind one of them. */
-  .day-sky.sky-history .day-sky-orb {
-    display: none;
-  }
 }
 /* Room between the horizon and a page's first content: the curve dips to the
    sky's bottom at its ends, right where the content starts. Today's phone
@@ -476,10 +509,11 @@ html[data-sky='night'] .day-sky-stars {
   top: calc(var(--sky-above) - 20px);
 }
 /* Winter's clouds and snowbank horizon, from the class the season script
-   sets before the first paint. */
+   sets before the first paint. The clouds that snow hide the stars. */
 .day-sky .winter-clouds,
 .day-sky-snowbank,
-html.winter .day-sky-dome {
+html.winter .day-sky-dome,
+html.winter .day-sky-stars {
   display: none;
 }
 html.winter .day-sky .winter-clouds,
@@ -494,12 +528,6 @@ html.winter .day-sky-snowbank {
 .day-sky.sky-hero {
   display: none;
 }
-@media (width >= 48rem) {
-  /* Stops short of the day buttons at the right of the row below. */
-  .day-sky.sky-today {
-    --orb-span: 0.26;
-  }
-}
 @media screen and (width < 48rem) {
   .day-sky.sky-today {
     display: none;
@@ -508,16 +536,11 @@ html.winter .day-sky-snowbank {
     display: block;
     --sky-drop: -0.75rem;
     --sky-horizon: 2.5rem;
-    /* The sun keeps to the right of the day's number, above its bar. */
-    /* This sky starts under the title and the day controls: lift the orb
-       and the stars back beside the title, clear of the day's figures. */
-    --orb-top: -6.75rem;
-    --orb-arc: 0.5rem;
-    --orb-from: 0.2;
-    --orb-span: 0.22;
   }
+  /* This sky starts under the title and the day controls: lift the stars
+     back beside the title, clear of the day's figures. */
   .day-sky.sky-hero .day-sky-stars {
-    top: calc(var(--sky-above) - 7rem);
+    top: calc(var(--sky-above) - 9rem);
   }
   /* December's candy cane, dark enough to show on the white bar. */
   html.christmas .day-hero .intake-fill {

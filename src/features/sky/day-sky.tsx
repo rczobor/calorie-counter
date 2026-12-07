@@ -20,12 +20,13 @@ function subscribeMinute(onChange: () => void) {
 
 function phaseNow() {
   const now = new Date()
-  return skyAt(now.getHours() + now.getMinutes() / 60).phase
+  return skyAt(now.getHours() + now.getMinutes() / 60)
 }
 
-// The app's own theme: the `dark` class next-themes puts on <html>, which
-// can differ from the phone's setting. Unknown until the page is running.
-function subscribeThemeClass(onChange: () => void) {
+// <html>'s classes: `dark` for the app's own theme, which next-themes sets
+// and which can differ from the phone's setting, and `winter` while it
+// snows. Unknown until the page is running.
+function subscribeRootClass(onChange: () => void) {
   const observer = new MutationObserver(onChange)
   observer.observe(document.documentElement, { attributeFilter: ['class'] })
   return () => observer.disconnect()
@@ -33,20 +34,26 @@ function subscribeThemeClass(onChange: () => void) {
 
 /**
  * The colours for the installed app's status bar, a solid bar iOS paints
- * from theme-color: the top of this hour's sky. Once the app's own theme is
+ * from theme-color: the top of this hour's sky, greyed while it snows, or
+ * of the night sky in the app's dark theme. Once the app's own theme is
  * known, both media variants take that theme's colour, so a dark app on a
  * light phone never gets a light bar.
  */
 export function useStatusBarColors() {
-  const phase = useSyncExternalStore<ReturnType<typeof skyAt>['phase']>(
+  const phase = useSyncExternalStore<ReturnType<typeof skyAt>>(
     subscribeMinute,
     phaseNow,
     () => 'day',
   )
   const appDark = useSyncExternalStore<boolean | null>(
-    subscribeThemeClass,
+    subscribeRootClass,
     () => document.documentElement.classList.contains('dark'),
     () => null,
+  )
+  const winter = useSyncExternalStore(
+    subscribeRootClass,
+    () => document.documentElement.classList.contains('winter'),
+    () => false,
   )
   // Once the app's theme is known these colours are final, so the sky
   // script's early tag can go (see sky.ts).
@@ -54,19 +61,21 @@ export function useStatusBarColors() {
     if (appDark !== null)
       document.querySelector('meta[data-sky-status-bar]')?.remove()
   }, [appDark])
-  const colors = SKY_STATUS_BAR[phase]
-  if (appDark === null) return colors
-  const color = appDark ? colors.dark : colors.light
+  const light = SKY_STATUS_BAR[winter ? 'winter' : 'light'][phase]
+  const { dark } = SKY_STATUS_BAR
+  if (appDark === null) return { light, dark }
+  const color = appDark ? dark : light
   return { light: color, dark: color }
 }
 
 /**
  * The sky behind a page's title. It follows the clock (see `skyAt`): its
- * colours, a sun by day and a moon with stars at night, ending in a horizon
- * of the page's own colour. In winter the horizon is a snowbank under
- * drifting clouds: both are drawn, and the `winter` class the season script
- * sets before the first paint picks one, so the snowbank never swaps in after
- * hydration.
+ * colours, with stars at night, ending in a horizon of the page's own
+ * colour. The app's dark theme keeps the night sky all day. In winter the
+ * horizon is a snowbank under drifting clouds that hide the stars: both are
+ * drawn, and the `winter` class the season
+ * script sets before the first paint picks one, so the snowbank never swaps
+ * in after hydration.
  *
  * It fills the width of the window and reaches up past the top of the page
  * from the bottom of its nearest positioned ancestor, so that ancestor says
@@ -76,7 +85,6 @@ export function DaySky({ className }: { className?: string }) {
   return (
     <div aria-hidden="true" className={cn('day-sky', className)}>
       <div className="day-sky-stars" />
-      <div className="day-sky-orb" />
       <div className="winter-clouds" />
       <svg
         className="day-sky-horizon"

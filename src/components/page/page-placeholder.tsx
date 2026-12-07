@@ -340,7 +340,7 @@ function HistoryPlaceholder() {
   return (
     <>
       <div className="sky-ink relative">
-        <DaySky className="sky-history" />
+        <DaySky />
         <TitleRow title={t.title} picker />
       </div>
       <div className="mt-4 space-y-6">

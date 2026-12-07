@@ -4,23 +4,11 @@ import { SKY_STATUS_BAR, dayPart, skyAt, skyScript } from './sky'
 
 describe('skyAt', () => {
   it('names the hour of the sky', () => {
-    expect(skyAt(4.99).phase).toBe('night')
-    expect(skyAt(5).phase).toBe('dawn')
-    expect(skyAt(8).phase).toBe('day')
-    expect(skyAt(17).phase).toBe('dusk')
-    expect(skyAt(20).phase).toBe('night')
-  })
-
-  it('carries the sun from one end of its arc to the other by day', () => {
-    expect(skyAt(5).progress).toBe(0)
-    expect(skyAt(12.5).progress).toBe(0.5)
-    expect(skyAt(19.99).progress).toBeLessThan(1)
-  })
-
-  it('carries the moon across midnight without starting over', () => {
-    expect(skyAt(20).progress).toBe(0)
-    expect(skyAt(23).progress).toBeLessThan(skyAt(1).progress)
-    expect(skyAt(4.99).progress).toBeLessThan(1)
+    expect(skyAt(4.99)).toBe('night')
+    expect(skyAt(5)).toBe('dawn')
+    expect(skyAt(8)).toBe('day')
+    expect(skyAt(17)).toBe('dusk')
+    expect(skyAt(20)).toBe('night')
   })
 })
 
@@ -41,6 +29,7 @@ describe('the sky script', () => {
     vi.useRealTimers()
     window.localStorage.clear()
     document.head.innerHTML = ''
+    document.documentElement.className = ''
   })
 
   function run(time: string, theme: string) {
@@ -57,9 +46,19 @@ describe('the sky script', () => {
   }
 
   it('sets the hour and paints the status bar before React runs', () => {
-    expect(run('06:30', 'light')).toBe(SKY_STATUS_BAR.dawn.light)
+    expect(run('06:30', 'light')).toBe(SKY_STATUS_BAR.light.dawn)
     expect(document.documentElement.dataset.sky).toBe('dawn')
-    expect(run('22:00', 'dark')).toBe(SKY_STATUS_BAR.night.dark)
+    expect(run('22:00', 'light')).toBe(SKY_STATUS_BAR.light.night)
     expect(document.documentElement.dataset.sky).toBe('night')
+  })
+
+  it("paints the dark theme's status bar as night at any hour", () => {
+    expect(run('12:00', 'dark')).toBe(SKY_STATUS_BAR.dark)
+  })
+
+  it("paints the status bar in the overcast sky's grey while it snows", () => {
+    document.documentElement.classList.add('winter')
+    expect(run('12:00', 'light')).toBe(SKY_STATUS_BAR.winter.day)
+    expect(run('12:00', 'dark')).toBe(SKY_STATUS_BAR.dark)
   })
 })
