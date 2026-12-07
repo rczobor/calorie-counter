@@ -84,3 +84,32 @@ export function applySavedLocale(locale: Locale | null) {
   }
   for (const listener of listeners) listener()
 }
+
+// A language chosen in the demo, which has no account to keep it. The account
+// signed in to next takes it when that account has chosen none.
+const DEMO_STORAGE_KEY = 'locale-from-demo'
+
+export function rememberDemoLocale(locale: Locale) {
+  try {
+    localStorage.setItem(DEMO_STORAGE_KEY, locale)
+  } catch {
+    // Without storage the account follows the browser, as before.
+  }
+}
+
+export function demoLocale(): Locale | null {
+  try {
+    const value = localStorage.getItem(DEMO_STORAGE_KEY)
+    return isLocale(value) ? value : null
+  } catch {
+    return null
+  }
+}
+
+export function forgetDemoLocale() {
+  try {
+    localStorage.removeItem(DEMO_STORAGE_KEY)
+  } catch {
+    // Storage that cannot be read holds no choice either.
+  }
+}

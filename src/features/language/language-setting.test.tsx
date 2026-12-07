@@ -8,7 +8,13 @@ import {
 import { getFunctionName } from 'convex/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { applySavedLocale, useLocale } from '@/i18n/locale'
+import {
+  applySavedLocale,
+  demoLocale,
+  forgetDemoLocale,
+  rememberDemoLocale,
+  useLocale,
+} from '@/i18n/locale'
 import { AccountLocaleSync } from './account-locale-sync'
 import { LanguageSetting } from './language-setting'
 
@@ -17,6 +23,11 @@ const { save, toastError } = vi.hoisted(() => ({
   toastError: vi.fn(),
 }))
 let accountLocale: 'en' | 'hu' | null | undefined = null
+let inDemo = false
+vi.mock('@/features/demo/demo-mode', () => ({
+  useDemo: () =>
+    inDemo ? { openSignIn: () => {}, openSignUp: () => {} } : null,
+}))
 vi.mock('convex/react', () => ({
   useQuery: (reference: Parameters<typeof getFunctionName>[0]) =>
     getFunctionName(reference) === 'userPreferences:getLocale'
@@ -40,12 +51,14 @@ function CurrentLocale() {
 
 beforeEach(() => {
   accountLocale = null
+  inDemo = false
   save.mockReset()
   toastError.mockReset()
 })
 afterEach(() => {
   cleanup()
   applySavedLocale(null)
+  forgetDemoLocale()
 })
 
 describe('language setting', () => {
@@ -95,5 +108,42 @@ describe('language setting', () => {
       </>,
     )
     expect(screen.getByRole('status').textContent).toBe('hu')
+  })
+
+  it('keeps a language picked in the demo for the account signed up to next', async () => {
+    inDemo = true
+    save.mockResolvedValue(null)
+    render(<LanguageSetting />)
+    await pick(/^Language: English/, 'Magyar')
+    await waitFor(() => expect(demoLocale()).toBe('hu'))
+    cleanup()
+
+    // The new account has chosen no language.
+    inDemo = false
+    save.mockClear()
+    render(
+      <>
+        <AccountLocaleSync />
+        <CurrentLocale />
+      </>,
+    )
+    expect(screen.getByRole('status').textContent).toBe('hu')
+    await waitFor(() => expect(save).toHaveBeenCalledWith({ locale: 'hu' }))
+    await waitFor(() => expect(demoLocale()).toBeNull())
+  })
+
+  it('keeps an account’s own language over one picked in the demo', () => {
+    rememberDemoLocale('hu')
+    applySavedLocale('hu')
+    accountLocale = 'en'
+    render(
+      <>
+        <AccountLocaleSync />
+        <CurrentLocale />
+      </>,
+    )
+    expect(screen.getByRole('status').textContent).toBe('en')
+    expect(save).not.toHaveBeenCalled()
+    expect(demoLocale()).toBeNull()
   })
 })

@@ -6,9 +6,11 @@ import { toast } from 'sonner'
 import { api } from '../../../convex/_generated/api'
 import { LIST_ROW_CLASS } from '@/components/page/list-row'
 import { SelectContent, SelectItem } from '@/components/ui/select'
+import { useDemo } from '@/features/demo/demo-mode'
 import {
   applySavedLocale,
   LOCALES,
+  rememberDemoLocale,
   useLocale,
   type Locale,
 } from '@/i18n/locale'
@@ -28,12 +30,15 @@ export function LanguageSetting() {
   const locale = useLocale()
   const saved = useQuery(api.userPreferences.getLocale, {})
   const save = useMutation(api.userPreferences.setLocale)
+  const demo = useDemo()
 
   async function choose(next: Locale) {
     // Switch at once; the account catches up, or the old language returns.
     applySavedLocale(next)
     try {
       await save({ locale: next })
+      // The demo keeps it only in this tab, so the account comes later.
+      if (demo) rememberDemoLocale(next)
     } catch {
       applySavedLocale(saved ?? null)
       toast.error(t.saveFailed)
