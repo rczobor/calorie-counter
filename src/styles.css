@@ -547,6 +547,12 @@ html.winter .day-sky-snowbank {
     --track: oklch(1 0 0 / 30%);
     --skeleton: oklch(1 0 0 / 25%);
   }
+  /* With no one to show, the summary is the column's last row, so the horizon
+     would cross its white text. It ends 1rem above the horizon's crest: the
+     sky ends 0.75rem above the column's foot and its horizon is 2.5rem tall. */
+  html .inset-group.day-hero:not(.elevated .inset-group):last-child {
+    padding-bottom: 4.25rem;
+  }
 }
 /* Four clouds in one 1000px tile that repeats across the sky, so wide
    screens get clouds all the way across. Every cloud stays inside the tile,
