@@ -49,5 +49,10 @@ describe('useStatusBarColors', () => {
     await act(async () => document.documentElement.classList.remove('dark'))
     const day = SKY_STATUS_BAR.light.day
     expect(result.current).toEqual({ light: day, dark: day })
+
+    // Snow greys the light theme's sky, and the bar with it.
+    await act(async () => document.documentElement.classList.add('winter'))
+    const snow = SKY_STATUS_BAR.winter.day
+    expect(result.current).toEqual({ light: snow, dark: snow })
   })
 })

@@ -501,15 +501,14 @@ html.dark .day-sky-stars {
   opacity: 0.9;
 }
 /* A page's first content starts where the sky ends, so the horizon shows
-   whole above it. Today's phone summary sits on its own sky, which runs on
-   past this one. */
+   whole above it. Today's summary brings its own top margin of that size
+   (in a grid, where margins don't merge), and on phones sits on its own
+   sky. */
 .sky-ink:has(> .day-sky) {
   margin-bottom: var(--sky-drop);
 }
-@media (width < 48rem) {
-  .sky-ink:has(> .day-sky.sky-today) {
-    margin-bottom: 0;
-  }
+.sky-ink:has(> .day-sky.sky-today) {
+  margin-bottom: 0;
 }
 .day-sky-horizon {
   position: absolute;

@@ -591,7 +591,7 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
               top bar; a landscape phone scrolls it with the meals. */}
           <div className="max-md:relative md:top-14 md:[@media(min-height:36rem)]:sticky">
             {/* On phones the day's number sits on the sky, so the sky hangs
-                from this column and ends behind its last row. */}
+                from this column and ends in the gap under its last row. */}
             {!archived ? <DaySky className="sky-hero" /> : null}
             {!archived ? (
               <section

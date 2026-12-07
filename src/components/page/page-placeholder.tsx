@@ -221,8 +221,8 @@ function TodayPlaceholder({ date }: { date: string | null }) {
   const day = date ?? today
   return (
     <>
-      {/* The skies the page has: behind the title on wide screens, down to
-          the summary column's last row on phones. */}
+      {/* The skies the page has: behind the title on wide screens, down
+          past the summary column's last row on phones. */}
       <div className="sky-ink relative">
         <DaySky className="sky-today" />
         <TitleRow title={day === today ? t.today : undefined} chevron />
