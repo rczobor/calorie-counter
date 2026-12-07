@@ -54,7 +54,7 @@ Calorie Counter looks like a native iOS app: a grey grouped page with white cell
 
 - Cells have no shadow. Shadows are for things that float: menus, popovers, dialogs and the sheet.
 - The selected segment of a segmented control is raised by `segment-shadow` on `segment`.
-- Floating bars use the `glass` utility: `glass` fill, `glass-edge` rim, `glass-highlight` top line, blurred over content. It turns opaque when the person asks for reduced transparency.
+- Floating bars use the `glass` utility: `glass` fill, `glass-edge` rim, `glass-highlight` light on the rim, softly blurred over content. The current tab is a `glass-bubble`. In Chromium browsers the rim also bends what is behind it. It turns opaque when the person asks for reduced transparency.
 - In dark, sheets and dialogs sit one level up: add the `elevated` class and the page turns grey with lighter cells. `recessed` is the opposite, a quiet well inside a cell.
 - `border` hairlines are decorative. A control's boundary is `input` or `control-edge`, never `border` alone.
 

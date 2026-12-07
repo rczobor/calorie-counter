@@ -128,10 +128,12 @@
   --sidebar-border: oklch(0.885 0.005 286);
   --sidebar-ring: oklch(0.5 0.17 18);
 
-  /* White glass over the grey page: the rim carries the edge, the shadow stays faint. */
-  --glass: oklch(1 0 0 / 50%);
-  --glass-edge: oklch(0.17 0.004 286 / 10%);
-  --glass-highlight: oklch(1 0 0 / 85%);
+  /* Clear white glass over the grey page: the rim carries the edge, the
+     shadow stays faint, and the current tab is a whiter drop raised off it. */
+  --glass: oklch(1 0 0 / 38%);
+  --glass-edge: oklch(0.17 0.004 286 / 16%);
+  --glass-highlight: oklch(1 0 0 / 90%);
+  --glass-bubble: oklch(1 0 0 / 72%);
   --glass-shadow: oklch(0.17 0.004 286 / 10%);
 }
 
@@ -222,10 +224,12 @@
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.76 0.14 18);
 
-  /* Slate glass that still lifts off the night; a bright rim defines it. */
-  --glass: oklch(0.34 0.035 262 / 60%);
-  --glass-edge: oklch(1 0 0 / 12%);
-  --glass-highlight: oklch(1 0 0 / 18%);
+  /* Clear slate glass that still lifts off the night; light on its rim
+     defines it, and the current tab is a brighter drop raised off it. */
+  --glass: oklch(0.4 0.04 262 / 36%);
+  --glass-edge: oklch(1 0 0 / 10%);
+  --glass-highlight: oklch(1 0 0 / 34%);
+  --glass-bubble: oklch(1 0 0 / 13%);
   --glass-shadow: oklch(0 0 0 / 60%);
 }
 
@@ -882,19 +886,58 @@ html:not(.dark) :is(.snow-cap, .snow-ledge) {
   }
 }
 
-/* A floating "liquid glass" surface: content shows through it, blurred. It
-   turns opaque when the user asks for reduced transparency. */
+/* A floating "liquid glass" surface: content shows through it, softly
+   blurred. Light catches the rim at the top left and, fainter, at the bottom
+   right, and a glow inside the rim gives the slab thickness. Where the browser
+   can, <Refraction> also bends what is behind the rim (--glass-lens). It turns
+   opaque when the user asks for reduced transparency. */
 @utility glass {
   background-color: var(--glass);
   box-shadow:
     inset 0 0 0 1px var(--glass-edge),
-    inset 0 1px 0 var(--glass-highlight),
+    inset 1px 1.5px 1px -0.5px var(--glass-highlight),
+    inset -1px -1.5px 1px -0.5px
+      color-mix(in oklch, var(--glass-highlight) 55%, transparent),
+    inset 0 0 14px color-mix(in oklch, var(--glass-highlight) 24%, transparent),
     0 10px 30px -10px var(--glass-shadow),
     0 2px 8px -2px var(--glass-shadow);
-  backdrop-filter: blur(16px) saturate(1.8);
+  backdrop-filter: var(--glass-lens, blur(12px)) saturate(1.8);
   @media (prefers-reduced-transparency: reduce) {
     background-color: var(--card);
+    box-shadow:
+      inset 0 0 0 1px var(--glass-edge),
+      0 10px 30px -10px var(--glass-shadow),
+      0 2px 8px -2px var(--glass-shadow);
     backdrop-filter: none;
+  }
+}
+
+/* The current tab on a glass bar: a brighter drop of the same glass, raised
+   off the bar. It glides between tabs by its left and right edges: the
+   leading edge arrives first (`data-forward` when it moves right), so the
+   drop stretches on the way. A plain grey pill when the bar is opaque. */
+@utility glass-bubble {
+  background-color: var(--glass-bubble);
+  transition:
+    left 260ms,
+    right 480ms,
+    opacity 300ms;
+  transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  &[data-forward] {
+    transition-duration: 480ms, 260ms, 300ms;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+  box-shadow:
+    inset 1px 1.5px 1px -0.5px var(--glass-highlight),
+    inset -1px -1.5px 1px -0.5px
+      color-mix(in oklch, var(--glass-highlight) 55%, transparent),
+    0 1px 2px var(--glass-shadow),
+    0 4px 10px -4px var(--glass-shadow);
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--muted);
+    box-shadow: none;
   }
 }
 
