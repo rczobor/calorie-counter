@@ -71,7 +71,8 @@ export function useStatusBarColors() {
 /**
  * The sky behind a page's title. It follows the clock (see `skyAt`): its
  * colours, with stars at night, ending in a horizon of the page's own
- * colour. The app's dark theme keeps the night sky all day. In winter the
+ * colour. The app's dark theme keeps the night sky all day, filling the
+ * whole window behind the page with no horizon of its own. In winter the
  * horizon is a snowbank under drifting clouds that hide the stars: both are
  * drawn, and the `winter` class the season
  * script sets before the first paint picks one, so the snowbank never swaps

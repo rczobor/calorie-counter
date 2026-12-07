@@ -1,7 +1,7 @@
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { Snowfall } from './snowfall'
+import { Snowfall, cardLedges } from './snowfall'
 
 // jsdom has no canvas, so a stand-in 2D context records what is drawn.
 const drawImage = vi.fn()
@@ -114,5 +114,17 @@ describe('Snowfall', () => {
     expect(runFrame(2000)).toBe(true)
     expect(drawImage).toHaveBeenCalled()
     expect(frames).toHaveLength(0)
+  })
+})
+
+describe('cardLedges', () => {
+  it('lets snow rest only on cells that draw a surface', () => {
+    document.body.innerHTML = `
+      <div class="inset-group" style="background-color: rgb(30, 40, 60)"></div>
+      <div class="inset-group" style="background: none"></div>`
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(16, 200, 358, 120),
+    )
+    expect(cardLedges()).toEqual([{ left: 16, right: 374, top: 200 }])
   })
 })
