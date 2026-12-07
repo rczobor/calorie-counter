@@ -114,27 +114,15 @@ export function SeasonalEffects() {
   }, [winter, christmas])
   if (!winter || !resolvedTheme) return null
   return (
-    <>
-      {/* Snow lying along the bottom of the window; the snow falls in
-          front of it. */}
-      <div aria-hidden="true" className="snow-drift">
-        <svg viewBox="0 0 1200 60" preserveAspectRatio="none">
-          <path d="M0 34 C 80 18, 160 22, 240 30 C 330 40, 420 38, 510 26 C 600 14, 700 16, 790 28 C 880 40, 980 40, 1060 26 C 1120 16, 1170 18, 1200 24 L 1200 60 L 0 60 Z" />
-        </svg>
-      </div>
-      <Snowman className="snowman-ground hidden lg:block" />
-      <Suspense fallback={null}>
-        <Snowfall dark={resolvedTheme === 'dark'} />
-      </Suspense>
-    </>
+    <Suspense fallback={null}>
+      <Snowfall dark={resolvedTheme === 'dark'} />
+    </Suspense>
   )
 }
 
 /**
- * A snowman, built as far as `stage` (see `snowmanStage`). A whole one stands
- * on the drift's right-hand rise, where wide windows have an empty margin
- * beside the page; phones build one where the tree stood. The scarf takes
- * the tint, so it is cranberry over Christmas.
+ * A snowman, built as far as `stage` (see `snowmanStage`), on the phone's
+ * meals card where the tree stood. The scarf takes the cranberry tint.
  */
 export function Snowman({
   stage = 5,

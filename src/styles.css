@@ -535,7 +535,7 @@ html.winter .day-sky-snowbank {
   display: block;
 }
 /* The dark theme's night fills the window behind the page, its glow low by
-   the snow along the bottom, instead of a band that ends under the title.
+   the bottom, instead of a band that ends under the title.
    It stays clear: winter's grey veil and clouds would cover the whole
    window as fog. The window's foot is its horizon, so the sky draws none. */
 @media screen {
@@ -689,7 +689,6 @@ html.winter .day-sky-snowbank {
   .string-lights,
   .christmas-tree,
   .snowman,
-  .snow-drift,
   .snow-ledge,
   .snow-cap,
   .snowfall {
@@ -697,50 +696,11 @@ html.winter .day-sky-snowbank {
   }
 }
 
-/* Snow lies along the bottom of the window in both themes. */
-.snow-drift {
-  position: fixed;
-  inset-inline: 0;
-  bottom: 0;
-  z-index: -10;
-  height: 4.5rem;
-  pointer-events: none;
-}
-html.winter {
-  --drift: oklch(0.99 0.004 240);
-}
-/* At night the drift is moonlit rather than white: a slate-blue bank with a
-   paler crest, dim enough that the floating bar still reads over it. */
-html.dark.winter {
-  --drift: oklch(0.36 0.045 255);
-}
-.snow-drift svg {
-  width: 100%;
-  height: 100%;
-  fill: var(--drift);
-  filter: drop-shadow(0 -2px 3px oklch(0.45 0.05 250 / 22%));
-}
-.dark .snow-drift svg {
-  filter: drop-shadow(0 -1px 0 oklch(0.62 0.04 250 / 55%));
-}
 .snowman {
   --snowman: oklch(0.995 0.003 240);
   --snowman-shade: oklch(0.45 0.05 250 / 16%);
   /* The settled snow it stands in on the meals card. */
   --snowman-foot: oklch(0.99 0.003 240);
-}
-/* The whole snowman stands on the drift's right-hand rise: 95.1% across,
-   where the crest is 49px above the window's foot at any width. */
-.snowman-ground {
-  position: fixed;
-  left: 95.1%;
-  bottom: 2.5rem;
-  z-index: -10;
-  width: 2.75rem;
-  height: 3.625rem;
-  translate: -50% 0;
-  pointer-events: none;
-  --snowman-foot: var(--drift);
 }
 .dark .snowman {
   --snowman: oklch(0.84 0.025 250);

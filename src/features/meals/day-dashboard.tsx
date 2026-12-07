@@ -789,8 +789,7 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
                 <SnowLedge className="absolute -bottom-3.5 left-2.5 z-10 h-3 w-[calc(100%-1.25rem)]" />
               ) : null}
               {snowman > 0 && onMealsCard ? (
-                // Phones build it where the tree stood; wider screens have
-                // theirs on the ground.
+                // Phones build it where the tree stood.
                 <Snowman
                   stage={snowman}
                   className="pointer-events-none absolute right-2 -bottom-3.25 z-20 h-13.25 w-10 md:hidden"
