@@ -39,8 +39,6 @@ import { subscribeLogMeal } from '@/features/meals/log-meal-request'
 import { WeightGlance } from '@/features/weight/weight-glance'
 import { TodayHint } from '@/features/hints/hints'
 import { rememberLoggedMeal } from '@/features/install/install-provider'
-import { DaySky } from '@/features/sky/day-sky'
-import { dayPart } from '@/features/sky/sky'
 import { IntakeBar } from '@/features/meals/intake-bar'
 import { MacrosByMealSheet, MacrosCard } from '@/features/meals/macros-card'
 import {
@@ -50,6 +48,7 @@ import {
   Snowman,
   StringLights,
   useSeason,
+  WinterSky,
 } from '@/features/seasonal/seasonal'
 import { SettingsBreadcrumbs } from '@/components/page/settings-breadcrumbs'
 import { PageShell } from '@/components/page/page-shell'
@@ -421,9 +420,11 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
         title={t.archivedMeals}
         header={
           archived ? undefined : (
-            <div className="w-full">
+            <div className="winter-sky-header w-full">
+              {winter ? <WinterSky tall={christmas} /> : null}
+              {christmas ? <StringLights /> : null}
               {/* The title is the day, so it is the date picker too. */}
-              <h1 className="min-w-0 type-large-title text-foreground">
+              <h1 className="on-winter-sky min-w-0 type-large-title text-foreground">
                 <DatePicker
                   variant="title"
                   value={date}
@@ -499,8 +500,6 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
             </div>
           )
         }
-        skyClassName={archived ? undefined : 'sky-today'}
-        skyDecoration={christmas ? <StringLights /> : null}
         contentClassName={cn(
           'max-w-3xl',
           // Room for the string lights above the title, from the season's
@@ -589,14 +588,11 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
         >
           {/* Pinned only when the window fits the whole summary under the
               top bar; a landscape phone scrolls it with the meals. */}
-          <div className="max-md:relative md:top-14 md:[@media(min-height:36rem)]:sticky">
-            {/* On phones the day's number sits on the sky, so the sky hangs
-                from this column and ends behind its last row. */}
-            {!archived ? <DaySky className="sky-hero" /> : null}
+          <div className="md:top-14 md:[@media(min-height:36rem)]:sticky">
             {!archived ? (
               <section
                 ref={setIntakeCard}
-                className="day-hero mt-5 inset-group px-4 pt-4 pb-4"
+                className="mt-5 inset-group px-4 pt-4 pb-4"
                 aria-label={
                   focused ? t.personIntake(focused.name) : t.dailyIntake
                 }
@@ -893,18 +889,6 @@ export function DayDashboard({ archived = false }: { archived?: boolean }) {
                       setOpenMealId(openMealId === meal._id ? null : meal._id)
                     }
                   >
-                    <span
-                      aria-hidden="true"
-                      className="hour-mark"
-                      data-day-part={
-                        toLocalDateString(meal.createdAt) === meal.eatenOn
-                          ? dayPart(
-                              new Date(meal.createdAt).getHours() +
-                                new Date(meal.createdAt).getMinutes() / 60,
-                            )
-                          : undefined
-                      }
-                    />
                     <span className="min-w-0 flex-1">
                       <span className="block text-base">
                         {meal.name?.trim() || t.meal}

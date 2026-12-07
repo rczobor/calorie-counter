@@ -8,8 +8,6 @@ import { useQuery } from 'convex/react'
 import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { LIST_ROW_CLASS } from '@/components/page/list-row'
-import { pageShellClasses } from '@/components/page/page-shell'
-import { DaySky } from '@/features/sky/day-sky'
 import { InstallEntry } from '@/features/install/install-entry'
 import { LanguageSetting } from '@/features/language/language-setting'
 import { SeasonalSetting } from '@/features/seasonal/seasonal-setting'
@@ -41,106 +39,98 @@ function SettingsPage() {
   const demo = useDemo()
   if (pathname.replace(/\/$/, '') !== '/settings') return <Outlet />
   return (
-    <main className={pageShellClasses.background}>
-      <div className="mx-auto w-full max-w-3xl px-4 pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-6 sm:px-6 md:pt-8">
-        <div className="sky-ink relative">
-          <DaySky />
-          <h1 className="type-large-title text-foreground">{t.title}</h1>
+    <main className="mx-auto w-full max-w-3xl px-4 pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-6 sm:px-6 md:pt-8">
+      <h1 className="type-large-title">{t.title}</h1>
+      {/* Phones have no app bar, so the account and theme live here. */}
+      <section aria-labelledby="settings-account" className="mt-6 md:hidden">
+        <h2 id="settings-account" className="group-label">
+          {t.account}
+        </h2>
+        <div className="inset-group inset-rows">
+          <div className="flex min-h-12 items-center justify-between gap-3 px-4 py-2">
+            <span>{demo ? t.notSignedIn : t.signedIn}</span>
+            {demo ? (
+              <Button size="xs" variant="outline" onClick={demo.openSignIn}>
+                {t.signIn}
+              </Button>
+            ) : (
+              <HeaderUser row />
+            )}
+          </div>
+          <ThemeSelector row />
         </div>
-        {/* Phones have no app bar, so the account and theme live here. */}
-        <section aria-labelledby="settings-account" className="mt-6 md:hidden">
-          <h2 id="settings-account" className="group-label">
-            {t.account}
+      </section>
+      {/* Every group has a header, and rows carry no icons: the labels are
+          short enough to scan, and nothing competes with the values. */}
+      <section aria-labelledby="settings-setup" className="mt-8 md:mt-6">
+        <h2 id="settings-setup" className="group-label">
+          {t.setup}
+        </h2>
+        <div className="inset-group inset-rows">
+          <SettingsLink to="/people" title={t.people} />
+          <SettingsLink to="/weight" title={t.weight} />
+          <SettingsLink to="/settings/integrations" title={t.assistants} />
+          <SettingsLink to="/household" title={t.household} />
+          <LanguageSetting />
+          <SettingsLink to="/settings/tips" title={t.tips} />
+        </div>
+      </section>
+      {/* The food library and Cooking are used more often than the groups
+          below, so they follow Setup. */}
+      <section aria-labelledby="settings-food" className="mt-8">
+        <h2 id="settings-food" className="group-label">
+          {t.foodAndMeals}
+        </h2>
+        <div className="inset-group inset-rows">
+          <SettingsLink to="/catalog" title={t.foodLibrary} />
+          <SettingsLink to="/cooking" title={t.cooking} />
+          <SettingsLink to="/settings/archived-meals" title={t.archivedMeals} />
+        </div>
+      </section>
+      {/* Setting the app up on this phone: installing it, then its widget. */}
+      <section aria-labelledby="settings-device" className="mt-8">
+        <h2 id="settings-device" className="group-label">
+          {t.device}
+        </h2>
+        <div className="inset-group inset-rows">
+          <InstallEntry variant="settings" />
+          <SeasonalSetting />
+          <SettingsLink
+            to="/settings/widget"
+            title={t.widget}
+            value={
+              widgetCount === undefined
+                ? undefined
+                : widgetCount
+                  ? t.widgetCount(widgetCount)
+                  : t.noWidgets
+            }
+          />
+        </div>
+      </section>
+      <section aria-labelledby="settings-privacy" className="mt-8">
+        <h2 id="settings-privacy" className="group-label">
+          {t.privacy}
+        </h2>
+        <div className="inset-group inset-rows">
+          <SettingsLink to="/privacy" title={t.privacyNotice} />
+          <SettingsLink to="/support" title={t.support} />
+          {demo ? null : <DeleteAccount />}
+        </div>
+      </section>
+      <StartupTimings />
+      {/* Last, as it arrives with a check after the page draws: above the
+          timings, it pushed them down. */}
+      {isSuperAdmin ? (
+        <section aria-labelledby="settings-admin" className="mt-8">
+          <h2 id="settings-admin" className="group-label">
+            {t.admin}
           </h2>
           <div className="inset-group inset-rows">
-            <div className="flex min-h-12 items-center justify-between gap-3 px-4 py-2">
-              <span>{demo ? t.notSignedIn : t.signedIn}</span>
-              {demo ? (
-                <Button size="xs" variant="outline" onClick={demo.openSignIn}>
-                  {t.signIn}
-                </Button>
-              ) : (
-                <HeaderUser row />
-              )}
-            </div>
-            <ThemeSelector row />
+            <SettingsLink to="/settings/usage" title={t.usage} />
           </div>
         </section>
-        {/* Every group has a header, and rows carry no icons: the labels are
-            short enough to scan, and nothing competes with the values. */}
-        <section aria-labelledby="settings-setup" className="mt-8 md:mt-6">
-          <h2 id="settings-setup" className="group-label">
-            {t.setup}
-          </h2>
-          <div className="inset-group inset-rows">
-            <SettingsLink to="/people" title={t.people} />
-            <SettingsLink to="/weight" title={t.weight} />
-            <SettingsLink to="/settings/integrations" title={t.assistants} />
-            <SettingsLink to="/household" title={t.household} />
-            <LanguageSetting />
-            <SettingsLink to="/settings/tips" title={t.tips} />
-          </div>
-        </section>
-        {/* The food library and Cooking are used more often than the groups
-            below, so they follow Setup. */}
-        <section aria-labelledby="settings-food" className="mt-8">
-          <h2 id="settings-food" className="group-label">
-            {t.foodAndMeals}
-          </h2>
-          <div className="inset-group inset-rows">
-            <SettingsLink to="/catalog" title={t.foodLibrary} />
-            <SettingsLink to="/cooking" title={t.cooking} />
-            <SettingsLink
-              to="/settings/archived-meals"
-              title={t.archivedMeals}
-            />
-          </div>
-        </section>
-        {/* Setting the app up on this phone: installing it, then its widget. */}
-        <section aria-labelledby="settings-device" className="mt-8">
-          <h2 id="settings-device" className="group-label">
-            {t.device}
-          </h2>
-          <div className="inset-group inset-rows">
-            <InstallEntry variant="settings" />
-            <SeasonalSetting />
-            <SettingsLink
-              to="/settings/widget"
-              title={t.widget}
-              value={
-                widgetCount === undefined
-                  ? undefined
-                  : widgetCount
-                    ? t.widgetCount(widgetCount)
-                    : t.noWidgets
-              }
-            />
-          </div>
-        </section>
-        <section aria-labelledby="settings-privacy" className="mt-8">
-          <h2 id="settings-privacy" className="group-label">
-            {t.privacy}
-          </h2>
-          <div className="inset-group inset-rows">
-            <SettingsLink to="/privacy" title={t.privacyNotice} />
-            <SettingsLink to="/support" title={t.support} />
-            {demo ? null : <DeleteAccount />}
-          </div>
-        </section>
-        <StartupTimings />
-        {/* Last, as it arrives with a check after the page draws: above the
-            timings, it pushed them down. */}
-        {isSuperAdmin ? (
-          <section aria-labelledby="settings-admin" className="mt-8">
-            <h2 id="settings-admin" className="group-label">
-              {t.admin}
-            </h2>
-            <div className="inset-group inset-rows">
-              <SettingsLink to="/settings/usage" title={t.usage} />
-            </div>
-          </section>
-        ) : null}
-      </div>
+      ) : null}
     </main>
   )
 }
