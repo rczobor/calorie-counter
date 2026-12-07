@@ -1,8 +1,9 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import { ClerkLoaded } from '@clerk/react'
 import { Clock, Flame, House, Plus, Settings } from 'lucide-react'
-import { lazy, Suspense, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
 import ClerkHeader from '../integrations/clerk/header-user.tsx'
+import { Refraction } from '@/components/refraction'
 import { Button } from '@/components/ui/button'
 import { requestLogMeal } from '@/features/meals/log-meal-request'
 import { SnowCap, useSeason } from '@/features/seasonal/seasonal'
@@ -95,6 +96,13 @@ export function BottomNavigation() {
   const activeIndex = useConsentPending()
     ? -1
     : NAV_ITEMS.findIndex((item) => isActive(pathname, item.to))
+  const bubbleIndex = Math.max(activeIndex, 0)
+  // Which way the bubble last moved, so its leading edge can run ahead.
+  const [glide, setGlide] = useState({ index: bubbleIndex, forward: true })
+  if (glide.index !== bubbleIndex) {
+    setGlide({ index: bubbleIndex, forward: bubbleIndex > glide.index })
+  }
+  const tabWidth = `(100% - 0.5rem) / ${NAV_ITEMS.length}`
   return (
     <AfterClerkLoads>
       {/* Floats over the content; the installed iPhone app tucks it just above
@@ -108,17 +116,21 @@ export function BottomNavigation() {
       >
         <div className="pointer-events-auto mx-auto flex max-w-xl items-center gap-2">
           <div className="glass relative flex min-w-0 flex-1 items-center rounded-full p-1">
-            {/* One highlight glides between the equal-width tabs; it hides on
-                pages outside the tabs, such as /connect. */}
+            <Refraction />
+            {/* One glass bubble glides between the equal-width tabs; it hides
+                on pages outside the tabs, such as /connect. Its leading edge
+                arrives first and the trailing edge catches up, so it
+                stretches on the way like a drop. */}
             <span
               aria-hidden="true"
+              data-forward={glide.forward || undefined}
               className={cn(
-                'absolute inset-y-1 left-1 rounded-full bg-primary/14 transition-[translate,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none dark:bg-primary/12',
+                'glass-bubble absolute inset-y-1 rounded-full',
                 activeIndex < 0 && 'opacity-0',
               )}
               style={{
-                width: `calc((100% - 0.5rem) / ${NAV_ITEMS.length})`,
-                translate: `${Math.max(activeIndex, 0) * 100}%`,
+                left: `calc(0.25rem + ${bubbleIndex} * ${tabWidth})`,
+                right: `calc(0.25rem + ${NAV_ITEMS.length - 1 - bubbleIndex} * ${tabWidth})`,
               }}
             />
             {NAV_ITEMS.map((item, index) => {
@@ -150,7 +162,7 @@ export function BottomNavigation() {
             size="icon"
             aria-label={t.logMeal}
             className={cn(
-              "size-13 rounded-full shadow-[inset_0_1px_0_oklch(1_0_0/0.25),0_10px_30px_-10px_var(--glass-shadow),0_2px_8px_-2px_var(--glass-shadow)] hover:bg-primary motion-safe:active:scale-90 [&_svg:not([class*='size-'])]:size-6",
+              "size-13 rounded-full shadow-[inset_1px_1.5px_1px_-0.5px_oklch(1_0_0/0.55),inset_-1px_-1.5px_1px_-0.5px_oklch(1_0_0/0.25),inset_0_10px_12px_-8px_oklch(1_0_0/0.3),0_10px_30px_-10px_var(--glass-shadow),0_2px_8px_-2px_var(--glass-shadow)] hover:bg-primary motion-safe:active:scale-90 [&_svg:not([class*='size-'])]:size-6",
               // Only for the snow cap: positioning the button changes how its
               // shadow paints over the tabs, so out of season it stays as it was.
               winter && 'relative',
