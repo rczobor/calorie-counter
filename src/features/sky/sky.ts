@@ -53,9 +53,9 @@ export function refreshSky() {
 export const SKY_STATUS_BAR = {
   light: { dawn: '#26407f', day: '#174f98', dusk: '#1f2a63', night: '#0a0f2e' },
   winter: {
-    dawn: '#485b82',
-    day: '#41628f',
-    dusk: '#455074',
+    dawn: '#364972',
+    day: '#2e507f',
+    dusk: '#323e64',
     night: '#0a0f2e',
   },
   dark: '#0a102a',

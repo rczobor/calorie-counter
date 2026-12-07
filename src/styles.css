@@ -399,14 +399,21 @@ html.dark {
       var(--sky-low)
     );
 }
+/* Wider screens have a top bar: the sky starts at its lower edge, the
+   page's top padding above the title, so the bar keeps the page's colour. */
+@media (width >= 48rem) {
+  .day-sky {
+    --sky-above: 2rem;
+  }
+}
 /* Snow clouds grey the sky, most towards the horizon. A night sky keeps its
    top, in the light theme and the dark one. SKY_STATUS_BAR's winter colours
    are the top of each greyed sky, for the phone's status bar. */
 html.winter {
-  --sky-veil: rgb(107 118 134 / 70%);
+  --sky-veil: rgb(70 82 102 / 70%);
 }
 html.winter:not(.dark, [data-sky='night']) {
-  --sky-veil-top: rgb(107 118 134 / 50%);
+  --sky-veil-top: rgb(70 82 102 / 50%);
 }
 /* The app's dark theme dims its night sky. */
 .dark .day-sky::before {
@@ -422,63 +429,62 @@ html.winter:not(.dark, [data-sky='night']) {
   opacity: 0;
   /* Stars in three sizes, thinning out towards the horizon, in one 830px
      tile that repeats across wide screens. A phone shows the tile's left
-     end, which keeps clear of the title and of the day's figures. A short
-     sky shows only the top of the field. */
+     end, which keeps clear of the title and of the day's figures; beside a
+     title, at any width, only the faintest stars. A short sky shows only
+     the top of the field. */
   background-image:
-    radial-gradient(circle 0.6px at 117px 18px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.6px at 794px 19px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.6px at 191px 22px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.9px at 49px 25px, #e3e6ffd9 99%, transparent),
-    radial-gradient(circle 0.9px at 706px 25px, #e3e6ffd9 99%, transparent),
-    radial-gradient(circle 0.9px at 262px 27px, #e3e6ffd9 99%, transparent),
-    radial-gradient(circle 0.6px at 506px 30px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.6px at 301px 31px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.6px at 442px 32px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.6px at 535px 37px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.9px at 373px 37px, #e3e6ffd9 99%, transparent),
-    radial-gradient(circle 0.9px at 632px 37px, #e3e6ffd9 99%, transparent),
-    radial-gradient(circle 1.3px at 747px 38px, #fff 99%, transparent),
-    radial-gradient(circle 0.9px at 495px 47px, #e3e6ffd9 99%, transparent),
-    radial-gradient(circle 0.9px at 392px 54px, #e3e6ffd9 99%, transparent),
-    radial-gradient(circle 0.9px at 772px 57px, #e3e6ffd9 99%, transparent),
-    radial-gradient(circle 0.6px at 689px 62px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.6px at 312px 68px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 1.3px at 236px 69px, #fff 99%, transparent),
-    radial-gradient(circle 1.3px at 553px 70px, #fff 99%, transparent),
-    radial-gradient(circle 0.6px at 639px 73px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.9px at 386px 80px, #e3e6ffd9 99%, transparent),
-    radial-gradient(circle 0.9px at 482px 81px, #e3e6ffd9 99%, transparent),
-    radial-gradient(circle 0.6px at 212px 86px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.9px at 822px 93px, #e3e6ffd9 99%, transparent),
-    radial-gradient(circle 0.6px at 137px 94px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.9px at 324px 95px, #e3e6ffd9 99%, transparent),
-    radial-gradient(circle 1.3px at 715px 99px, #fff 99%, transparent),
-    radial-gradient(circle 0.6px at 562px 99px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.6px at 672px 101px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.9px at 316px 116px, #e3e6ffd9 99%, transparent),
-    radial-gradient(circle 0.6px at 527px 123px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.6px at 197px 125px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.6px at 417px 125px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.6px at 73px 125px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.9px at 692px 126px, #e3e6ffd9 99%, transparent),
-    radial-gradient(circle 0.6px at 598px 138px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.6px at 806px 143px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 1.3px at 301px 154px, #fff 99%, transparent),
-    radial-gradient(circle 0.6px at 813px 164px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.9px at 717px 184px, #e3e6ffd9 99%, transparent),
-    radial-gradient(circle 0.6px at 620px 187px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.6px at 494px 190px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.6px at 269px 203px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.6px at 827px 210px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.6px at 397px 216px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.6px at 569px 220px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.6px at 624px 230px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.9px at 219px 248px, #e3e6ffd9 99%, transparent),
-    radial-gradient(circle 0.6px at 602px 252px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 1.3px at 430px 267px, #fff 99%, transparent),
-    radial-gradient(circle 0.6px at 2px 274px, #ffffff8c 99%, transparent),
-    radial-gradient(circle 0.9px at 401px 275px, #e3e6ffd9 99%, transparent),
-    radial-gradient(circle 0.9px at 145px 293px, #e3e6ffd9 99%, transparent);
+    radial-gradient(circle 1.3px at 643px 20px, #fff 99%, transparent),
+    radial-gradient(circle 0.9px at 11px 21px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.6px at 460px 21px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 80px 23px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 247px 23px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 1.3px at 151px 27px, #fff 99%, transparent),
+    radial-gradient(circle 0.6px at 401px 30px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 566px 30px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 499px 32px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 788px 33px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 341px 36px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 226px 36px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 725px 38px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 482px 46px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 368px 47px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 429px 51px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 280px 55px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 575px 58px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 817px 59px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 660px 63px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 742px 69px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.9px at 185px 82px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.6px at 236px 83px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 615px 86px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.6px at 795px 93px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 1.3px at 564px 99px, #fff 99%, transparent),
+    radial-gradient(circle 0.6px at 425px 101px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.9px at 382px 107px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 701px 107px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 96px 108px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 140px 115px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 439px 123px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.6px at 48px 130px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.9px at 771px 133px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 1.3px at 322px 133px, #fff 99%, transparent),
+    radial-gradient(circle 0.9px at 241px 136px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 528px 142px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 710px 142px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 1.3px at 643px 172px, #fff 99%, transparent),
+    radial-gradient(circle 0.9px at 806px 174px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 450px 176px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 508px 182px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 305px 184px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 651px 202px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.6px at 719px 202px, #ffffff8c 99%, transparent),
+    radial-gradient(circle 0.9px at 464px 210px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.9px at 299px 215px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 1.3px at 806px 244px, #fff 99%, transparent),
+    radial-gradient(circle 0.9px at 336px 252px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 1.3px at 674px 256px, #fff 99%, transparent),
+    radial-gradient(circle 0.9px at 150px 275px, #e3e6ffd9 99%, transparent),
+    radial-gradient(circle 0.6px at 492px 276px, #ffffff8c 99%, transparent);
   background-size: 830px 100%;
   background-repeat: repeat-x;
 }
@@ -521,8 +527,8 @@ html.winter .day-sky-snowbank {
   display: block;
 }
 /* Today on phones puts the day's number on the sky: the title's own sky
-   steps aside for one that hangs from the summary column and ends behind
-   its last row, the summary gives up its cell, and its figures, pill and
+   steps aside for one that hangs from the summary column and ends in the
+   gap under its last row, the summary gives up its cell, and its figures, pill and
    bar read in white. Over is a pale pink, told by its sign, arrow and
    wording as everywhere. Wider screens keep the summary in its cell. */
 .day-sky.sky-hero {
@@ -534,8 +540,10 @@ html.winter .day-sky-snowbank {
   }
   .day-sky.sky-hero {
     display: block;
-    --sky-drop: -0.75rem;
-    --sky-horizon: 2.5rem;
+    /* The whole horizon shows in the gap between the column's last row and
+       what follows it, not behind that row. */
+    --sky-drop: 1.5rem;
+    --sky-horizon: 1.25rem;
   }
   /* This sky starts under the title and the day controls: lift the stars
      back beside the title, clear of the day's figures. */
@@ -569,12 +577,6 @@ html.winter .day-sky-snowbank {
     --over-bar: oklch(0.84 0.11 340);
     --track: oklch(1 0 0 / 30%);
     --skeleton: oklch(1 0 0 / 25%);
-  }
-  /* With no one to show, the summary is the column's last row, so the horizon
-     would cross its white text. It ends 1rem above the horizon's crest: the
-     sky ends 0.75rem above the column's foot and its horizon is 2.5rem tall. */
-  html .inset-group.day-hero:not(.elevated .inset-group):last-child {
-    padding-bottom: 4.25rem;
   }
 }
 /* Four clouds in one 1000px tile that repeats across the sky, so wide
