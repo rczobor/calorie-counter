@@ -293,6 +293,11 @@ describe('draft', () => {
     expect(
       await t.run((ctx) => ctx.db.query('aiMealDraftPauses').collect()),
     ).toHaveLength(1)
+
+    // A panel left open never reaches Claude again, even once credit is back.
+    parse.mockClear()
+    expect(await draft()).toEqual({ status: 'unavailable' })
+    expect(parse).not.toHaveBeenCalled()
   })
 
   it('never calls Claude for a signed-out caller or a foreign household', async () => {

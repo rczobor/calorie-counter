@@ -363,6 +363,7 @@ export const pauseForCredit = internalMutation({
 export const prepare = internalMutation({
   args: { householdId: v.optional(v.id('households')), text: v.string() },
   returns: v.union(
+    v.object({ paused: v.literal(true) }),
     v.object({ limited: v.literal(true) }),
     v.object({
       limited: v.literal(false),
@@ -371,6 +372,9 @@ export const prepare = internalMutation({
   ),
   handler: async (ctx, args) => {
     const owner = await requireAuthenticatedHousehold(ctx, args.householdId)
+    // A panel opened before the pause must not spend the allowance or call
+    // Claude.
+    if (await creditPause(ctx)) return { paused: true as const }
     const account = await ctx.db.get(owner.userId)
     const shared =
       account && Date.now() - account._creationTime < NEW_ACCOUNT_MS
@@ -509,6 +513,7 @@ export const draft = action({
       householdId: args.householdId,
       text,
     })
+    if ('paused' in prepared) return { status: 'unavailable' }
     if (prepared.limited) return { status: 'limited' }
     const { candidates } = prepared
 
