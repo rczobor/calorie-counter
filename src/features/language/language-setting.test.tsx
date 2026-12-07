@@ -24,15 +24,18 @@ const { save, toastError } = vi.hoisted(() => ({
 }))
 let accountLocale: 'en' | 'hu' | null | undefined = null
 let inDemo = false
+let consented = true
 vi.mock('@/features/demo/demo-mode', () => ({
   useDemo: () =>
     inDemo ? { openSignIn: () => {}, openSignUp: () => {} } : null,
 }))
 vi.mock('convex/react', () => ({
-  useQuery: (reference: Parameters<typeof getFunctionName>[0]) =>
-    getFunctionName(reference) === 'userPreferences:getLocale'
-      ? accountLocale
-      : undefined,
+  useQuery: (reference: Parameters<typeof getFunctionName>[0]) => {
+    const name = getFunctionName(reference)
+    if (name === 'userPreferences:getLocale') return accountLocale
+    if (name === 'privacy:consent') return { accepted: consented }
+    return undefined
+  },
   useMutation: () => save,
 }))
 vi.mock('sonner', () => ({ toast: { error: toastError } }))
@@ -52,6 +55,7 @@ function CurrentLocale() {
 beforeEach(() => {
   accountLocale = null
   inDemo = false
+  consented = true
   save.mockReset()
   toastError.mockReset()
 })
@@ -118,17 +122,25 @@ describe('language setting', () => {
     await waitFor(() => expect(demoLocale()).toBe('hu'))
     cleanup()
 
-    // The new account has chosen no language.
+    // The new account has chosen no language, nor yet agreed to the privacy
+    // notice, which covers its language.
     inDemo = false
+    consented = false
     save.mockClear()
-    render(
+    const sync = () => (
       <>
         <AccountLocaleSync />
         <CurrentLocale />
-      </>,
+      </>
     )
+    const { rerender } = render(sync())
     expect(screen.getByRole('status').textContent).toBe('hu')
+    expect(save).not.toHaveBeenCalled()
+
+    consented = true
+    rerender(sync())
     await waitFor(() => expect(save).toHaveBeenCalledWith({ locale: 'hu' }))
+    expect(screen.getByRole('status').textContent).toBe('hu')
     await waitFor(() => expect(demoLocale()).toBeNull())
   })
 

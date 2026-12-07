@@ -2,7 +2,7 @@ import { useMutation } from 'convex/react'
 import { useEffect } from 'react'
 
 import { api } from '../../../convex/_generated/api'
-import { useLaunchRead } from '@/features/launch/launch-preview'
+import { useLaunchQuery, useLaunchRead } from '@/features/launch/launch-preview'
 import { applySavedLocale, demoLocale, forgetDemoLocale } from '@/i18n/locale'
 
 // Its own module: every page loads it, and the Settings row's picker and
@@ -13,19 +13,24 @@ export function AccountLocaleSync() {
     api.userPreferences.getLocale,
     {},
   )
+  // ConsentGate holds the same subscription, so this costs no extra request.
+  const consent = useLaunchQuery(api.privacy.consent, {})
   const save = useMutation(api.userPreferences.setLocale)
+  const accepted = consent?.accepted === true
   useEffect(() => {
     if (saved === undefined) return
     // A language picked in the demo carries into an account without one. It
-    // already shows, so only the account needs it; until that is saved, the
-    // next load tries again.
+    // already shows, so only the account needs it, once the account agrees to
+    // the privacy notice that covers it. Until then it keeps showing, and a
+    // failed save is tried again on the next load.
     const picked = demoLocale()
     if (saved === null && picked) {
-      if (live) void save({ locale: picked }).then(forgetDemoLocale, () => {})
+      if (live && accepted)
+        void save({ locale: picked }).then(forgetDemoLocale, () => {})
       return
     }
     if (live) forgetDemoLocale()
     applySavedLocale(saved)
-  }, [saved, live, save])
+  }, [saved, live, accepted, save])
   return null
 }
