@@ -122,6 +122,8 @@ describe('language setting', () => {
     await waitFor(() => expect(demoLocale()).toBe('hu'))
     cleanup()
 
+    // Another demo tab picked English meanwhile.
+    applySavedLocale('en')
     // The new account has chosen no language, nor yet agreed to the privacy
     // notice, which covers its language.
     inDemo = false
