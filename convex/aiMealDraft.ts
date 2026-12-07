@@ -3,7 +3,13 @@ import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema'
 import { DAY, RateLimiter } from '@convex-dev/rate-limiter'
 import { ConvexError, v, type Infer } from 'convex/values'
 import { components, internal } from './_generated/api'
-import { action, env, internalMutation, query } from './_generated/server'
+import {
+  action,
+  env,
+  internalMutation,
+  query,
+  type QueryCtx,
+} from './_generated/server'
 import {
   requireAuthenticatedHousehold,
   requireAuthenticatedUser,
@@ -323,7 +329,34 @@ export const isEnabled = query({
   returns: v.boolean(),
   handler: async (ctx) => {
     await requireAuthenticatedUser(ctx)
-    return Boolean(env.ANTHROPIC_API_KEY)
+    if (!env.ANTHROPIC_API_KEY) return false
+    return !(await creditPause(ctx))
+  },
+})
+
+// The single app-wide row; it has no household to index by.
+const creditPause = (ctx: QueryCtx) =>
+  ctx.db.query('aiMealDraftPauses').withIndex('by_creation_time').first()
+
+/**
+ * Whether the API refused because the account has no credit. A 402 is a
+ * billing problem; an empty balance has no status or error code of its own,
+ * so its documented message is the only sign of it.
+ */
+function isOutOfCredit(error: unknown) {
+  return (
+    error instanceof Anthropic.APIError &&
+    (error.status === 402 || /credit balance is too low/i.test(error.message))
+  )
+}
+
+export const pauseForCredit = internalMutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    if (!(await creditPause(ctx)))
+      await ctx.db.insert('aiMealDraftPauses', { pausedAt: Date.now() })
+    return null
   },
 })
 
@@ -522,6 +555,11 @@ export const draft = action({
       }
       output = response.parsed_output
     } catch (error) {
+      if (isOutOfCredit(error)) {
+        console.warn('AI meal draft paused: no API credit left')
+        await ctx.runMutation(internal.aiMealDraft.pauseForCredit, {})
+        return { status: 'unavailable' }
+      }
       if (error instanceof Anthropic.APIError)
         console.error('AI meal draft request failed', error.status)
       else console.error('AI meal draft request failed', error)

@@ -131,8 +131,10 @@ describe('Convex functions', () => {
   })
 })
 
-// The only tables outside a household: the account and its settings.
+// The only tables outside a household: the account and its settings, and the
+// app-wide pause on describing meals.
 const ACCOUNT_TABLES = new Set([
+  'aiMealDraftPauses',
   'users',
   'userPreferences',
   'privacyConsents',

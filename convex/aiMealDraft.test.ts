@@ -20,7 +20,13 @@ import {
 const parse = vi.hoisted(() => vi.fn())
 vi.mock('@anthropic-ai/sdk', () => {
   class APIError extends Error {
-    status = 500
+    constructor(
+      readonly status = 500,
+      _error?: unknown,
+      message = 'API error',
+    ) {
+      super(message)
+    }
   }
   class Anthropic {
     static APIError = APIError
@@ -251,6 +257,42 @@ describe('draft', () => {
     expect(
       await account.action(api.aiMealDraft.draft, { locale: 'en', text: 'x' }),
     ).toEqual({ status: 'failed' })
+  })
+
+  it('hides Describe for good once the API has no credit', async () => {
+    const { t, account } = await fixture()
+    const { default: Anthropic } = await import('@anthropic-ai/sdk')
+    const draft = () =>
+      account.action(api.aiMealDraft.draft, { locale: 'en', text: 'x' })
+    const enabled = () => account.query(api.aiMealDraft.isEnabled, {})
+
+    // Other API failures leave Describe on.
+    parse.mockRejectedValue(
+      new Anthropic.APIError(529, undefined, 'Overloaded', undefined),
+    )
+    expect(await draft()).toEqual({ status: 'failed' })
+    expect(await enabled()).toBe(true)
+
+    parse.mockRejectedValue(
+      new Anthropic.APIError(
+        400,
+        undefined,
+        'Your credit balance is too low to access the Anthropic API.',
+        undefined,
+      ),
+    )
+    expect(await draft()).toEqual({ status: 'unavailable' })
+    expect(await enabled()).toBe(false)
+
+    // A billing error while already hidden keeps a single row.
+    parse.mockRejectedValue(
+      new Anthropic.APIError(402, undefined, 'Billing error', undefined),
+    )
+    expect(await draft()).toEqual({ status: 'unavailable' })
+    expect(await enabled()).toBe(false)
+    expect(
+      await t.run((ctx) => ctx.db.query('aiMealDraftPauses').collect()),
+    ).toHaveLength(1)
   })
 
   it('never calls Claude for a signed-out caller or a foreign household', async () => {
