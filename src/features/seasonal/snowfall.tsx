@@ -190,6 +190,29 @@ function makeSprite(kind: Layer['kind'], dark: boolean) {
   return sprite
 }
 
+/**
+ * The top edges of the page's cards, in page coordinates, where a flake can
+ * come to rest. A cell drawn without a surface is no card: Today's summary
+ * on phones gives up its cell and sits straight on the sky.
+ */
+export function cardLedges() {
+  return Array.from(document.querySelectorAll('.inset-group'))
+    .filter((element) => {
+      const style = getComputedStyle(element)
+      return (
+        !['transparent', 'rgba(0, 0, 0, 0)'].includes(style.backgroundColor) ||
+        style.backgroundImage !== 'none'
+      )
+    })
+    .map((element) => element.getBoundingClientRect())
+    .filter((rect) => rect.width > 80 && rect.height > 0)
+    .map((rect) => ({
+      left: rect.left,
+      right: rect.right,
+      top: rect.top + window.scrollY,
+    }))
+}
+
 function startSnow(canvas: HTMLCanvasElement, dark: boolean, still: boolean) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return () => {}
@@ -232,8 +255,7 @@ function startSnow(canvas: HTMLCanvasElement, dark: boolean, still: boolean) {
     })),
   )
   let settled: Settled[] = []
-  /** Top edges of the cards, in page coordinates. */
-  let ledges: { left: number; right: number; top: number }[] = []
+  let ledges: ReturnType<typeof cardLedges> = []
   const gust = { start: -99, length: 1, peak: 0, next: 0 }
   let started = 0
   let last = 0
@@ -241,14 +263,7 @@ function startSnow(canvas: HTMLCanvasElement, dark: boolean, still: boolean) {
   let request = 0
 
   function measureLedges() {
-    ledges = Array.from(document.querySelectorAll('.inset-group'))
-      .map((element) => element.getBoundingClientRect())
-      .filter((rect) => rect.width > 80 && rect.height > 0)
-      .map((rect) => ({
-        left: rect.left,
-        right: rect.right,
-        top: rect.top + window.scrollY,
-      }))
+    ledges = cardLedges()
   }
 
   // Calm air with a slow drift; now and then a gentle gust.

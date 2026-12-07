@@ -357,7 +357,8 @@ html.christmas .christmas-headroom {
  * overcast: grey, with no stars. The sky fills
  * the window's width and reaches up past the top of the page from the bottom
  * of its nearest positioned ancestor, less --sky-drop, and ends in a horizon
- * of the page's colour. It sits under the page content and the snow.
+ * of the page's colour. The dark theme's night fills the whole window
+ * instead (see below). It sits under the page content and the snow.
  */
 :root {
   --sky-top: #174f98;
@@ -532,6 +533,41 @@ html.winter .day-sky-stars {
 html.winter .day-sky .winter-clouds,
 html.winter .day-sky-snowbank {
   display: block;
+}
+/* The dark theme's night fills the window behind the page, its glow low by
+   the snow along the bottom, instead of a band that ends under the title.
+   It stays clear: winter's grey veil and clouds would cover the whole
+   window as fog. The window's foot is its horizon, so the sky draws none. */
+@media screen {
+  html.dark .day-sky {
+    position: fixed;
+    inset: 0;
+    width: auto;
+    translate: none;
+    background: linear-gradient(
+      var(--sky-top),
+      var(--sky-mid) 60%,
+      var(--sky-low)
+    );
+  }
+  html.dark .day-sky .day-sky-stars {
+    inset: 0;
+  }
+  html.dark .day-sky-horizon,
+  html.winter.dark .day-sky .winter-clouds {
+    display: none;
+  }
+  /* A loading page shows this one in place of its own, which fade in
+     with it (see PagePlaceholder). */
+  html.dark .day-sky.sky-window {
+    display: block;
+  }
+  html.dark [data-page-placeholder] .day-sky {
+    display: none;
+  }
+}
+.day-sky.sky-window {
+  display: none;
 }
 /* Today on phones puts the day's number on the sky: the title's own sky
    steps aside for one that hangs from the summary column and ends in the

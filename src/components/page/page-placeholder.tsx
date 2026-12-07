@@ -125,6 +125,10 @@ export function PagePlaceholderView({
   return (
     // Clear like PageShell's, so the sky and the snow show while loading.
     <main className={pageShellClasses.background}>
+      {/* The dark theme's sky fills the window wherever a page puts it, so
+          it skips the fade: inside the fading section it would cover the
+          snow until the page replaced it. */}
+      <DaySky className="sky-window" />
       <section
         role="status"
         aria-label={label}
