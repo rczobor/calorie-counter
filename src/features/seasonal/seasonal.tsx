@@ -1,9 +1,15 @@
 import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react'
 import { useTheme } from 'next-themes'
+import { useRouterState } from '@tanstack/react-router'
 
 import { toLocalDateString } from '@/lib/nutrition'
 import { cn } from '@/lib/utils'
-import { SEASONAL_THEME_KEY, seasonFor, snowmanStage } from './season'
+import {
+  SEASONAL_THEME_KEY,
+  WINTER_STATUS_BAR,
+  seasonFor,
+  snowmanStage,
+} from './season'
 
 const Snowfall = lazy(async () => ({
   default: (await import('./snowfall')).Snowfall,
@@ -98,6 +104,48 @@ export function useSeason() {
     inSeason: seasonFor(month, day, false).winter,
     snowman: off ? 0 : snowmanStage(month, day),
   }
+}
+
+// The app's own theme: the `dark` class next-themes puts on <html>, which
+// can differ from the phone's setting. Unknown until the page is running.
+function subscribeThemeClass(onChange: () => void) {
+  const observer = new MutationObserver(onChange)
+  observer.observe(document.documentElement, { attributeFilter: ['class'] })
+  return () => observer.disconnect()
+}
+
+/**
+ * The colours for the installed app's status bar, a solid bar iOS paints
+ * from theme-color. In winter they match the top of the page (the night
+ * sky, or light mode's frost away from Today). Once the app's own theme is
+ * known, both media variants take that theme's colour, so a dark app on a
+ * light phone never gets a light bar.
+ */
+export function useStatusBarColors(normal: { light: string; dark: string }) {
+  const { winter } = useSeason()
+  const onToday = useRouterState({
+    select: (state) => state.location.pathname === '/',
+  })
+  const appDark = useSyncExternalStore<boolean | null>(
+    subscribeThemeClass,
+    () => document.documentElement.classList.contains('dark'),
+    () => null,
+  )
+  const colors = winter
+    ? {
+        light: onToday ? WINTER_STATUS_BAR.today : WINTER_STATUS_BAR.light,
+        dark: WINTER_STATUS_BAR.dark,
+      }
+    : normal
+  // Once the app's theme is known these colours are final, so the season
+  // script's early tag can go (see season.ts).
+  useEffect(() => {
+    if (appDark !== null)
+      document.querySelector('meta[data-season-status-bar]')?.remove()
+  }, [appDark])
+  if (appDark === null) return colors
+  const color = appDark ? colors.dark : colors.light
+  return { light: color, dark: color }
 }
 
 /**
@@ -213,6 +261,29 @@ export function Snowman({
       {/* The snow heaped around its foot. */}
       <ellipse className="snowman-foot" cx="22" cy="55.5" rx="17" ry="4" />
     </svg>
+  )
+}
+
+/**
+ * The night sky behind Today's title: drifting clouds over a navy
+ * sky ending in a snowbank in light mode; in dark mode the page itself is the
+ * night, so only the clouds remain. It sits under the snow.
+ */
+export function WinterSky({ tall }: { tall: boolean }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn('winter-sky', tall && 'winter-sky-tall')}
+    >
+      <div className="winter-clouds" />
+      <svg
+        className="winter-snowbank"
+        viewBox="0 0 390 30"
+        preserveAspectRatio="none"
+      >
+        <path d="M0 14 C 30 4, 60 6, 90 12 C 120 18, 150 20, 185 12 C 215 6, 250 4, 285 12 C 315 19, 350 18, 390 10 L 390 30 L 0 30 Z" />
+      </svg>
+    </div>
   )
 }
 

@@ -59,9 +59,10 @@ import { LaunchPreview } from '@/features/launch/launch-preview'
 import { signedInBefore } from '@/features/launch/signed-in-before'
 import { DraftPersistenceIdentityProvider } from '@/features/cooking/draft-persistence-identity'
 import { AccountLocaleSync } from '@/features/language/account-locale-sync'
-import { SeasonalEffects } from '@/features/seasonal/seasonal'
-import { SkyClock, useStatusBarColors } from '@/features/sky/day-sky'
-import { skyScript } from '@/features/sky/sky'
+import {
+  SeasonalEffects,
+  useStatusBarColors,
+} from '@/features/seasonal/seasonal'
 import { seasonScript } from '@/features/seasonal/season'
 import { macrosMemoryScript } from '@/features/meals/macros-memory'
 import { useLocale } from '@/i18n/locale'
@@ -84,6 +85,10 @@ import interFont from '@fontsource-variable/inter/files/inter-latin-opsz-normal.
 
 const APP_DESCRIPTION =
   'Track meals, calories, people, goals, recipes, and cooking sessions.'
+// The top of each theme's page, so the status bar blends in: light's grouped
+// background (--background) and the top of dark's night-sky gradient.
+const LIGHT_THEME_COLOR = '#f2f2f7'
+const DARK_THEME_COLOR = '#1b2942'
 const IS_MAINTENANCE_MODE =
   import.meta.env.VITE_MAINTENANCE_MODE?.toLowerCase() === 'true'
 const Toaster = lazy(async () => ({
@@ -215,7 +220,10 @@ function RootDocument({ children }: { children: React.ReactNode }) {
     select: (state) =>
       ['/privacy', '/support', '/terms'].includes(state.location.pathname),
   })
-  const statusBar = useStatusBarColors()
+  const statusBar = useStatusBarColors({
+    light: LIGHT_THEME_COLOR,
+    dark: DARK_THEME_COLOR,
+  })
   const [update, setUpdate] = useState<AppUpdate | null>(null)
   useEffect(() => {
     markStartup('app')
@@ -242,12 +250,11 @@ function RootDocument({ children }: { children: React.ReactNode }) {
           content={statusBar.dark}
           media="(prefers-color-scheme: dark)"
         />
-        {/* The season's classes, the sky's hour and status bar colour, and
-            Today's remembered macros card, before the first paint, so they never
+        {/* The season's classes and status bar colour, and Today's
+            remembered macros card, before the first paint, so they never
             flash in after hydration. Each runs once and removes itself, so
             there is nothing to hydrate. */}
         <ScriptOnce>{seasonScript}</ScriptOnce>
-        <ScriptOnce>{skyScript}</ScriptOnce>
         <ScriptOnce>{macrosMemoryScript}</ScriptOnce>
         <HeadContent />
       </head>
@@ -261,7 +268,6 @@ function RootDocument({ children }: { children: React.ReactNode }) {
           disableTransitionOnChange
         >
           <SeasonalEffects />
-          <SkyClock />
           {IS_MAINTENANCE_MODE ? (
             <MaintenanceScreen />
           ) : (
