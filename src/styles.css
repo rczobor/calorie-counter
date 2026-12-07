@@ -898,6 +898,28 @@ html:not(.dark) :is(.snow-cap, .snow-ledge) {
   }
 }
 
+/* The phone tab bar's highlight, under tab --tab of --tabs equal ones in a bar
+   padded by 0.25rem. It moves like a drop of liquid: the edge ahead leaves
+   first and the one behind catches up, so it stretches towards the next tab
+   and gathers itself there; data-slide says which edge is ahead. It swells a
+   little while a tab is pressed. */
+@utility tab-highlight {
+  --tab-width: calc((100% - 0.5rem) / var(--tabs));
+  left: calc(0.25rem + var(--tab) * var(--tab-width));
+  right: calc(0.25rem + (var(--tabs) - 1 - var(--tab)) * var(--tab-width));
+  @media (prefers-reduced-motion: no-preference) {
+    transition-property: left, right, opacity, scale;
+    transition-duration: 450ms, 280ms, 300ms, 200ms;
+    transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+    &[data-slide='back'] {
+      transition-duration: 280ms, 450ms, 300ms, 200ms;
+    }
+    :has(> a:active) > & {
+      scale: 1.05;
+    }
+  }
+}
+
 /* Placeholders fade in after a beat, so a wait shorter than that shows
    nothing and a longer one arrives softly instead of flashing. */
 @utility loading-reveal {

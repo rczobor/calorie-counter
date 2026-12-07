@@ -4,7 +4,10 @@ import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import Header, { BottomNavigation } from './Header'
 
-const { consent } = vi.hoisted(() => ({ consent: vi.fn() }))
+const { consent, route } = vi.hoisted(() => ({
+  consent: vi.fn(),
+  route: { pathname: '/' },
+}))
 vi.mock('@/integrations/clerk/config', () => ({ isClerkConfigured: true }))
 vi.mock('@/integrations/convex/config', () => ({ isConvexConfigured: true }))
 vi.mock('@clerk/react', () => ({
@@ -39,12 +42,13 @@ vi.mock('@tanstack/react-router', () => ({
     select,
   }: {
     select: (state: { location: { pathname: string } }) => string
-  }) => select({ location: { pathname: '/' } }),
+  }) => select({ location: route }),
   useNavigate: () => vi.fn(),
 }))
 
 afterEach(() => {
   cleanup()
+  route.pathname = '/'
   vi.useRealTimers()
 })
 
@@ -100,5 +104,22 @@ describe('snow on the Log meal button', () => {
     // Positioning it changes how its shadow paints over the tabs.
     const button = screen.getByRole('button', { name: 'Log meal' })
     expect(button.classList.contains('relative')).toBe(false)
+  })
+})
+
+describe('the tab highlight', () => {
+  it('knows which way it last moved, so the edge ahead can leave first', () => {
+    consent.mockReturnValue({ accepted: true })
+    const { container, rerender } = render(<BottomNavigation />)
+    const highlight = () =>
+      container.querySelector<HTMLElement>('.tab-highlight')
+    route.pathname = '/settings'
+    rerender(<BottomNavigation />)
+    expect(highlight()?.style.getPropertyValue('--tab')).toBe('2')
+    expect(highlight()?.dataset.slide).toBe('forward')
+    route.pathname = '/history'
+    rerender(<BottomNavigation />)
+    expect(highlight()?.style.getPropertyValue('--tab')).toBe('1')
+    expect(highlight()?.dataset.slide).toBe('back')
   })
 })

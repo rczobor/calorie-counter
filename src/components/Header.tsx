@@ -1,7 +1,13 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import { ClerkLoaded } from '@clerk/react'
 import { Clock, Flame, House, Plus, Settings } from 'lucide-react'
-import { lazy, Suspense, type ReactNode } from 'react'
+import {
+  lazy,
+  Suspense,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
 import ClerkHeader from '../integrations/clerk/header-user.tsx'
 import { Button } from '@/components/ui/button'
 import { requestLogMeal } from '@/features/meals/log-meal-request'
@@ -95,6 +101,11 @@ export function BottomNavigation() {
   const activeIndex = useConsentPending()
     ? -1
     : NAV_ITEMS.findIndex((item) => isActive(pathname, item.to))
+  // Which way the highlight last moved, so the edge ahead can leave first.
+  const [slide, setSlide] = useState({ index: activeIndex, back: false })
+  if (slide.index !== activeIndex) {
+    setSlide({ index: activeIndex, back: activeIndex < slide.index })
+  }
   return (
     <AfterClerkLoads>
       {/* Floats over the content; the installed iPhone app tucks it just above
@@ -108,18 +119,22 @@ export function BottomNavigation() {
       >
         <div className="pointer-events-auto mx-auto flex max-w-xl items-center gap-2">
           <div className="glass relative flex min-w-0 flex-1 items-center rounded-full p-1">
-            {/* One highlight glides between the equal-width tabs; it hides on
-                pages outside the tabs, such as /connect. */}
+            {/* One highlight moves between the equal-width tabs (see
+                tab-highlight); it hides on pages outside the tabs, such as
+                /connect. */}
             <span
               aria-hidden="true"
+              data-slide={slide.back ? 'back' : 'forward'}
               className={cn(
-                'absolute inset-y-1 left-1 rounded-full bg-primary/14 transition-[translate,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none dark:bg-primary/12',
+                'tab-highlight absolute inset-y-1 rounded-full bg-primary/14 dark:bg-primary/12',
                 activeIndex < 0 && 'opacity-0',
               )}
-              style={{
-                width: `calc((100% - 0.5rem) / ${NAV_ITEMS.length})`,
-                translate: `${Math.max(activeIndex, 0) * 100}%`,
-              }}
+              style={
+                {
+                  '--tab': Math.max(activeIndex, 0),
+                  '--tabs': NAV_ITEMS.length,
+                } as CSSProperties
+              }
             />
             {NAV_ITEMS.map((item, index) => {
               const active = index === activeIndex
