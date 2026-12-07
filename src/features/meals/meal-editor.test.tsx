@@ -902,6 +902,31 @@ describe('Meal editor', () => {
     expect(window.sessionStorage.length).toBe(1)
   })
 
+  it('keeps no draft when a tapped food is updated without a change', () => {
+    const ingredient = createIngredientDoc('ingredient-rice', 'Rice', {
+      kcalPer100: 100,
+    })
+    const meal = createMealDoc('meal-rice', 'person-1', { name: 'Rice bowl' })
+    mockMealDashboardData = createDashboardFixture({
+      ingredients: [ingredient],
+      meals: [meal],
+    })
+    const rice = createMealItemDoc('meal-item-rice', meal._id, {
+      sourceType: 'ingredient',
+      ingredientId: ingredient._id,
+      nameSnapshot: 'Rice',
+      kcalPer100Snapshot: 100,
+      consumedWeightGrams: 100,
+      caloriesSnapshot: 100,
+    })
+    mockMealDetailItems = [rice]
+    render(<MealEditor mealId={meal._id} editItemId={rice._id} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Update' }))
+    expect(screen.queryByText('Editing item 1')).toBeNull()
+    expect(window.sessionStorage.length).toBe(0)
+  })
+
   it("shows a saved food's recorded serving amount, kept through a correction and never sent", async () => {
     const mutations = configureMutationMocks()
     const meal = createMealDoc('meal-oats', 'person-1', { name: 'Breakfast' })

@@ -173,6 +173,18 @@ function frozenCalories(item: FrozenTemplateItem) {
 
 type MealDetail = NonNullable<FunctionReturnType<typeof api.meals.getDetail>>
 
+// Draft items as JSON with sorted keys: an updated food is rebuilt in another
+// key order, which says nothing about whether it changed.
+function itemsKey(items: DraftMealItem[]) {
+  return JSON.stringify(items, (_key, value: unknown) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(
+          Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)),
+        )
+      : value,
+  )
+}
+
 /** A saved meal's foods as the editor holds them. */
 function toDraftItems(items: MealDetail['items']): DraftMealItem[] {
   return items.map((row): DraftMealItem => {
@@ -1184,7 +1196,7 @@ function MealEditorContent({
       ? editingMealDetail
       : undefined
   const loadedItems = useMemo(
-    () => (loadedMeal ? JSON.stringify(toDraftItems(loadedMeal.items)) : null),
+    () => (loadedMeal ? itemsKey(toDraftItems(loadedMeal.items)) : null),
     [loadedMeal],
   )
   const isUntouchedEdit =
@@ -1194,7 +1206,7 @@ function MealEditorContent({
     mealName === (loadedMeal.meal.name ?? '') &&
     mealDate === loadedMeal.meal.eatenOn &&
     effectiveSelectedPersonId === loadedMeal.meal.personId &&
-    JSON.stringify(mealItems) === loadedItems
+    itemsKey(mealItems) === loadedItems
   const serializedDraft =
     hasDraft && !isUntouchedEdit ? JSON.stringify({ version: 1, draft }) : null
   // What the day has left: as Today says it while the meal has no food, then
