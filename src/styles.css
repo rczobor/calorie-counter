@@ -279,10 +279,10 @@ html.dark .inset-group:not(.elevated .inset-group) {
 .border-primary {
   border-color: var(--tint);
 }
-/* A meal's mark, in the colour of the sky at the hour it was logged: pink
-   dawn, pale morning, deep noon, gold afternoon, orange dusk, violet night, so
-   neighbouring parts of the day never share a hue. A meal entered for another
-   day has no hour, so its mark stays the empty track. */
+/* A meal's mark for the hour it was logged: one blue, from pale at dawn to
+   navy at night, so it reads as a time of day and never as left, over, an
+   estimate or the tint. A meal entered for another day has no hour, so its
+   mark stays the empty track. */
 .hour-mark {
   flex: none;
   align-self: stretch;
@@ -290,27 +290,31 @@ html.dark .inset-group:not(.elevated .inset-group) {
   margin-block: 0.125rem;
   border-radius: 9999px;
   background: var(--track);
+  &[data-day-part='dawn'] {
+    background: oklch(0.82 0.06 268);
+  }
+  &[data-day-part='morning'] {
+    background: oklch(0.76 0.1 240);
+  }
+  &[data-day-part='midday'] {
+    background: oklch(0.66 0.14 252);
+  }
+  &[data-day-part='afternoon'] {
+    background: oklch(0.58 0.15 258);
+  }
+  &[data-day-part='dusk'] {
+    background: oklch(0.5 0.13 264);
+  }
+  &[data-day-part='night'] {
+    background: oklch(0.42 0.1 266);
+  }
 }
-.hour-mark[data-day-part='dawn'] {
-  background: #ee9fb1;
+/* Light enough to show on dark cells. */
+.dark .hour-mark[data-day-part='dusk'] {
+  background: oklch(0.56 0.13 264);
 }
-.hour-mark[data-day-part='morning'] {
-  background: #8fc3ec;
-}
-.hour-mark[data-day-part='midday'] {
-  background: #2c6cb8;
-}
-.hour-mark[data-day-part='afternoon'] {
-  background: #e5b13f;
-}
-.hour-mark[data-day-part='dusk'] {
-  background: #e07a4f;
-}
-.hour-mark[data-day-part='night'] {
-  background: #6a5ab8;
-}
-.dark .hour-mark[data-day-part='midday'] {
-  background: #4f8fd8;
+.dark .hour-mark[data-day-part='night'] {
+  background: oklch(0.5 0.1 266);
 }
 
 /*
@@ -338,6 +342,10 @@ html.christmas .christmas-headroom {
   padding-top: calc(env(safe-area-inset-top) + 2.25rem);
   @media (width >= 48rem) {
     padding-top: 3rem;
+    /* The sky still starts at the top bar's lower edge (see --sky-above). */
+    .day-sky {
+      --sky-above: 3rem;
+    }
   }
 }
 
@@ -492,11 +500,11 @@ html[data-sky='night'] .day-sky-stars,
 html.dark .day-sky-stars {
   opacity: 0.9;
 }
-/* Room between the horizon and a page's first content: the curve dips to the
-   sky's bottom at its ends, right where the content starts. Today's phone
-   summary sits on its own sky, which runs on past this one. */
+/* A page's first content starts where the sky ends, so the horizon shows
+   whole above it. Today's phone summary sits on its own sky, which runs on
+   past this one. */
 .sky-ink:has(> .day-sky) {
-  margin-bottom: 0.75rem;
+  margin-bottom: var(--sky-drop);
 }
 @media (width < 48rem) {
   .sky-ink:has(> .day-sky.sky-today) {
