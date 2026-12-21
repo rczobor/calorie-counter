@@ -40,8 +40,9 @@ the test frontend, and verify its target and environment variables.
 
 The MCP HTTP and OAuth routes are disabled when `MCP_CONSENT_URL` is unset. The
 deployment's ordinary Clerk-protected UI and nutrition APIs continue to work.
-This release uses `@convex-dev/mcp@0.1.0-alpha.7`; review compatibility and the
-component's bundled guidance before changing that version.
+This release uses `@convex-dev/mcp@0.1.0` with a patch for meal card resources.
+Review compatibility and the component's bundled guidance before changing
+that version.
 
 ## Connect from ChatGPT
 
